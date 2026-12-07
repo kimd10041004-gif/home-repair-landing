@@ -1,0 +1,261 @@
+// ─────────────────────────────────────────────────────────────────────────
+// 현장 일지: 계약 고객에게 링크 하나로 공사 진행 상황을 보여준다.
+//
+// 저장 구조(Vercel Blob, 덮어쓰기 없음):
+//   field-logs/<id>/meta-<시각>-<난수>.json   현장 정보. 바꿀 때마다 새 파일, 가장 최신이 유효
+//   field-logs/<id>/e-<시각>-<entryId>.json   소식 1건 = 파일 1개
+// 사장님·팀장이 동시에 올려도 서로 덮어쓰지 않고, 매번 새 파일 주소라 CDN 캐시로
+// 옛 내용이 보이는 일도 없다. 목록 조회(list)는 토큰이 필요해 외부에서 훑을 수 없다.
+//
+// id: 고객 링크(/site/<id>)용 무작위 문자열
+// crewKey: 팀장용 올리기 링크(/site/<id>/crew?k=<crewKey>) 열쇠. 그 현장에 소식·사진만 올릴 수 있다.
+// ─────────────────────────────────────────────────────────────────────────
+
+import { list, put, del } from "@vercel/blob";
+
+export type FieldPhase = "before" | "during" | "after";
+export type FieldPhoto = { url: string; phase: FieldPhase; spot: string };
+export type FieldEntryKind = "arrive" | "start" | "progress" | "finish" | "note";
+export type FieldEntry = { id: string; at: string; kind: FieldEntryKind; text: string; photos: FieldPhoto[]; by?: "admin" | "crew" };
+export type FieldStatus = "scheduled" | "working" | "done";
+
+export type FieldMeta = {
+  id: string;
+  title: string;
+  customer: string;
+  scope: string;
+  startDate: string; // YYYY-MM-DD
+  endDate: string; // YYYY-MM-DD (완료 예정)
+  status: FieldStatus;
+  completedAt: string; // YYYY-MM-DD
+  crewKey: string;
+  createdAt: string;
+  updatedAt: string;
+};
+export type FieldLog = FieldMeta & { entries: FieldEntry[] };
+export type FieldLogSummary = FieldMeta & { entryCount: number };
+
+export const ENTRY_KIND_LABEL: Record<FieldEntryKind, string> = {
+  arrive: "팀 도착",
+  start: "작업 시작",
+  progress: "진행 소식",
+  finish: "오늘 작업 마무리",
+  note: "안내",
+};
+export const PHASE_LABEL: Record<FieldPhase, string> = { before: "철거 전", during: "작업 중", after: "철거 후" };
+export const STATUS_LABEL: Record<FieldStatus, string> = { scheduled: "공사 예정", working: "철거 진행 중", done: "공사 완료" };
+
+const ROOT = "field-logs/";
+const ID_RE = /^[A-Za-z0-9]{20,40}$/;
+const KINDS: FieldEntryKind[] = ["arrive", "start", "progress", "finish", "note"];
+const PHASES: FieldPhase[] = ["before", "during", "after"];
+const STATUSES: FieldStatus[] = ["scheduled", "working", "done"];
+
+function randomToken(len = 24): string {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(len));
+  return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
+}
+export const newFieldLogId = () => randomToken(24);
+export const newCrewKey = () => randomToken(24);
+export const isValidFieldLogId = (id: string) => ID_RE.test(id);
+
+/** 길이가 같을 때만 비교하는 상수 시간 비교 */
+export function sameKey(a: string, b: string): boolean {
+  if (!a || !b || a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
+function s(v: unknown, max = 500): string {
+  return typeof v === "string" ? v.slice(0, max) : "";
+}
+function date(v: unknown): string {
+  const x = s(v, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : "";
+}
+export function isBlobUrl(u: string): boolean {
+  try {
+    const url = new URL(u);
+    return url.protocol === "https:" && url.hostname.endsWith(".public.blob.vercel-storage.com");
+  } catch {
+    return false;
+  }
+}
+function stamp(): string {
+  return String(Date.now()).padStart(13, "0");
+}
+
+export function sanitizeMeta(input: unknown, prev: FieldMeta): FieldMeta {
+  const r = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const status = STATUSES.includes(r.status as FieldStatus) ? (r.status as FieldStatus) : prev.status;
+  return {
+    ...prev,
+    title: s(r.title, 80).trim() || prev.title,
+    customer: typeof r.customer === "string" ? s(r.customer, 40) : prev.customer,
+    scope: typeof r.scope === "string" ? s(r.scope, 400) : prev.scope,
+    startDate: "startDate" in r ? date(r.startDate) : prev.startDate,
+    endDate: "endDate" in r ? date(r.endDate) : prev.endDate,
+    status,
+    completedAt: "completedAt" in r ? date(r.completedAt) : prev.completedAt,
+    crewKey: r.regenerateCrewKey === true ? newCrewKey() : prev.crewKey,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export function sanitizeEntry(input: unknown, by: "admin" | "crew"): FieldEntry | null {
+  if (!input || typeof input !== "object") return null;
+  const o = input as Record<string, unknown>;
+  const atRaw = s(o.at, 40);
+  const atMs = Date.parse(atRaw);
+  const at = Number.isNaN(atMs) ? new Date().toISOString() : new Date(atMs).toISOString();
+  const photos: FieldPhoto[] = (Array.isArray(o.photos) ? o.photos : []).slice(0, 30).flatMap((p): FieldPhoto[] => {
+    if (!p || typeof p !== "object") return [];
+    const q = p as Record<string, unknown>;
+    const url = s(q.url, 600);
+    if (!isBlobUrl(url)) return [];
+    return [{ url, phase: PHASES.includes(q.phase as FieldPhase) ? (q.phase as FieldPhase) : "during", spot: s(q.spot, 40) }];
+  });
+  const text = s(o.text, 1000).trim();
+  if (!text && photos.length === 0) return null;
+  return { id: crypto.randomUUID(), at, kind: KINDS.includes(o.kind as FieldEntryKind) ? (o.kind as FieldEntryKind) : "progress", text, photos, by };
+}
+
+// ── 저장소 ───────────────────────────────────────────────────────────────
+type BlobItem = { pathname: string; url: string };
+
+async function listAll(prefix: string): Promise<BlobItem[]> {
+  const out: BlobItem[] = [];
+  let cursor: string | undefined;
+  do {
+    const res = await list({ prefix, limit: 1000, cursor });
+    out.push(...res.blobs.map((b) => ({ pathname: b.pathname, url: b.url })));
+    cursor = res.hasMore ? res.cursor : undefined;
+  } while (cursor);
+  return out;
+}
+
+async function readJson<T>(url: string): Promise<T | null> {
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) return null;
+  return (await res.json()) as T;
+}
+
+async function putJson(path: string, data: unknown) {
+  await put(path, JSON.stringify(data), { access: "public", contentType: "application/json", addRandomSuffix: false });
+}
+
+const metaFiles = (items: BlobItem[]) => items.filter((b) => /\/meta-\d{13}-[A-Za-z0-9]+\.json$/.test(b.pathname)).sort((a, b) => a.pathname.localeCompare(b.pathname));
+const entryFiles = (items: BlobItem[]) => items.filter((b) => /\/e-\d{13}-[0-9a-f-]{36}\.json$/.test(b.pathname));
+
+export async function createFieldLog(title: string, startDate: string, endDate: string): Promise<FieldLog> {
+  const now = new Date().toISOString();
+  const meta: FieldMeta = {
+    id: newFieldLogId(),
+    title: title.slice(0, 80) || "다다철거 현장",
+    customer: "",
+    scope: "",
+    startDate: date(startDate),
+    endDate: date(endDate),
+    status: "scheduled",
+    completedAt: "",
+    crewKey: newCrewKey(),
+    createdAt: now,
+    updatedAt: now,
+  };
+  await putJson(`${ROOT}${meta.id}/meta-${stamp()}-${randomToken(6)}.json`, meta);
+  return { ...meta, entries: [] };
+}
+
+async function loadMeta(id: string, items: BlobItem[]): Promise<FieldMeta | null> {
+  const metas = metaFiles(items);
+  const latest = metas[metas.length - 1];
+  return latest ? await readJson<FieldMeta>(latest.url) : null;
+}
+
+export async function getFieldLog(id: string): Promise<FieldLog | null> {
+  if (!isValidFieldLogId(id)) return null;
+  try {
+    const items = await listAll(`${ROOT}${id}/`);
+    const meta = await loadMeta(id, items);
+    if (!meta) return null;
+    const entries = (await Promise.all(entryFiles(items).map((b) => readJson<FieldEntry>(b.url).catch(() => null)))).filter((e): e is FieldEntry => Boolean(e));
+    entries.sort((a, b) => a.at.localeCompare(b.at));
+    return { ...meta, entries };
+  } catch (error) {
+    console.error("[fieldLog] get failed", error);
+    return null;
+  }
+}
+
+export async function saveMeta(meta: FieldMeta): Promise<void> {
+  await putJson(`${ROOT}${meta.id}/meta-${stamp()}-${randomToken(6)}.json`, meta);
+  // 옛 현장 정보 파일은 최근 5개만 남긴다(되돌릴 여지).
+  try {
+    const metas = metaFiles(await listAll(`${ROOT}${meta.id}/`));
+    const old = metas.slice(0, Math.max(0, metas.length - 5));
+    if (old.length) await del(old.map((b) => b.url));
+  } catch (error) {
+    console.error("[fieldLog] prune meta failed (non-fatal)", error);
+  }
+}
+
+/** 소식 추가. 예정 상태에서 도착·시작 소식이 오면 진행 중으로 바꾼다. */
+export async function appendEntry(log: FieldMeta, entry: FieldEntry): Promise<void> {
+  await putJson(`${ROOT}${log.id}/e-${stamp()}-${entry.id}.json`, entry);
+  if (log.status === "scheduled" && (entry.kind === "arrive" || entry.kind === "start")) {
+    await saveMeta({ ...log, status: "working", updatedAt: new Date().toISOString() });
+  }
+}
+
+export async function deleteEntry(id: string, entryId: string): Promise<boolean> {
+  const items = entryFiles(await listAll(`${ROOT}${id}/`)).filter((b) => b.pathname.endsWith(`-${entryId}.json`));
+  if (!items.length) return false;
+  await del(items.map((b) => b.url));
+  return true;
+}
+
+export async function deleteFieldLog(id: string): Promise<void> {
+  const items = [...(await listAll(`${ROOT}${id}/`)), ...(await listAll(`field-photos/${id}/`))];
+  if (items.length) await del(items.map((b) => b.url));
+}
+
+export async function listFieldLogs(): Promise<FieldLogSummary[]> {
+  const items = await listAll(ROOT);
+  const byId = new Map<string, BlobItem[]>();
+  for (const b of items) {
+    const id = b.pathname.slice(ROOT.length).split("/")[0];
+    if (!isValidFieldLogId(id)) continue;
+    byId.set(id, [...(byId.get(id) ?? []), b]);
+  }
+  const out = await Promise.all(
+    [...byId.entries()].map(async ([id, files]) => {
+      const meta = await loadMeta(id, files).catch(() => null);
+      return meta ? { ...meta, entryCount: entryFiles(files).length } : null;
+    }),
+  );
+  return out.filter((x): x is FieldLogSummary => Boolean(x)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+/** 고객 화면에 넘기기 전 팀장 열쇠를 뺀다. */
+export function publicLog(log: FieldLog): FieldLog {
+  return { ...log, crewKey: "" };
+}
+
+// ── 화면용 도우미 ─────────────────────────────────────────────────────────
+const KST = "Asia/Seoul";
+export function kstDate(iso: string): string {
+  return new Intl.DateTimeFormat("ko-KR", { timeZone: KST, month: "long", day: "numeric", weekday: "short" }).format(new Date(iso));
+}
+export function kstTime(iso: string): string {
+  return new Intl.DateTimeFormat("ko-KR", { timeZone: KST, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
+}
+export function kstDayKey(iso: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: KST }).format(new Date(iso));
+}
+export function prettyDate(ymd: string): string {
+  if (!ymd) return "";
+  const [y, m, d] = ymd.split("-").map(Number);
+  return `${y}년 ${m}월 ${d}일`;
+}

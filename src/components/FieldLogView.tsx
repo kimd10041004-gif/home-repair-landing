@@ -1,0 +1,145 @@
+import { SITE, BUSINESS } from "@/lib/constants";
+import {
+  ENTRY_KIND_LABEL,
+  PHASE_LABEL,
+  STATUS_LABEL,
+  kstDate,
+  kstDayKey,
+  kstTime,
+  prettyDate,
+  type FieldEntry,
+  type FieldLog,
+} from "@/lib/fieldLog";
+import BeforeAfter, { type CompareItem } from "./BeforeAfter";
+import PrintButton from "./PrintButton";
+
+function daysBetween(a: string, b: string): number {
+  return Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
+}
+
+function progress(log: FieldLog, today: string): { pct: number; text: string } {
+  if (log.status === "done") return { pct: 100, text: `${prettyDate(log.completedAt || log.endDate)} 완료` };
+  if (!log.startDate || !log.endDate) return { pct: log.status === "working" ? 50 : 0, text: "" };
+  const total = Math.max(1, daysBetween(log.startDate, log.endDate) + 1);
+  if (log.status === "scheduled" || today < log.startDate) {
+    const d = daysBetween(today, log.startDate);
+    return { pct: 0, text: d > 0 ? `${prettyDate(log.startDate)} 시작 · D-${d}` : `${prettyDate(log.startDate)} 시작` };
+  }
+  const day = Math.min(total, daysBetween(log.startDate, today) + 1);
+  const left = daysBetween(today, log.endDate);
+  return { pct: Math.min(95, Math.round((day / (total + 0.5)) * 100)), text: `${day}일차 · ${left > 0 ? `완료 예정까지 D-${left}` : "오늘 완료 예정"}` };
+}
+
+function comparesOf(entries: FieldEntry[]): CompareItem[] {
+  const bySpot = new Map<string, { before?: string; after?: string }>();
+  for (const e of entries) {
+    for (const p of e.photos) {
+      const key = p.spot || "현장";
+      const cur = bySpot.get(key) ?? {};
+      if (p.phase === "before" && !cur.before) cur.before = p.url;
+      if (p.phase === "after") cur.after = p.url;
+      bySpot.set(key, cur);
+    }
+  }
+  return [...bySpot.entries()]
+    .filter(([, v]) => v.before && v.after)
+    .map(([spot, v]) => ({ before: v.before!, after: v.after!, caption: spot, altBefore: `${spot} 철거 전`, altAfter: `${spot} 철거 후` }));
+}
+
+export default function FieldLogView({ log, sample = false, today }: { log: FieldLog; sample?: boolean; today: string }) {
+  const prog = progress(log, today);
+  const compares = comparesOf(log.entries);
+  const days = new Map<string, FieldEntry[]>();
+  for (const e of log.entries) {
+    const k = kstDayKey(e.at);
+    days.set(k, [...(days.get(k) ?? []), e]);
+  }
+  const dayKeys = [...days.keys()].sort().reverse();
+  const steps = ["공사 예정", "철거 진행", "마무리", "공사 완료"];
+  const stepOn = log.status === "done" ? 4 : log.status === "working" ? (prog.pct > 70 ? 3 : 2) : 1;
+
+  return (
+    <div className="dada-home field-log-page">
+      {sample && <p className="fl-sample">예시 화면입니다 · 실제 고객 현장 기록이 아니에요 (사진은 다다철거 현장 사진)</p>}
+      <header className="fl-head">
+        <div className="eyebrow"><span className="orange-dot" /> DADA FIELD LOG</div>
+        <h1>{log.title}</h1>
+        <p>{log.customer ? `${log.customer} 전용 현장 일지` : "고객님 전용 현장 일지"} · 다다철거가 직접 올립니다</p>
+      </header>
+
+      <div className="fl-status" role="status">
+        <strong>{STATUS_LABEL[log.status]}</strong>
+        <span>{prog.text || (log.startDate ? `${prettyDate(log.startDate)} ~ ${prettyDate(log.endDate)}` : "")}</span>
+        <div className="fl-bar"><i style={{ width: `${prog.pct}%` }} /></div>
+        <div className="fl-steps">{steps.map((s, i) => <span key={s} className={i < stepOn ? "on" : ""}>{s}</span>)}</div>
+      </div>
+
+      {log.scope && (
+        <section className="fl-section">
+          <h2>작업 범위</h2>
+          <p style={{ whiteSpace: "pre-line", fontSize: 15 }}>{log.scope}</p>
+        </section>
+      )}
+
+      {compares.length > 0 && (
+        <section className="fl-section fl-compare">
+          <h2>위치별 전후 사진</h2>
+          <BeforeAfter items={compares} />
+        </section>
+      )}
+
+      <section className="fl-section">
+        <h2>현장 소식</h2>
+        {dayKeys.length === 0 && <p className="fl-empty">아직 올라온 소식이 없어요. 공사가 시작되면 팀 도착부터 이곳에 올라옵니다.</p>}
+        {dayKeys.map((k) => (
+          <div key={k} className="fl-day">
+            <h3>{kstDate(days.get(k)![0].at)}</h3>
+            {days.get(k)!.map((e) => (
+              <article key={e.id} className="fl-entry">
+                <time dateTime={e.at}>{kstTime(e.at)}</time>
+                <div>
+                  <b>{ENTRY_KIND_LABEL[e.kind]}</b>
+                  {e.text && <p>{e.text}</p>}
+                  {e.photos.length > 0 && (
+                    <div className="fl-photos">
+                      {e.photos.map((p) => (
+                        <a key={p.url} href={p.url} target="_blank" rel="noopener noreferrer">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={p.url} alt={`${p.spot} ${PHASE_LABEL[p.phase]}`} loading="lazy" />
+                          <small>{PHASE_LABEL[p.phase]}{p.spot ? ` · ${p.spot}` : ""}</small>
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        ))}
+      </section>
+
+      {log.status === "done" && (
+        <section className="fl-cert" aria-labelledby="cert-title">
+          <div className="eyebrow">CERTIFICATE</div>
+          <h2 id="cert-title">공사 완료 확인서</h2>
+          <dl>
+            <dt>현장</dt><dd>{log.title}</dd>
+            {log.customer && (<><dt>고객</dt><dd>{log.customer}</dd></>)}
+            <dt>공사 기간</dt><dd>{prettyDate(log.startDate)} ~ {prettyDate(log.completedAt || log.endDate)}</dd>
+            {log.scope && (<><dt>작업 내용</dt><dd style={{ whiteSpace: "pre-line" }}>{log.scope}</dd></>)}
+            <dt>완료일</dt><dd>{prettyDate(log.completedAt || log.endDate)}</dd>
+            <dt>기록</dt><dd>현장 소식 {log.entries.length}건 · 사진 {log.entries.reduce((n, e) => n + e.photos.length, 0)}장</dd>
+          </dl>
+          <div className="fl-sign"><span>위와 같이 공사를 마쳤음을 확인합니다.</span><strong>{BUSINESS.상호}</strong></div>
+          <p style={{ fontSize: 12, color: "var(--muted)", marginTop: 8 }}>문의 {SITE.phone}</p>
+          <PrintButton />
+        </section>
+      )}
+
+      <nav className="fl-bottom" aria-label="연락하기">
+        <a href={`tel:${SITE.phone}`}>전화하기</a>
+        <a href={SITE.kakaoUrl} target="_blank" rel="noopener noreferrer">카톡 문의</a>
+      </nav>
+    </div>
+  );
+}

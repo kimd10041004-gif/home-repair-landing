@@ -1,6 +1,7 @@
 import DemolitionHome from "@/components/DemolitionHome";
 import { SITE } from "@/lib/constants";
 import "./dada.css";
+import "./dada-tools.css";
 
 export default function HomePage() {
   const websiteJsonLd = {

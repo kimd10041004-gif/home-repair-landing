@@ -15,6 +15,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/guide",
     "/estimate",
     "/about",
+    "/calculator",
     "/demolition-support",
     "/privacy",
   ];

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type {
   SiteData,
@@ -78,7 +79,8 @@ export default function AdminDashboard({ initialData }: { initialData: SiteData 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 pb-32">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-brand-navy">반듯집수리 관리자</h1>
+        <h1 className="text-2xl font-bold text-brand-navy">다다철거 관리자</h1>
+        <Link href="/admin/sites" className="ml-auto mr-2 min-h-11 rounded-lg bg-brand-navy px-4 py-3 text-sm font-semibold text-white">현장 일지 관리 →</Link>
         <button
           type="button"
           onClick={handleLogout}

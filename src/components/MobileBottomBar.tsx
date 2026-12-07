@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { SITE } from "@/lib/constants";
 import { IconChat, IconPhone } from "@/components/icons";
 
@@ -32,6 +33,12 @@ export default function MobileBottomBar() {
         <IconChat className="h-6 w-6 shrink-0" />
         사진 상담
       </a>
+      <Link
+        href="/calculator"
+        className="dada-calc-cta hidden min-h-14 flex-[1.3] items-center justify-center gap-2 rounded-lg bg-brand-navy px-3 text-center text-base font-semibold text-white"
+      >
+        철거비 계산
+      </Link>
     </div>
   );
 }

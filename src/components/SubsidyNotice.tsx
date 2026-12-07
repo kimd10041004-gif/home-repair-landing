@@ -52,7 +52,7 @@ export default function SubsidyNotice() {
         <h2 id="notice-title">폐업 지원금은<br /><span>가만히 있으면 안 나옵니다.</span></h2>
         <p>가게 철거비는 공단에서 <b>평당 20만원, 최대 600만원</b>까지 지원합니다. 대신 직접 신청해야 하고, 그해 예산이 다 쓰이면 접수가 끝나요.</p>
         <p>철거 날짜가 아직 남았어도 대상인지 먼저 확인해 두세요.</p>
-        <a className="notice-go" href="/calculator?type=store#check">대상인지 1분 만에 확인 <span aria-hidden="true">→</span></a>
+        <a className="notice-go" href="/calculator?type=store#check" onClick={() => { try { sessionStorage.setItem(KEY, "1"); } catch { /* noop */ } }}>대상인지 1분 만에 확인 <span aria-hidden="true">→</span></a>
         <p className="notice-fine">2025년 7월 11일 이후 폐업 기준 · 부가세 제외 · 지원 여부와 금액은 소상공인시장진흥공단 심사로 결정</p>
         <div className="notice-foot">
           <button type="button" onClick={() => close(true)}>오늘 하루 보지 않기</button>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { SITE } from "@/lib/constants";
 import {
@@ -126,16 +126,29 @@ export default function QuoteCalculator({ initialKind }: { initialKind?: Kind })
     return [head, ...rows, ...tail, "", "현장 사진 함께 보내드립니다. 지역: ", "희망 일정: "].join("\n");
   }, [kind, result]);
 
-  async function copyAndOpenKakao() {
+  // 아이폰 사파리는 비동기 처리 뒤 여는 새 창을 막는다. 그래서 카톡 버튼은 일반 링크로 두고,
+  // 누르는 순간 복사만 함께 걸어 둔다(복사 결과를 기다리지 않는다).
+  function copySummary() {
     try {
-      await navigator.clipboard.writeText(summaryText);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 4000);
+      void navigator.clipboard?.writeText(summaryText).then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 6000);
+      }).catch(() => {});
     } catch {
-      /* 복사가 막힌 환경에서는 채팅만 연다 */
+      /* 복사가 막힌 환경: 채팅만 열린다 */
     }
-    window.open(SITE.kakaoUrl, "_blank", "noopener,noreferrer");
   }
+
+  // 모바일에서 입력하는 동안 금액이 화면 아래에 있으면 작은 요약 막대를 띄운다.
+  const receiptRef = useRef<HTMLElement>(null);
+  const [receiptVisible, setReceiptVisible] = useState(true);
+  useEffect(() => {
+    const el = receiptRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setReceiptVisible(e.isIntersecting), { rootMargin: "0px 0px -80px 0px", threshold: 0.15 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [kind]);
 
   const smsHref = `sms:${SITE.phone.replace(/-/g, "")}?&body=${encodeURIComponent(summaryText)}`;
 
@@ -247,7 +260,7 @@ export default function QuoteCalculator({ initialKind }: { initialKind?: Kind })
       )}
 
       {kind && (
-        <section className="calc-receipt" aria-live="polite" aria-labelledby="calc-result-title">
+        <section ref={receiptRef} className="calc-receipt" aria-live="polite" aria-labelledby="calc-result-title">
           <header>
             <span className="eyebrow">ESTIMATE</span>
             <h3 id="calc-result-title">예상 금액</h3>
@@ -284,14 +297,30 @@ export default function QuoteCalculator({ initialKind }: { initialKind?: Kind })
                 <li>최종 금액은 현장 사진이나 방문 확인 뒤 견적서로 확정합니다.</li>
               </ul>
               <div className="calc-actions">
-                <button type="button" className="primary-button" onClick={copyAndOpenKakao}>이 내용으로 카톡 상담 <span aria-hidden="true">↗</span></button>
+                <a className="primary-button" href={SITE.kakaoUrl} target="_blank" rel="noopener noreferrer" onClick={copySummary}>이 내용으로 카톡 상담 <span aria-hidden="true">↗</span></a>
                 <a className="calc-secondary" href={smsHref}>문자로 보내기</a>
                 <a className="calc-secondary" href={`tel:${SITE.phone}`}>전화 {SITE.phone}</a>
               </div>
-              <p className="calc-copied" role="status">{copied ? "견적 내용을 복사했어요. 카톡 채팅창에 붙여넣기 해 주세요." : "카톡 버튼을 누르면 견적 내용이 복사되고 채팅창이 열려요."}</p>
+              <p className="calc-copied" role="status">{copied ? "견적 내용을 복사했어요. 카톡 채팅창을 길게 눌러 붙여넣기 해 주세요." : "카톡 버튼을 누르면 견적 내용이 복사되고 다다철거 채팅창이 열려요."}</p>
             </>
           )}
         </section>
+      )}
+
+      {kind && result.ready && !receiptVisible && (
+        <button type="button" className="calc-minibar" onClick={() => receiptRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+          <span>
+            <small>합계 (부가세 포함)</small>
+            <b>{manwon(result.total)}</b>
+          </span>
+          {result.subsidy > 0 && (
+            <span>
+              <small>지원금 빼면</small>
+              <b>{manwon(result.pay)}</b>
+            </span>
+          )}
+          <em>자세히 ↓</em>
+        </button>
       )}
     </div>
   );

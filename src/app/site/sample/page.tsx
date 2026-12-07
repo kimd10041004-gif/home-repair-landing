@@ -21,6 +21,7 @@ const SAMPLE: FieldLog = {
   endDate: "2026-11-21",
   status: "done",
   completedAt: "2026-11-21",
+  crewKey: "",
   createdAt: "2026-11-18T00:00:00.000Z",
   updatedAt: "2026-11-21T09:00:00.000Z",
   entries: [

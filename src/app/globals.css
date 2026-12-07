@@ -79,3 +79,6 @@ body {
 .dada-header a:focus-visible,.dada-menu-button:focus-visible{outline:3px solid #bb411d;outline-offset:5px}
 .dada-desktop a:hover{color:#bb411d}.dada-menu-button:active{transform:scale(.97)}
 @media(prefers-reduced-motion:reduce){.dada-header a,.dada-menu-button{transition:none}}
+
+/* 관리자·팀장 화면에서는 손님용 하단 상담바를 숨긴다 */
+body:has(.admin-page) .dada-mobile-contact,body:has(.admin-page) .dada-floating-contact{display:none!important}

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import FieldLogView from "@/components/FieldLogView";
-import { getFieldLog, kstDayKey } from "@/lib/fieldLog";
+import { getFieldLog, kstDayKey, publicLog } from "@/lib/fieldLog";
 import "../../dada.css";
 import "../../dada-tools.css";
 
@@ -22,5 +22,5 @@ export default async function SitePage({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const log = await getFieldLog(id);
   if (!log) notFound();
-  return <FieldLogView log={log} today={kstDayKey(new Date().toISOString())} />;
+  return <FieldLogView log={publicLog(log)} today={kstDayKey(new Date().toISOString())} />;
 }

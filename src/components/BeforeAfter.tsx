@@ -8,12 +8,23 @@ export type CompareItem = { before: string; after: string; caption: string; altB
 export function CompareSlider({ item }: { item: CompareItem }) {
   const [pos, setPos] = useState(50);
   const boxRef = useRef<HTMLDivElement>(null);
-  const dragging = useRef(false);
+  const drag = useRef<{ x: number; pos: number } | null>(null);
 
+  function clamp(v: number) {
+    return Math.min(100, Math.max(0, v));
+  }
   function setFromX(clientX: number) {
     const r = boxRef.current?.getBoundingClientRect();
-    if (!r) return;
-    setPos(Math.min(100, Math.max(0, ((clientX - r.left) / r.width) * 100)));
+    if (!r) return pos;
+    const v = clamp(((clientX - r.left) / r.width) * 100);
+    setPos(v);
+    return v;
+  }
+  // 손가락은 움직인 거리만큼만 따라간다. 사진 위에서 세로로 스크롤할 때 경계선이 튀지 않는다.
+  function moveBy(clientX: number) {
+    const r = boxRef.current?.getBoundingClientRect();
+    if (!r || !drag.current) return;
+    setPos(clamp(drag.current.pos + ((clientX - drag.current.x) / r.width) * 100));
   }
 
   return (
@@ -21,10 +32,13 @@ export function CompareSlider({ item }: { item: CompareItem }) {
       <div
         className="compare-box"
         ref={boxRef}
-        onPointerDown={(e) => { dragging.current = true; (e.target as HTMLElement).setPointerCapture?.(e.pointerId); setFromX(e.clientX); }}
-        onPointerMove={(e) => { if (dragging.current) setFromX(e.clientX); }}
-        onPointerUp={() => { dragging.current = false; }}
-        onPointerCancel={() => { dragging.current = false; }}
+        onPointerDown={(e) => {
+          const start = e.pointerType === "touch" ? pos : setFromX(e.clientX);
+          drag.current = { x: e.clientX, pos: start };
+        }}
+        onPointerMove={(e) => moveBy(e.clientX)}
+        onPointerUp={() => { drag.current = null; }}
+        onPointerCancel={() => { drag.current = null; }}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={item.after} alt={item.altAfter} loading="lazy" draggable={false} />

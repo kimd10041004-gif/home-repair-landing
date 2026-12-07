@@ -3,13 +3,13 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import type { FieldLog } from "@/lib/fieldLog";
+import type { FieldLogSummary } from "@/lib/fieldLog";
 
 const STATUS: Record<string, string> = { scheduled: "예정", working: "진행 중", done: "완료" };
 
 export default function SitesList() {
   const router = useRouter();
-  const [logs, setLogs] = useState<FieldLog[] | null>(null);
+  const [logs, setLogs] = useState<FieldLogSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [creating, setCreating] = useState(false);
@@ -24,7 +24,7 @@ export default function SitesList() {
     if (!title.trim()) return;
     setCreating(true);
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
-    const res = await fetch("/api/admin/sites", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: title.trim(), startDate: today, endDate: today, status: "scheduled", entries: [] }) });
+    const res = await fetch("/api/admin/sites", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: title.trim(), startDate: today, endDate: today }) });
     const data = await res.json();
     setCreating(false);
     if (res.ok) router.push(`/admin/sites/${data.id}`);
@@ -32,7 +32,7 @@ export default function SitesList() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-8 pb-32 text-slate-900">
+    <div className="admin-page mx-auto max-w-2xl px-4 py-8 pb-24 text-slate-900">
       <Link href="/admin" className="text-sm text-slate-500">← 관리자 홈</Link>
       <h1 className="mt-3 text-2xl font-bold">현장 일지</h1>
       <p className="mt-2 text-sm leading-6 text-slate-600">계약한 현장마다 일지를 만들고, 고객님께 링크를 보내 드리세요. 고객님은 링크로 도착·시작·마무리 소식과 전후 사진, 완료 확인서를 봅니다.</p>
@@ -54,7 +54,7 @@ export default function SitesList() {
             <a href={`/admin/sites/${l.id}`} className="flex items-center justify-between gap-3 py-4">
               <span>
                 <b className="block">{l.title}</b>
-                <span className="text-xs text-slate-500">{l.customer || "고객 미입력"} · {l.startDate || "날짜 미정"} ~ {l.endDate} · 소식 {l.entries.length}개</span>
+                <span className="text-xs text-slate-500">{l.customer || "고객 미입력"} · {l.startDate || "날짜 미정"} ~ {l.endDate} · 소식 {l.entryCount}개</span>
               </span>
               <span className={`shrink-0 rounded px-2 py-1 text-xs font-semibold ${l.status === "done" ? "bg-slate-200" : l.status === "working" ? "bg-[#23392f] text-white" : "bg-amber-100"}`}>{STATUS[l.status]}</span>
             </a>

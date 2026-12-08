@@ -41,12 +41,55 @@ export default function CrewPoster({ initial, crewKey }: { initial: FieldLog; cr
     }
   }
 
+  const [checking, setChecking] = useState<string | null>(null);
+  async function toggle(itemId: string, done: boolean) {
+    setChecking(itemId);
+    setMsg(null);
+    try {
+      const res = await fetch(`/api/crew/${log.id}/check`, { method: "POST", headers: { "Content-Type": "application/json", "x-crew-key": crewKey }, body: JSON.stringify({ itemId, done }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "저장하지 못했습니다.");
+      if (data?.id) setLog(data);
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "저장하지 못했습니다. 인터넷 연결을 확인해 주세요.");
+    } finally {
+      setChecking(null);
+    }
+  }
+  const checklist = log.checklist ?? [];
+  const doneCount = checklist.filter((c) => c.done).length;
+  const todayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
+  const todayPlan = (log.plan ?? []).filter((p) => p.date === todayKey);
+
   return (
     <div className="admin-page mx-auto max-w-xl px-4 py-6 pb-20 text-slate-900">
       <p className="text-xs font-semibold tracking-wide text-[#8b6343]">다다철거 · 팀장용</p>
       <h1 className="mt-1 text-xl font-bold">{log.title}</h1>
       <p className="mt-1 text-sm text-slate-500">여기 올린 소식과 사진은 고객님 현장 일지에 바로 보입니다. 이 링크는 고객님께 보내지 마세요.</p>
       {msg && <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm" role="status">{msg}</p>}
+      {todayPlan.length > 0 && (
+        <p className="mt-4 rounded-lg bg-[#23392f] p-3 text-sm text-white"><b className="mr-2">오늘 할 일</b>{todayPlan.map((p) => p.text).join(" · ")}</p>
+      )}
+      {checklist.length > 0 && log.status !== "done" && (
+        <section className="mt-5 rounded-xl border border-slate-300 bg-white p-4" aria-labelledby="crew-ck">
+          <div className="flex items-baseline justify-between">
+            <h2 id="crew-ck" className="text-lg font-bold">공정 체크</h2>
+            <span className="text-sm text-slate-500">{doneCount}/{checklist.length}</span>
+          </div>
+          <p className="mt-1 text-xs text-slate-500">끝난 공정을 누르면 고객님 화면에 바로 표시되고 사장님께 알림이 갑니다.</p>
+          <ul className="mt-3 space-y-2">
+            {checklist.map((c) => (
+              <li key={c.id}>
+                <button type="button" disabled={checking !== null} aria-pressed={c.done} onClick={() => void toggle(c.id, !c.done)} className={`flex min-h-14 w-full items-center gap-3 rounded-lg border px-4 text-left text-base ${c.done ? "border-[#23392f] bg-[#e8ede4]" : "border-slate-300 bg-white"}`}>
+                  <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded border-2 ${c.done ? "border-[#23392f] bg-[#23392f] text-white" : "border-slate-400"}`} aria-hidden="true">{c.done ? "✓" : ""}</span>
+                  <span className="flex-1 font-medium">{c.label}</span>
+                  <span className="text-xs text-slate-500">{checking === c.id ? "저장 중..." : c.done ? "완료" : "누르면 완료"}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {log.status === "done" ? (
         <p className="mt-6 rounded-lg bg-slate-100 p-4 text-sm">공사 완료 처리된 현장이라 더 올릴 수 없습니다. 추가할 내용은 사장님께 말씀해 주세요.</p>
       ) : (

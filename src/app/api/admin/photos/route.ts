@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: result.error }, { status: result.status });
     }
 
-    const blob = await uploadImageToBlob("admin-photos", result.buffer, result.extension, file.type);
+    const blob = await uploadImageToBlob("admin-photos", result.buffer, result.extension, result.contentType);
     return NextResponse.json({ url: blob.url });
   } catch (error) {
     console.error("[api/admin/photos] failed", error);

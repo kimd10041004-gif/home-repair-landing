@@ -82,3 +82,6 @@ body {
 
 /* 관리자·팀장 화면에서는 손님용 하단 상담바를 숨긴다 */
 body:has(.admin-page) .dada-mobile-contact,body:has(.admin-page) .dada-floating-contact{display:none!important}
+/* 관리자·팀장 화면은 앱처럼: 손님용 사이트 머리글·바닥글 숨김 */
+body:has(.admin-page) .dada-header,body:has(.admin-page) footer{display:none!important}
+body:has(.admin-page) #main-content{padding-bottom:0}

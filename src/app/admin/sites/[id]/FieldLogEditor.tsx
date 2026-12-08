@@ -29,11 +29,12 @@ async function shareOrCopy(title: string, text: string, setMsg: (m: string) => v
   }
 }
 
-export default function FieldLogEditor({ initial }: { initial: FieldLog }) {
+export default function FieldLogEditor({ initial, initialMsg }: { initial: FieldLog; initialMsg?: string }) {
   const [log, setLog] = useState<FieldLog>(initial);
-  const [form, setForm] = useState({ title: initial.title, customer: initial.customer, scope: initial.scope, startDate: initial.startDate, endDate: initial.endDate, status: initial.status, completedAt: initial.completedAt });
+  const [form, setForm] = useState({ title: initial.title, customer: initial.customer, scope: initial.scope, startDate: initial.startDate, endDate: initial.endDate, status: initial.status, completedAt: initial.completedAt, plan: initial.plan ?? [], crewName: initial.crewName ?? "", checklist: (initial.checklist ?? []).map((c) => ({ id: c.id, label: c.label })) });
+  const [lastPosted, setLastPosted] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(initialMsg ?? null);
 
   const refresh = useCallback(async () => {
     const res = await fetch(`/api/admin/sites/${initial.id}`, { cache: "no-store" });
@@ -79,9 +80,21 @@ export default function FieldLogEditor({ initial }: { initial: FieldLog }) {
     }
   }
 
-  const post = (entry: NewEntry) => call(`/api/admin/sites/${log.id}/entries`, { method: "POST", body: JSON.stringify(entry) }, "소식을 올렸습니다. 고객님 링크에 바로 보입니다.");
+  const post = async (entry: NewEntry) => {
+    const ok = await call(`/api/admin/sites/${log.id}/entries`, { method: "POST", body: JSON.stringify(entry) }, "소식을 올렸습니다. 고객님 링크에 바로 보입니다.");
+    if (ok) setLastPosted(entry.text || (entry.photos.length ? `현장 사진 ${entry.photos.length}장` : "새 소식"));
+    return ok;
+  };
+  const toggle = (itemId: string, done: boolean) => call(`/api/admin/sites/${log.id}/check`, { method: "POST", body: JSON.stringify({ itemId, done }) }, done ? "체크했습니다. 고객님 화면에도 반영됩니다." : "체크를 풀었습니다.");
   const removeEntry = (id: string) => { if (confirm("이 소식을 지울까요?")) void call(`/api/admin/sites/${log.id}/entries/${id}`, { method: "DELETE" }, "지웠습니다."); };
-  const saveInfo = (extra: Record<string, unknown> = {}, note = "현장 정보를 저장했습니다.") => call(`/api/admin/sites/${log.id}`, { method: "PUT", body: JSON.stringify({ ...form, ...extra }) }, note);
+  // 상태는 사장님이 직접 바꿨을 때만 보낸다. (그 사이 팀장 체크로 '진행 중'이 된 걸 옛 화면 값으로 되돌리지 않게)
+  const [statusTouched, setStatusTouched] = useState(false);
+  const saveInfo = async (extra: Record<string, unknown> = {}, note = "현장 정보를 저장했습니다.") => {
+    const { status, ...rest } = form;
+    const ok = await call(`/api/admin/sites/${log.id}`, { method: "PUT", body: JSON.stringify({ ...rest, ...(statusTouched ? { status } : {}), ...extra }) }, note);
+    if (ok) setStatusTouched(false);
+    return ok;
+  };
 
   async function complete() {
     const completedAt = form.completedAt || todayKst();
@@ -98,6 +111,14 @@ export default function FieldLogEditor({ initial }: { initial: FieldLog }) {
     const link = `${window.location.origin}/site/${log.id}`;
     const who = form.customer ? `${form.customer}, ` : "";
     void shareOrCopy("다다철거 현장 일지", `[다다철거] ${who}${form.title} 현장 일지입니다. 공사 소식과 사진을 이 링크에서 보실 수 있어요.\n${link}`, setMsg);
+  }
+  // 소식을 올린 직후: 고객님께 '새 소식' 카톡 보내기
+  function notifyCustomer() {
+    const link = `${window.location.origin}/site/${log.id}`;
+    const who = form.customer ? `${form.customer}, ` : "";
+    const brief = (lastPosted ?? "").replace(/\s+/g, " ").slice(0, 60);
+    void shareOrCopy("다다철거 현장 소식", `[다다철거] ${who}${form.title} 현장 소식이 올라왔어요.${brief ? `\n“${brief}”` : ""}\n사진과 진행 상황은 여기서 보실 수 있습니다.\n${link}`, setMsg);
+    setLastPosted(null);
   }
   function shareCrew() {
     const link = `${window.location.origin}/site/${log.id}/crew?k=${log.crewKey}`;
@@ -117,7 +138,7 @@ export default function FieldLogEditor({ initial }: { initial: FieldLog }) {
     <div className="admin-page mx-auto max-w-2xl px-4 py-8 pb-24 text-slate-900">
       <Link href="/admin/sites" className="text-sm text-slate-500">← 현장 목록</Link>
       <h1 className="mt-3 text-2xl font-bold">{log.title}</h1>
-      <p className="mt-1 text-sm text-slate-500">{log.status === "done" ? "공사 완료" : log.status === "working" ? "철거 진행 중" : "공사 예정"} · 소식 {log.entries.length}개</p>
+      <p className="mt-1 text-sm text-slate-500">{log.status === "done" ? "공사 완료" : log.status === "working" ? "철거 진행 중" : "공사 예정"} · 소식 {log.entries.length}개{log.contractNo ? ` · 계약 ${log.contractNo}` : ""}</p>
 
       <div className="mt-4 grid grid-cols-2 gap-2">
         <button type="button" onClick={shareCustomer} className="min-h-12 rounded-lg bg-[#23392f] px-3 font-semibold text-white">고객님께 링크 보내기</button>
@@ -127,6 +148,33 @@ export default function FieldLogEditor({ initial }: { initial: FieldLog }) {
       <p className="mt-2 text-xs leading-5 text-slate-500">팀장용 링크로는 이 현장에 소식·사진만 올릴 수 있고, 금액·다른 현장·관리자 화면은 볼 수 없습니다.</p>
 
       {msg && <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm" role="status">{msg}</p>}
+      {lastPosted && (
+        <div className="mt-3 flex items-center gap-3 rounded-lg border border-[#8b6343] bg-[#f6efe6] p-3">
+          <p className="flex-1 text-sm">고객님께 새 소식을 알려 드릴까요?</p>
+          <button type="button" onClick={notifyCustomer} className="min-h-11 shrink-0 rounded-lg bg-[#8b6343] px-4 text-sm font-semibold text-white">카톡으로 알리기</button>
+          <button type="button" onClick={() => setLastPosted(null)} className="min-h-11 shrink-0 px-2 text-sm text-slate-500" aria-label="알리지 않기">닫기</button>
+        </div>
+      )}
+
+      <section className="mt-6 rounded-xl border border-slate-300 bg-white p-4" aria-labelledby="ck-title">
+        <div className="flex items-baseline justify-between">
+          <h2 id="ck-title" className="text-lg font-bold">공정 체크리스트</h2>
+          <span className="text-sm text-slate-500">{(log.checklist ?? []).filter((c) => c.done).length}/{(log.checklist ?? []).length} 완료{log.crewName ? ` · ${log.crewName} 팀장` : ""}</span>
+        </div>
+        <div className="mt-2 h-1.5 rounded bg-slate-200"><div className="h-1.5 rounded bg-[#23392f]" style={{ width: `${(log.checklist ?? []).length ? Math.round(((log.checklist ?? []).filter((c) => c.done).length / (log.checklist ?? []).length) * 100) : 0}%` }} /></div>
+        <ul className="mt-3 space-y-2">
+          {(log.checklist ?? []).map((c) => (
+            <li key={c.id}>
+              <button type="button" disabled={busy} aria-pressed={c.done} onClick={() => void toggle(c.id, !c.done)} className={`flex min-h-12 w-full items-center gap-3 rounded-lg border px-3 text-left ${c.done ? "border-[#23392f] bg-[#e8ede4]" : "border-slate-300 bg-white"}`}>
+                <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded border-2 ${c.done ? "border-[#23392f] bg-[#23392f] text-white" : "border-slate-400"}`} aria-hidden="true">{c.done ? "✓" : ""}</span>
+                <span className="flex-1">{c.label}</span>
+                {c.done && c.doneAt && <span className="text-xs text-slate-500">{fmt(c.doneAt)}{c.by === "crew" ? " · 팀장" : ""}</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 text-xs text-slate-500">체크하면 고객님 현장 일지에 &lsquo;✓ 항목 완료&rsquo;가 올라가고 진행률이 바뀝니다. 팀장도 팀장용 링크에서 체크할 수 있습니다.</p>
+      </section>
 
       {log.status !== "done" ? (
         <div className="mt-6"><EntryComposer upload={upload} post={post} /></div>
@@ -167,19 +215,51 @@ export default function FieldLogEditor({ initial }: { initial: FieldLog }) {
         <input id="f-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className={input} />
         <label className="mt-3 block text-sm font-semibold" htmlFor="f-customer">고객님 호칭 (선택)</label>
         <input id="f-customer" value={form.customer} onChange={(e) => setForm({ ...form, customer: e.target.value })} placeholder="예: 김OO 고객님" className={input} />
+        <label className="mt-3 block text-sm font-semibold" htmlFor="f-crew">담당 팀장 (선택)</label>
+        <input id="f-crew" value={form.crewName} onChange={(e) => setForm({ ...form, crewName: e.target.value })} placeholder="예: 박기사" className={input} />
         <label className="mt-3 block text-sm font-semibold" htmlFor="f-scope">작업 범위 <span className="font-normal text-slate-500">(완료 확인서에 들어갑니다)</span></label>
         <textarea id="f-scope" value={form.scope} onChange={(e) => setForm({ ...form, scope: e.target.value })} rows={3} placeholder="예: 거실·주방·욕실 2칸 철거, 공용부 보양, 폐기물 반출" className="w-full rounded-lg border border-slate-300 p-3 text-base" />
         <div className="mt-3 grid grid-cols-2 gap-2">
           <div><label className="block text-sm font-semibold" htmlFor="f-start">시작일</label><input id="f-start" type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} className={input} /></div>
           <div><label className="block text-sm font-semibold" htmlFor="f-end">완료 예정일</label><input id="f-end" type="date" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} className={input} /></div>
         </div>
+        <div className="mt-4">
+          <p className="text-sm font-semibold">공사 계획 <span className="font-normal text-slate-500">(고객님 화면에 날짜별로 보입니다)</span></p>
+          <ul className="mt-2 flex flex-col gap-2">
+            {form.plan.map((p, i) => (
+              <li key={i} className="flex gap-2">
+                <input type="date" value={p.date} aria-label={`${i + 1}번째 계획 날짜`} onChange={(e) => setForm({ ...form, plan: form.plan.map((x, j) => (j === i ? { ...x, date: e.target.value } : x)) })} className="min-h-11 w-36 shrink-0 rounded-lg border border-slate-300 px-2 text-sm" />
+                <input value={p.text} aria-label={`${i + 1}번째 계획 내용`} placeholder="예: 보양, 거실·주방 철거" onChange={(e) => setForm({ ...form, plan: form.plan.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)) })} className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-base" />
+                <button type="button" aria-label={`${i + 1}번째 계획 빼기`} onClick={() => setForm({ ...form, plan: form.plan.filter((_, j) => j !== i) })} className="h-11 w-11 shrink-0 rounded-lg border border-slate-300">×</button>
+              </li>
+            ))}
+          </ul>
+          <button type="button" onClick={() => {
+            const last = form.plan[form.plan.length - 1]?.date || form.startDate || todayKst();
+            const next = form.plan.length ? new Date(new Date(`${last}T12:00:00+09:00`).getTime() + 86_400_000).toISOString().slice(0, 10) : last;
+            setForm({ ...form, plan: [...form.plan, { date: next, text: "" }] });
+          }} className="mt-2 min-h-11 w-full rounded-lg border border-dashed border-slate-400 text-sm">+ 하루 계획 추가</button>
+        </div>
+        <details className="mt-4 rounded-lg border border-slate-200 p-3">
+          <summary className="cursor-pointer text-sm font-semibold">체크리스트 항목 고치기 ({form.checklist.length})</summary>
+          <ul className="mt-3 space-y-2">
+            {form.checklist.map((c, i) => (
+              <li key={c.id} className="flex gap-2">
+                <input value={c.label} aria-label={`${i + 1}번째 체크 항목`} onChange={(e) => setForm({ ...form, checklist: form.checklist.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })} className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-base" />
+                <button type="button" aria-label={`${i + 1}번째 체크 항목 빼기`} onClick={() => setForm({ ...form, checklist: form.checklist.filter((_, j) => j !== i) })} className="h-11 w-11 shrink-0 rounded-lg border border-slate-300">×</button>
+              </li>
+            ))}
+          </ul>
+          <button type="button" onClick={() => setForm({ ...form, checklist: [...form.checklist, { id: `n${Date.now().toString(36)}`, label: "" }] })} className="mt-2 min-h-11 rounded-lg border border-dashed border-slate-400 px-3 text-sm">+ 항목 추가</button>
+          <p className="mt-2 text-xs text-slate-500">항목 이름·추가·삭제는 &lsquo;현장 정보 저장&rsquo;을 눌러야 반영됩니다. 체크 여부는 위 체크리스트에서 바로 바뀝니다.</p>
+        </details>
         <label className="mt-3 block text-sm font-semibold" htmlFor="f-status">상태</label>
-        <select id="f-status" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as FieldLog["status"] })} className={input}>
+        <select id="f-status" value={statusTouched ? form.status : log.status} onChange={(e) => { setStatusTouched(true); setForm({ ...form, status: e.target.value as FieldLog["status"] }); }} className={input}>
           <option value="scheduled">공사 예정</option>
           <option value="working">철거 진행 중</option>
           <option value="done">공사 완료</option>
         </select>
-        {form.status === "done" && (<><label className="mt-3 block text-sm font-semibold" htmlFor="f-done">완료일</label><input id="f-done" type="date" value={form.completedAt} onChange={(e) => setForm({ ...form, completedAt: e.target.value })} className={input} /></>)}
+        {(statusTouched ? form.status : log.status) === "done" && (<><label className="mt-3 block text-sm font-semibold" htmlFor="f-done">완료일</label><input id="f-done" type="date" value={form.completedAt} onChange={(e) => setForm({ ...form, completedAt: e.target.value })} className={input} /></>)}
         <button type="button" onClick={() => void saveInfo()} disabled={busy} className="mt-4 min-h-12 w-full rounded-lg bg-[#23392f] font-semibold text-white disabled:opacity-50">현장 정보 저장</button>
         {log.status !== "done" && <button type="button" onClick={complete} disabled={busy} className="mt-2 min-h-12 w-full rounded-lg border border-[#23392f] font-semibold">공사 완료 처리 (완료 확인서 열기)</button>}
       </section>

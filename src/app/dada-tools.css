@@ -296,3 +296,69 @@ body:has(.field-log-page) .dada-mobile-contact,body:has(.field-log-page) .dada-f
   .dada-home .calc-minibar span+span b{color:#e6cfa8}
   .dada-home .calc-minibar em{margin-left:auto;font-style:normal;font-size:13px;color:#d6bf9c}
 }
+
+/* 계산기 v2: 세부 항목 · 상담 신청서 */
+.dada-home .calc-group{margin-top:14px}
+.dada-home .calc-group-title{font-size:12px;color:var(--accent);font-family:var(--font-geist-mono),monospace;letter-spacing:.04em;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.dada-home .calc-rows{display:flex;flex-direction:column}
+.dada-home .calc-row{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #ecebe4}
+.dada-home .calc-row-label{display:flex;flex-direction:column;font-size:15px;line-height:1.4}
+.dada-home .calc-row-label small{font-size:11px;color:var(--muted)}
+.dada-home .calc-row-price{font-family:var(--font-geist-mono),monospace;font-size:12px;color:var(--muted);white-space:nowrap}
+.dada-home .calc-row-input{display:flex;align-items:center;border:1px solid #b9bfb0;background:var(--white)}
+.dada-home .calc-row-input input{width:64px;height:42px;border:0;padding:0 8px;font-size:16px;text-align:right;background:transparent;color:var(--ink);border-radius:0}
+.dada-home .calc-row-input input:focus{outline:2px solid #976f45}
+.dada-home .calc-row-input em{font-style:normal;font-size:13px;padding:0 10px 0 2px;color:var(--muted)}
+.dada-home .calc-mini-stepper{display:inline-flex;border:1px solid #b9bfb0;background:var(--white)}
+.dada-home .calc-mini-stepper button{width:40px;height:42px;border:0;background:transparent;font-size:18px;color:var(--ink)}
+.dada-home .calc-mini-stepper output{min-width:58px;display:flex;align-items:center;justify-content:center;font-size:14px;border-left:1px solid #ecebe4;border-right:1px solid #ecebe4}
+.dada-home .calc-secondary-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dada-home .lead-form{display:flex;flex-direction:column;gap:6px;padding:18px 16px;background:var(--paper);border:1px solid #c9cdc0;margin:4px 0 6px}
+.dada-home .lead-head{font-size:13px;color:var(--muted);margin-bottom:6px}
+.dada-home .lead-form label{font-size:13px;font-weight:600;margin-top:8px}
+.dada-home .lead-form label b{font-weight:500;color:#8b6343;font-size:11px;margin-left:4px}
+.dada-home .lead-form label span{font-weight:400;color:var(--muted);font-size:11px;margin-left:4px}
+.dada-home .lead-form input:not([type=checkbox]),.dada-home .lead-form textarea{width:100%;min-height:48px;padding:10px 12px;border:1px solid #b9bfb0;background:var(--white);font-size:16px;color:var(--ink);border-radius:0;font-family:inherit}
+.dada-home .lead-form input:focus,.dada-home .lead-form textarea:focus{outline:2px solid #976f45;outline-offset:0}
+.dada-home .lead-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dada-home .lead-two>div{display:flex;flex-direction:column;gap:6px}
+.dada-home .lead-photo-btn{min-height:52px;border:1.5px dashed #9aa293;background:var(--white);font-size:15px;color:var(--ink)}
+.dada-home .lead-thumbs{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.dada-home .lead-thumbs li{position:relative;aspect-ratio:1}
+.dada-home .lead-thumbs img{width:100%;height:100%;object-fit:cover}
+.dada-home .lead-thumbs button{position:absolute;top:0;right:0;width:24px;height:24px;border:0;background:#1b2b22cc;color:#fff;font-size:14px}
+.dada-home .lead-hint{font-size:12px;color:var(--muted);line-height:1.6}
+.dada-home .lead-trap{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.dada-home .lead-consent{margin-top:10px;font-weight:400!important}
+.dada-home .lead-terms-toggle{align-self:flex-start;border:0;background:none;padding:0 0 0 32px;font-size:12px;color:var(--muted);text-decoration:underline}
+.dada-home .lead-terms{font-size:12px;line-height:1.7;color:var(--muted);padding:10px 12px;background:var(--white);border:1px solid var(--line)}
+.dada-home .lead-terms a{text-decoration:underline}
+.dada-home .lead-error{font-size:13px;color:#a03a2a;background:#f6e9e5;padding:10px 12px}
+.dada-home .lead-form .primary-button{margin-top:10px;width:100%}
+.dada-home .lead-done{padding:20px 16px;background:#e8ede4;border:1px solid var(--ink);display:flex;flex-direction:column;gap:8px}
+.dada-home .lead-done strong{font-size:18px}
+.dada-home .lead-done p{font-size:14px;color:var(--muted)}
+.dada-home .price-table caption{caption-side:top;text-align:left;font-size:12px;color:var(--accent);font-family:var(--font-geist-mono),monospace;padding:24px 0 8px}
+@media(max-width:700px){.dada-home .calc-row{grid-template-columns:1fr auto;row-gap:4px}.dada-home .calc-row-price{grid-column:1;grid-row:2;margin-top:-4px}.dada-home .calc-row>:last-child{grid-row:1/span 2;grid-column:2}}
+
+/* 현장 일지: 공사 계획 · 사진 묶음 받기 */
+.dada-home .fl-plan{list-style:none;margin:0;padding:0;border-top:1px solid var(--ink)}
+.dada-home .fl-plan li{display:grid;grid-template-columns:110px 1fr auto;gap:12px;align-items:baseline;padding:14px 0;border-bottom:1px solid var(--line);font-size:15px}
+.dada-home .fl-plan time{font-family:var(--font-geist-mono),monospace;font-size:12px;color:var(--accent)}
+.dada-home .fl-plan em{font-style:normal;font-size:11px;padding:3px 8px;border:1px solid #c9cdc0;color:var(--muted)}
+.dada-home .fl-plan li.is-done span{color:var(--muted)}
+.dada-home .fl-plan li.is-done em{background:#e8ede4;border-color:#c5d1c0}
+.dada-home .fl-plan li.is-today em{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.dada-home .zip-box p{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.6}
+@media(max-width:700px){.dada-home .fl-plan li{grid-template-columns:1fr auto;row-gap:2px}.dada-home .fl-plan time{grid-column:1/-1}}
+
+/* 현장 일지: 공정 체크리스트 · 새 소식 */
+.dada-home .fl-check{list-style:none;margin:0;padding:0;border-top:1px solid var(--ink)}
+.dada-home .fl-check li{display:grid;grid-template-columns:28px 1fr auto;gap:12px;align-items:center;padding:13px 0;border-bottom:1px solid var(--line);font-size:15px}
+.dada-home .fl-check i{width:22px;height:22px;border:1.5px solid #9aa194;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:13px;color:#f3f1eb}
+.dada-home .fl-check li.is-done i{background:var(--ink);border-color:var(--ink)}
+.dada-home .fl-check li.is-done span{color:var(--ink)}
+.dada-home .fl-check li:not(.is-done) span{color:var(--muted)}
+.dada-home .fl-check em{font-style:normal;font-size:12px;color:var(--muted);font-family:var(--font-geist-mono),monospace}
+.dada-home .fl-newcount{margin:0 0 14px;padding:10px 14px;background:#f3ede3;border-left:3px solid var(--accent);font-size:13px}
+.dada-home .fl-entry.is-new b::after{content:"새 소식";margin-left:8px;padding:2px 6px;font-size:10px;font-weight:600;background:var(--accent);color:#fff;vertical-align:2px}

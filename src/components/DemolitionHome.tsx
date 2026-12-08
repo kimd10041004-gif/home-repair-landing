@@ -5,7 +5,7 @@ import YouTubeGallery from "./YouTubeGallery";
 import BeforeAfter, { type CompareItem } from "./BeforeAfter";
 import SubsidyNotice from "./SubsidyNotice";
 import { SITE } from "@/lib/constants";
-import { PRICES, manwon } from "@/lib/pricing";
+import { P, manwon } from "@/lib/pricing";
 
 const services = [
   { number: "01", title: "상가 · 사무실", en: "COMMERCIAL", image: "/dada/film/dada-brand-desktop.jpg", width: 1344, height: 768, description: "이전과 폐업, 새로운 시작을 앞둔 공간의 내부 철거.", detail: "내부 철거 · 집기 · 마감" },
@@ -61,8 +61,8 @@ export default function DemolitionHome() {
         <Link href="/calculator?type=home#calculator" className="quick-card"><small>욕실 · 방수까지</small><strong>집 철거</strong><span>아파트 · 빌라 · 원룸 · 오피스텔</span><em>철거비 계산 <b aria-hidden="true">→</b></em></Link>
       </div>
       <dl className="quick-figures">
-        <div><dt>아파트 내부 철거</dt><dd>평당 {manwon(PRICES.homePerPyeong)}</dd></div>
-        <div><dt>욕실 철거 · 폐기물 포함</dt><dd>1칸 {manwon(PRICES.bathroom)}</dd></div>
+        <div><dt>아파트 내부 철거</dt><dd>평당 {manwon(P.aptFull.price)}</dd></div>
+        <div><dt>욕실 철거 · 폐기물 포함</dt><dd>1칸 {manwon(P.bath.price)}</dd></div>
         <div><dt>폐업 철거 지원금 한도</dt><dd>최대 600만원</dd></div>
       </dl>
       <p className="quick-foot">단가표 그대로 계산합니다 · 부가세 별도 · 연락처는 묻지 않아요</p>

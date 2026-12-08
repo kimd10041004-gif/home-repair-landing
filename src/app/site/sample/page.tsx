@@ -22,6 +22,10 @@ const SAMPLE: FieldLog = {
   status: "done",
   completedAt: "2026-11-21",
   crewKey: "",
+  plan: [
+    { date: "2026-11-20", text: "엘리베이터·복도 보양, 거실·주방 철거" },
+    { date: "2026-11-21", text: "현관·욕실 철거, 폐기물 반출, 마무리 청소" },
+  ],
   createdAt: "2026-11-18T00:00:00.000Z",
   updatedAt: "2026-11-21T09:00:00.000Z",
   entries: [

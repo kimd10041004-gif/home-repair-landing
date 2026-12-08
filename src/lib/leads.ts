@@ -1,0 +1,155 @@
+// ─────────────────────────────────────────────────────────────────────────
+// 상담 신청 접수함
+//
+// 저장 구조(Vercel Blob, 덮어쓰기 없음):
+//   leads/<id>/lead.json                 손님이 보낸 신청서(바뀌지 않음)
+//   leads/<id>/s-<시각>-<난수>.json       사장님이 바꾼 상태·메모(가장 최신이 유효)
+//   lead-photos/<id>/...                 신청서에 붙인 사진
+// 개인정보: 상담이 끝난(계약·취소) 뒤 1년, 새 문의로 남은 채 1년이 지나면 목록을 열 때 자동 삭제.
+// ─────────────────────────────────────────────────────────────────────────
+
+import { del, list, put } from "@vercel/blob";
+
+import { LEAD_STATUS_LABEL, type Lead, type LeadQuote, type LeadState, type LeadStatus, type LeadSubmission } from "./leadShared";
+export { LEAD_STATUS_LABEL, type Lead, type LeadQuote, type LeadState, type LeadStatus, type LeadSubmission };
+
+const STATUSES = Object.keys(LEAD_STATUS_LABEL) as LeadStatus[];
+const ROOT = "leads/";
+const PHOTO_ROOT = "lead-photos/";
+const ID_RE = /^[A-Za-z0-9]{20,40}$/;
+const RETENTION_MS = 365 * 24 * 3600 * 1000;
+
+function token(len = 24): string {
+  const a = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+  return Array.from(crypto.getRandomValues(new Uint8Array(len)), (b) => a[b % a.length]).join("");
+}
+export const newLeadId = () => token(24);
+export const isValidLeadId = (id: string) => ID_RE.test(id);
+
+const s = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(v, 1e10)) : 0);
+
+/** 휴대폰·일반 전화번호만 받는다. 숫자만 남겨 하이픈 형식으로 맞춘다. */
+export function normalizePhone(raw: string): string | null {
+  const d = raw.replace(/[^0-9]/g, "");
+  if (/^01[016789]\d{7,8}$/.test(d)) return d.length === 11 ? `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}` : `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;
+  if (/^0\d{8,10}$/.test(d)) return d;
+  return null;
+}
+
+export function isLeadPhotoUrl(u: string, leadId: string): boolean {
+  try {
+    const url = new URL(u);
+    return url.protocol === "https:" && url.hostname.endsWith(".public.blob.vercel-storage.com") && url.pathname.startsWith(`/${PHOTO_ROOT}${leadId}/`);
+  } catch {
+    return false;
+  }
+}
+
+export function sanitizeSubmission(input: unknown, id: string): { ok: true; lead: LeadSubmission } | { ok: false; error: string } {
+  const r = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  if (r.consent !== true) return { ok: false, error: "개인정보 수집·이용에 동의해 주세요." };
+  const phone = normalizePhone(s(r.phone, 20));
+  if (!phone) return { ok: false, error: "연락받으실 전화번호를 확인해 주세요." };
+  const area = s(r.area, 60);
+  if (area.length < 2) return { ok: false, error: "공사할 지역(시·구·동)을 적어 주세요." };
+  const wantDate = /^\d{4}-\d{2}-\d{2}$/.test(s(r.wantDate, 10)) ? s(r.wantDate, 10) : "";
+  const photos = (Array.isArray(r.photos) ? r.photos : []).map((p) => s(p, 600)).filter((p) => isLeadPhotoUrl(p, id)).slice(0, 10);
+  const q = r.quote && typeof r.quote === "object" ? (r.quote as Record<string, unknown>) : null;
+  const quote: LeadQuote | null = q
+    ? { kind: q.kind === "store" ? "store" : "home", type: s(q.type, 40), pyeong: n(q.pyeong), total: n(q.total), pay: n(q.pay), subsidy: n(q.subsidy), summary: s(q.summary, 3000) }
+    : null;
+  const now = new Date().toISOString();
+  return { ok: true, lead: { id, createdAt: now, name: s(r.name, 30), phone, area, wantDate, memo: s(r.memo, 1000), photos, quote, consentAt: now } };
+}
+
+// ── 저장소 ───────────────────────────────────────────────────────────────
+type BlobItem = { pathname: string; url: string; uploadedAt: Date };
+
+async function listAll(prefix: string): Promise<BlobItem[]> {
+  const out: BlobItem[] = [];
+  let cursor: string | undefined;
+  do {
+    const res = await list({ prefix, limit: 1000, cursor });
+    out.push(...res.blobs.map((b) => ({ pathname: b.pathname, url: b.url, uploadedAt: new Date(b.uploadedAt) })));
+    cursor = res.hasMore ? res.cursor : undefined;
+  } while (cursor);
+  return out;
+}
+
+async function readJson<T>(url: string): Promise<T | null> {
+  const res = await fetch(url, { cache: "no-store" });
+  return res.ok ? ((await res.json()) as T) : null;
+}
+
+const putJson = (path: string, data: unknown) => put(path, JSON.stringify(data), { access: "public", contentType: "application/json", addRandomSuffix: false });
+
+export async function saveSubmission(lead: LeadSubmission): Promise<void> {
+  await putJson(`${ROOT}${lead.id}/lead.json`, lead);
+}
+
+const stateFiles = (items: BlobItem[]) => items.filter((b) => /\/s-\d{13}-[A-Za-z0-9]+\.json$/.test(b.pathname)).sort((a, b) => a.pathname.localeCompare(b.pathname));
+
+async function assemble(files: BlobItem[]): Promise<Lead | null> {
+  const sub = files.find((b) => b.pathname.endsWith("/lead.json"));
+  if (!sub) return null;
+  const states = stateFiles(files);
+  const [submission, state] = await Promise.all([readJson<LeadSubmission>(sub.url), states.length ? readJson<LeadState>(states[states.length - 1].url) : Promise.resolve(null)]);
+  if (!submission) return null;
+  return { ...submission, ...(state ?? { status: "new", note: "", siteId: "", updatedAt: submission.createdAt }) };
+}
+
+export async function getLead(id: string): Promise<Lead | null> {
+  if (!isValidLeadId(id)) return null;
+  return assemble(await listAll(`${ROOT}${id}/`));
+}
+
+export async function updateLeadState(id: string, input: unknown): Promise<Lead | null> {
+  const prev = await getLead(id);
+  if (!prev) return null;
+  const r = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const state: LeadState = {
+    status: STATUSES.includes(r.status as LeadStatus) ? (r.status as LeadStatus) : prev.status,
+    note: typeof r.note === "string" ? r.note.slice(0, 2000) : prev.note,
+    siteId: typeof r.siteId === "string" && /^[A-Za-z0-9]{20,40}$/.test(r.siteId) ? r.siteId : prev.siteId,
+    updatedAt: new Date().toISOString(),
+  };
+  await putJson(`${ROOT}${id}/s-${String(Date.now()).padStart(13, "0")}-${token(6)}.json`, state);
+  return { ...prev, ...state };
+}
+
+export async function deleteLead(id: string): Promise<void> {
+  const items = [...(await listAll(`${ROOT}${id}/`)), ...(await listAll(`${PHOTO_ROOT}${id}/`))];
+  if (items.length) await del(items.map((b) => b.url));
+}
+
+/** 접수함 목록. 보관 기간(1년)이 지난 신청은 이때 지운다. */
+export async function listLeads(): Promise<Lead[]> {
+  const items = await listAll(ROOT);
+  const byId = new Map<string, BlobItem[]>();
+  for (const b of items) {
+    const id = b.pathname.slice(ROOT.length).split("/")[0];
+    if (isValidLeadId(id)) byId.set(id, [...(byId.get(id) ?? []), b]);
+  }
+  const leads = (await Promise.all([...byId.values()].map((f) => assemble(f).catch(() => null)))).filter((l): l is Lead => Boolean(l));
+  const now = Date.now();
+  const expired = leads.filter((l) => now - Date.parse(l.updatedAt) > RETENTION_MS && l.status !== "visit" && l.status !== "quoted");
+  for (const l of expired) {
+    try {
+      await deleteLead(l.id);
+    } catch (error) {
+      console.error("[leads] retention delete failed", error);
+    }
+  }
+  // 신청서를 끝내 보내지 않아 주인 없이 남은 사진(2일 지난 것)도 정리한다.
+  try {
+    const orphan = (await listAll(PHOTO_ROOT)).filter((b) => !byId.has(b.pathname.slice(PHOTO_ROOT.length).split("/")[0]) && now - b.uploadedAt.getTime() > 2 * 24 * 3600 * 1000);
+    if (orphan.length) await del(orphan.map((b) => b.url));
+  } catch (error) {
+    console.error("[leads] orphan photo cleanup failed", error);
+  }
+  const gone = new Set(expired.map((l) => l.id));
+  return leads.filter((l) => !gone.has(l.id)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export const leadPhotoPrefix = (id: string) => `${PHOTO_ROOT}${id}`;

@@ -18,6 +18,7 @@ export type FieldPhoto = { url: string; phase: FieldPhase; spot: string };
 export type FieldEntryKind = "arrive" | "start" | "progress" | "finish" | "note";
 export type FieldEntry = { id: string; at: string; kind: FieldEntryKind; text: string; photos: FieldPhoto[]; by?: "admin" | "crew" };
 export type FieldStatus = "scheduled" | "working" | "done";
+export type FieldPlanItem = { date: string; text: string };
 
 export type FieldMeta = {
   id: string;
@@ -28,6 +29,7 @@ export type FieldMeta = {
   endDate: string; // YYYY-MM-DD (완료 예정)
   status: FieldStatus;
   completedAt: string; // YYYY-MM-DD
+  plan?: FieldPlanItem[]; // 날짜별 작업 계획
   crewKey: string;
   createdAt: string;
   updatedAt: string;
@@ -99,6 +101,13 @@ export function sanitizeMeta(input: unknown, prev: FieldMeta): FieldMeta {
     endDate: "endDate" in r ? date(r.endDate) : prev.endDate,
     status,
     completedAt: "completedAt" in r ? date(r.completedAt) : prev.completedAt,
+    plan: Array.isArray(r.plan)
+      ? r.plan
+          .slice(0, 20)
+          .map((p) => (p && typeof p === "object" ? { date: date((p as Record<string, unknown>).date), text: s((p as Record<string, unknown>).text, 80).trim() } : null))
+          .filter((p): p is FieldPlanItem => Boolean(p && p.date && p.text))
+          .sort((a, b) => a.date.localeCompare(b.date))
+      : (prev.plan ?? []),
     crewKey: r.regenerateCrewKey === true ? newCrewKey() : prev.crewKey,
     updatedAt: new Date().toISOString(),
   };
@@ -254,6 +263,23 @@ export function kstTime(iso: string): string {
 export function kstDayKey(iso: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: KST }).format(new Date(iso));
 }
+/** 2026-12-10 → "12월 10일 (목)" */
+export function shortDate(ymd: string): string {
+  if (!ymd) return "";
+  const d = new Date(`${ymd}T12:00:00+09:00`);
+  return new Intl.DateTimeFormat("ko-KR", { timeZone: KST, month: "long", day: "numeric", weekday: "short" }).format(d);
+}
+
+/** 현장 사진 내려받기 프록시가 허용하는 주소: 이 현장 폴더(field-photos/<id>/)의 사진만 */
+export function isSitePhotoUrl(u: string, id: string): boolean {
+  try {
+    const url = new URL(u);
+    return url.protocol === "https:" && url.hostname.endsWith(".public.blob.vercel-storage.com") && url.pathname.startsWith(`/field-photos/${id}/`);
+  } catch {
+    return false;
+  }
+}
+
 export function prettyDate(ymd: string): string {
   if (!ymd) return "";
   const [y, m, d] = ymd.split("-").map(Number);

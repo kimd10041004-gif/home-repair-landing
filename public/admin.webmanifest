@@ -1,0 +1,14 @@
+{
+  "name": "다다철거 관리",
+  "short_name": "다다 관리",
+  "start_url": "/admin/leads",
+  "scope": "/admin",
+  "display": "standalone",
+  "background_color": "#f3f1eb",
+  "theme_color": "#23392f",
+  "lang": "ko",
+  "icons": [
+    { "src": "/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/apple-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

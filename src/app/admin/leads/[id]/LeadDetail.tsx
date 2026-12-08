@@ -1,0 +1,147 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { LEAD_STATUS_LABEL, type Lead, type LeadStatus } from "@/lib/leadShared";
+import { manwon } from "@/lib/pricing";
+import { ago } from "../LeadsInbox";
+
+const FLOW: LeadStatus[] = ["new", "contacted", "visit", "quoted", "won", "lost"];
+
+export default function LeadDetail({ initial }: { initial: Lead }) {
+  const router = useRouter();
+  const [lead, setLead] = useState(initial);
+  const [note, setNote] = useState(initial.note);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  async function save(patch: Record<string, unknown>, ok: string) {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await fetch(`/api/admin/leads/${lead.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error);
+      setLead(d);
+      setMsg(ok);
+    } catch (e) {
+      setMsg(e instanceof Error && e.message ? e.message : "저장하지 못했습니다.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function convert() {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await fetch(`/api/admin/leads/${lead.id}/convert`, { method: "POST" });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error);
+      router.push(`/admin/sites/${d.siteId}`);
+    } catch (e) {
+      setMsg(e instanceof Error && e.message ? e.message : "현장 일지를 만들지 못했습니다.");
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (!confirm("이 신청을 지울까요? 사진과 연락처도 모두 지워집니다.")) return;
+    const r = await fetch(`/api/admin/leads/${lead.id}`, { method: "DELETE" });
+    if (r.ok) router.push("/admin/leads");
+    else setMsg("삭제하지 못했습니다.");
+  }
+
+  async function copyPhone() {
+    try {
+      await navigator.clipboard.writeText(lead.phone);
+      setMsg("전화번호를 복사했습니다.");
+    } catch {
+      setMsg(lead.phone);
+    }
+  }
+
+  const digits = lead.phone.replace(/[^0-9]/g, "");
+  const smsBody = encodeURIComponent(`안녕하세요, 다다철거입니다. 홈페이지로 남겨주신 ${lead.area} 철거 상담 건으로 연락드렸습니다.`);
+
+  return (
+    <div className="mx-auto max-w-2xl px-4 py-6 pb-24 text-slate-900">
+      <Link href="/admin/leads" className="text-sm text-slate-500">← 접수함</Link>
+      <div className="mt-3 flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">{lead.area}</h1>
+          <p className="mt-1 text-sm text-slate-500">{lead.name ? `${lead.name} · ` : ""}{ago(lead.createdAt)} 접수{lead.wantDate ? ` · 희망 ${lead.wantDate}` : ""}</p>
+        </div>
+        <span className="shrink-0 rounded bg-slate-100 px-2 py-1 text-xs font-semibold">{LEAD_STATUS_LABEL[lead.status]}</span>
+      </div>
+
+      <div className="mt-4 grid grid-cols-3 gap-2">
+        <a href={`tel:${digits}`} className="flex min-h-12 items-center justify-center rounded-lg bg-[#23392f] font-semibold text-white">전화</a>
+        <a href={`sms:${digits}?&body=${smsBody}`} className="flex min-h-12 items-center justify-center rounded-lg border border-[#23392f] font-semibold">문자</a>
+        <button type="button" onClick={copyPhone} className="min-h-12 rounded-lg border border-slate-300 text-sm">{lead.phone}</button>
+      </div>
+
+      {msg && <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm" role="status">{msg}</p>}
+
+      {lead.photos.length > 0 && (
+        <section className="mt-6">
+          <h2 className="text-sm font-bold text-slate-500">현장 사진 {lead.photos.length}장</h2>
+          <ul className="mt-2 grid grid-cols-3 gap-1">
+            {lead.photos.map((u, i) => (
+              <li key={u}>
+                <a href={u} target="_blank" rel="noopener noreferrer">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={u} alt={`현장 사진 ${i + 1}`} className="aspect-square w-full rounded object-cover" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {lead.quote && (
+        <section className="mt-6 rounded-xl border border-slate-200 bg-white p-4">
+          <h2 className="text-sm font-bold text-slate-500">손님이 계산한 내용</h2>
+          <p className="mt-1 text-lg font-bold">{lead.quote.type} · 예상 {manwon(lead.quote.total)}{lead.quote.subsidy > 0 ? ` (지원금 빼면 ${manwon(lead.quote.pay)})` : ""}</p>
+          <pre className="mt-2 whitespace-pre-wrap font-sans text-sm leading-6 text-slate-700">{lead.quote.summary}</pre>
+        </section>
+      )}
+      {lead.memo && (
+        <section className="mt-4 rounded-xl bg-slate-50 p-4">
+          <h2 className="text-sm font-bold text-slate-500">손님 메모</h2>
+          <p className="mt-1 whitespace-pre-line text-sm">{lead.memo}</p>
+        </section>
+      )}
+
+      <section className="mt-6">
+        <h2 className="text-sm font-bold text-slate-500">진행 상태</h2>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {FLOW.map((s) => (
+            <button key={s} type="button" disabled={busy} onClick={() => save({ status: s }, `'${LEAD_STATUS_LABEL[s]}'(으)로 바꿨습니다.`)} className={`min-h-11 rounded-lg border px-3 text-sm ${lead.status === s ? "border-[#23392f] bg-[#23392f] text-white" : "border-slate-300 bg-white"}`}>{LEAD_STATUS_LABEL[s]}</button>
+          ))}
+        </div>
+        <label className="mt-4 block text-sm font-bold text-slate-500" htmlFor="lead-note">사장님 메모 <span className="font-normal">(손님에게 안 보임)</span></label>
+        <textarea id="lead-note" value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder="예: 12/10 오후 3시 방문 약속, 보증금 문제로 날짜 유동적" className="mt-1 w-full rounded-lg border border-slate-300 p-3 text-base" />
+        <button type="button" disabled={busy || note === lead.note} onClick={() => save({ note }, "메모를 저장했습니다.")} className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 font-semibold disabled:opacity-40">메모 저장</button>
+      </section>
+
+      <section className="mt-6 rounded-xl border border-[#23392f] p-4">
+        {lead.siteId ? (
+          <>
+            <p className="font-semibold">이 상담으로 만든 현장 일지가 있습니다.</p>
+            <Link href={`/admin/sites/${lead.siteId}`} className="mt-2 flex min-h-12 items-center justify-center rounded-lg bg-[#23392f] font-semibold text-white">현장 일지 열기</Link>
+          </>
+        ) : (
+          <>
+            <p className="font-semibold">계약하셨나요?</p>
+            <p className="mt-1 text-sm text-slate-600">현장 일지를 만들면 상태가 &lsquo;계약&rsquo;으로 바뀌고, 지역·작업 범위·희망 날짜가 자동으로 채워집니다.</p>
+            <button type="button" disabled={busy} onClick={convert} className="mt-3 min-h-12 w-full rounded-lg bg-[#23392f] font-semibold text-white disabled:opacity-50">계약 → 현장 일지 만들기</button>
+          </>
+        )}
+      </section>
+
+      <button type="button" onClick={remove} className="mt-10 text-sm text-red-600 underline">이 신청 삭제 (개인정보 함께 삭제)</button>
+    </div>
+  );
+}

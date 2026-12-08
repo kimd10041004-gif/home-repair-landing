@@ -3,7 +3,7 @@ import { PRIVACY_POLICY_SECTIONS, SITE, getVisibleBusinessFields } from "@/lib/c
 
 export const metadata: Metadata = {
   title: "개인정보처리방침",
-  description: "반듯집수리가 수집하는 개인정보의 항목, 목적, 보유기간과 정보주체의 권리를 안내합니다.",
+  description: "다다철거가 수집하는 개인정보의 항목, 목적, 보유기간과 정보주체의 권리를 안내합니다.",
   alternates: { canonical: "/privacy" },
 };
 

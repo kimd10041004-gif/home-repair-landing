@@ -31,7 +31,7 @@ async function shareOrCopy(title: string, text: string, setMsg: (m: string) => v
 
 export default function FieldLogEditor({ initial }: { initial: FieldLog }) {
   const [log, setLog] = useState<FieldLog>(initial);
-  const [form, setForm] = useState({ title: initial.title, customer: initial.customer, scope: initial.scope, startDate: initial.startDate, endDate: initial.endDate, status: initial.status, completedAt: initial.completedAt });
+  const [form, setForm] = useState({ title: initial.title, customer: initial.customer, scope: initial.scope, startDate: initial.startDate, endDate: initial.endDate, status: initial.status, completedAt: initial.completedAt, plan: initial.plan ?? [] });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -172,6 +172,23 @@ export default function FieldLogEditor({ initial }: { initial: FieldLog }) {
         <div className="mt-3 grid grid-cols-2 gap-2">
           <div><label className="block text-sm font-semibold" htmlFor="f-start">시작일</label><input id="f-start" type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} className={input} /></div>
           <div><label className="block text-sm font-semibold" htmlFor="f-end">완료 예정일</label><input id="f-end" type="date" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} className={input} /></div>
+        </div>
+        <div className="mt-4">
+          <p className="text-sm font-semibold">공사 계획 <span className="font-normal text-slate-500">(고객님 화면에 날짜별로 보입니다)</span></p>
+          <ul className="mt-2 flex flex-col gap-2">
+            {form.plan.map((p, i) => (
+              <li key={i} className="flex gap-2">
+                <input type="date" value={p.date} aria-label={`${i + 1}번째 계획 날짜`} onChange={(e) => setForm({ ...form, plan: form.plan.map((x, j) => (j === i ? { ...x, date: e.target.value } : x)) })} className="min-h-11 w-36 shrink-0 rounded-lg border border-slate-300 px-2 text-sm" />
+                <input value={p.text} aria-label={`${i + 1}번째 계획 내용`} placeholder="예: 보양, 거실·주방 철거" onChange={(e) => setForm({ ...form, plan: form.plan.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)) })} className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-base" />
+                <button type="button" aria-label={`${i + 1}번째 계획 빼기`} onClick={() => setForm({ ...form, plan: form.plan.filter((_, j) => j !== i) })} className="h-11 w-11 shrink-0 rounded-lg border border-slate-300">×</button>
+              </li>
+            ))}
+          </ul>
+          <button type="button" onClick={() => {
+            const last = form.plan[form.plan.length - 1]?.date || form.startDate || todayKst();
+            const next = form.plan.length ? new Date(new Date(`${last}T12:00:00+09:00`).getTime() + 86_400_000).toISOString().slice(0, 10) : last;
+            setForm({ ...form, plan: [...form.plan, { date: next, text: "" }] });
+          }} className="mt-2 min-h-11 w-full rounded-lg border border-dashed border-slate-400 text-sm">+ 하루 계획 추가</button>
         </div>
         <label className="mt-3 block text-sm font-semibold" htmlFor="f-status">상태</label>
         <select id="f-status" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as FieldLog["status"] })} className={input}>

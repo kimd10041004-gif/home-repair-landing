@@ -7,11 +7,13 @@ import {
   kstDayKey,
   kstTime,
   prettyDate,
+  shortDate,
   type FieldEntry,
   type FieldLog,
 } from "@/lib/fieldLog";
 import BeforeAfter, { type CompareItem } from "./BeforeAfter";
 import PrintButton from "./PrintButton";
+import PhotoZipButton, { type ZipPhoto } from "./PhotoZipButton";
 
 function daysBetween(a: string, b: string): number {
   return Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
@@ -46,6 +48,36 @@ function comparesOf(entries: FieldEntry[]): CompareItem[] {
     .map(([spot, v]) => ({ before: v.before!, after: v.after!, caption: spot, altBefore: `${spot} 철거 전`, altAfter: `${spot} 철거 후` }));
 }
 
+function zipPhotos(log: FieldLog, sample: boolean): ZipPhoto[] {
+  const out: ZipPhoto[] = [];
+  let i = 0;
+  for (const e of log.entries) {
+    for (const p of e.photos) {
+      i++;
+      const ext = (p.url.split("?")[0].match(/\.(jpe?g|png|webp|gif)$/i)?.[1] ?? "jpg").toLowerCase();
+      const phase = PHASE_LABEL[p.phase].replace(/\s/g, "");
+      const src = sample || p.url.startsWith("/") ? p.url : `/site/${log.id}/photo?u=${encodeURIComponent(p.url)}`;
+      out.push({ src, name: `${String(i).padStart(2, "0")}_${(p.spot || "현장").replace(/[\\/:*?"<>|]/g, "")}_${phase}_${kstDayKey(e.at)}.${ext}` });
+    }
+  }
+  return out;
+}
+
+function workNote(log: FieldLog): string {
+  const lines = [
+    `현장: ${log.title}`,
+    log.customer ? `고객: ${log.customer}` : "",
+    `공사 기간: ${prettyDate(log.startDate)} ~ ${prettyDate(log.completedAt || log.endDate)}`,
+    log.scope ? `작업 범위:\n${log.scope}` : "",
+    "",
+    "현장 소식",
+    ...log.entries.map((e) => `- ${kstDayKey(e.at)} ${kstTime(e.at)} ${ENTRY_KIND_LABEL[e.kind]}${e.text ? `: ${e.text}` : ""}${e.photos.length ? ` (사진 ${e.photos.length}장)` : ""}`),
+    "",
+    `시공: ${BUSINESS.상호} · ${SITE.phone}`,
+  ];
+  return lines.filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n");
+}
+
 export default function FieldLogView({ log, sample = false, today }: { log: FieldLog; sample?: boolean; today: string }) {
   const prog = progress(log, today);
   const compares = comparesOf(log.entries);
@@ -78,6 +110,24 @@ export default function FieldLogView({ log, sample = false, today }: { log: Fiel
         <section className="fl-section">
           <h2>작업 범위</h2>
           <p style={{ whiteSpace: "pre-line", fontSize: 15 }}>{log.scope}</p>
+        </section>
+      )}
+
+      {(log.plan?.length ?? 0) > 0 && (
+        <section className="fl-section">
+          <h2>공사 계획</h2>
+          <ol className="fl-plan">
+            {log.plan!.map((p, i) => {
+              const st = log.status === "done" || p.date < today ? "done" : p.date === today ? "today" : "next";
+              return (
+                <li key={`${p.date}-${i}`} className={`is-${st}`}>
+                  <time dateTime={p.date}>{shortDate(p.date)}</time>
+                  <span>{p.text}</span>
+                  <em>{st === "done" ? "끝남" : st === "today" ? "오늘" : "예정"}</em>
+                </li>
+              );
+            })}
+          </ol>
         </section>
       )}
 
@@ -117,6 +167,12 @@ export default function FieldLogView({ log, sample = false, today }: { log: Fiel
           </div>
         ))}
       </section>
+
+      {zipPhotos(log, sample).length > 0 && (
+        <section className="fl-section">
+          <PhotoZipButton photos={zipPhotos(log, sample)} fileName={`${log.title.replace(/[\\/:*?"<>|]/g, "")}_현장사진.zip`} note={workNote(log)} />
+        </section>
+      )}
 
       {log.status === "done" && (
         <section className="fl-cert" aria-labelledby="cert-title">

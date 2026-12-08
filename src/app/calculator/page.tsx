@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import QuoteCalculator from "@/components/QuoteCalculator";
 import SubsidyCheck from "@/components/SubsidyCheck";
-import { PRICES, manwon } from "@/lib/pricing";
+import { P, PRICE_SHEET_DATE, manwon, type PriceKey } from "@/lib/pricing";
 import "../dada.css";
 import "../dada-tools.css";
 
@@ -11,15 +11,13 @@ export const metadata: Metadata = {
   alternates: { canonical: "/calculator" },
 };
 
-const PRICE_TABLE: [string, string, string][] = [
-  ["아파트 · 빌라 내부 철거", `평당 ${manwon(PRICES.homePerPyeong)}`, "폐기물 별도"],
-  ["욕실 전체 철거", `1칸 ${manwon(PRICES.bathroom)}`, "폐기물 포함"],
-  ["원룸 / 오피스텔", `${manwon(PRICES.oneRoom)} / ${manwon(PRICES.officetel)}`, "1식"],
-  ["매장 · 카페 원상복구", `평당 ${manwon(PRICES.storePerPyeong)}`, "전용면적"],
-  ["음식점 원상복구", `평당 ${manwon(PRICES.restaurantPerPyeong)}`, "전용면적"],
-  ["사무실 원상복구", `평당 ${manwon(PRICES.officePerPyeong)}`, "전용면적"],
-  ["엘리베이터 · 복도 보양", manwon(PRICES.commonProtect), "공용부"],
-  ["폐기물 차량", `1톤 ${manwon(PRICES.waste1t)} · 5톤 ${manwon(PRICES.waste5t)}`, "양 보고 확정"],
+const PRICE_GROUPS: { title: string; keys: PriceKey[] }[] = [
+  { title: "집 · 일괄", keys: ["aptFull", "orFull", "otFull"] },
+  { title: "욕실 · 방수", keys: ["bath", "ubr", "wp1", "wp2", "ptrap"] },
+  { title: "주방 · 수납 · 문", keys: ["sink", "fridgeCab", "island", "closet", "shoe", "midDoor", "door"] },
+  { title: "바닥 · 확장", keys: ["maru", "paper", "entTile", "expLiving", "expRoom"] },
+  { title: "상가", keys: ["storeFull", "food", "office", "partition", "tex", "deco", "duct", "sign"] },
+  { title: "기본 · 폐기물", keys: ["entry", "guard", "waste1", "waste25", "waste5"] },
 ];
 
 export default async function CalculatorPage({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
@@ -52,13 +50,15 @@ export default async function CalculatorPage({ searchParams }: { searchParams: P
       <section className="tools-prices section-pad" aria-labelledby="prices-title">
         <div className="eyebrow">PRICE SHEET</div>
         <h2 id="prices-title">계산에 쓰는<br /><em>단가표 그대로.</em></h2>
-        <table className="price-table">
-          <caption className="sr-only">다다철거 주요 단가 (부가세 별도)</caption>
-          <tbody>
-            {PRICE_TABLE.map(([a, b, c]) => <tr key={a}><th scope="row">{a}</th><td>{b}</td><td>{c}</td></tr>)}
-          </tbody>
-        </table>
-        <p className="price-foot">모든 금액 부가세 별도 · 서울·경기 외 지역 출장비 20만원 · 석면 자재가 나오면 별도 협의</p>
+        {PRICE_GROUPS.map((g) => (
+          <table key={g.title} className="price-table">
+            <caption>{g.title}</caption>
+            <tbody>
+              {g.keys.map((k) => <tr key={k}><th scope="row">{P[k].name}</th><td>{manwon(P[k].price)} / {P[k].unit}</td><td>{P[k].note ?? ""}</td></tr>)}
+            </tbody>
+          </table>
+        ))}
+        <p className="price-foot">{PRICE_SHEET_DATE} 기준 · 모든 금액 부가세 별도 · 서울·경기 외 지역 출장비 20만원 · 석면 자재가 나오면 별도 협의</p>
       </section>
     </div>
   );

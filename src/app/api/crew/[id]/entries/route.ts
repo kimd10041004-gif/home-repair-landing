@@ -1,6 +1,8 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { appendEntry, getFieldLog, publicLog, sameKey, sanitizeEntry } from "@/lib/fieldLog";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { notifyOwner } from "@/lib/push";
+import { ENTRY_KIND_LABEL } from "@/lib/fieldLog";
 
 // 팀장용 올리기: 현장별 열쇠(x-crew-key)로 그 현장에 소식만 추가할 수 있다. 수정·삭제는 관리자만.
 type Ctx = { params: Promise<{ id: string }> };
@@ -24,6 +26,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
     const { entries: _ignored, ...meta } = log;
     void _ignored;
     await appendEntry(meta, entry);
+    after(() => notifyOwner({ title: `팀장 소식 · ${log.title}`, body: `${ENTRY_KIND_LABEL[entry.kind]}${entry.text ? ` — ${entry.text.slice(0, 60)}` : ""}${entry.photos.length ? ` (사진 ${entry.photos.length}장)` : ""}`, url: `/admin/sites/${id}`, tag: `site-${id}` }));
     const next = await getFieldLog(id);
     return NextResponse.json(next ? publicLog(next) : null, { status: 201 });
   } catch (error) {

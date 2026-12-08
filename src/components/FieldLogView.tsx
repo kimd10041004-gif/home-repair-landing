@@ -13,6 +13,7 @@ import {
 } from "@/lib/fieldLog";
 import BeforeAfter, { type CompareItem } from "./BeforeAfter";
 import PrintButton from "./PrintButton";
+import NewSinceMarker from "./NewSinceMarker";
 import PhotoZipButton, { type ZipPhoto } from "./PhotoZipButton";
 
 function daysBetween(a: string, b: string): number {
@@ -21,6 +22,14 @@ function daysBetween(a: string, b: string): number {
 
 function progress(log: FieldLog, today: string): { pct: number; text: string } {
   if (log.status === "done") return { pct: 100, text: `${prettyDate(log.completedAt || log.endDate)} 완료` };
+  // 공정 체크리스트가 하나라도 체크됐으면 날짜 대신 실제 공정으로 진행률을 보여 준다.
+  const ck = log.checklist ?? [];
+  const doneCk = ck.filter((c) => c.done).length;
+  if (ck.length && doneCk > 0) {
+    const left = log.endDate ? daysBetween(today, log.endDate) : NaN;
+    const tail = Number.isNaN(left) ? "" : left > 0 ? ` · 완료 예정까지 D-${left}` : left === 0 ? " · 오늘 완료 예정" : "";
+    return { pct: Math.min(95, Math.round((doneCk / ck.length) * 100)), text: `공정 ${doneCk}/${ck.length} 완료${tail}` };
+  }
   if (!log.startDate || !log.endDate) return { pct: log.status === "working" ? 50 : 0, text: "" };
   const total = Math.max(1, daysBetween(log.startDate, log.endDate) + 1);
   if (log.status === "scheduled" || today < log.startDate) {
@@ -89,6 +98,7 @@ export default function FieldLogView({ log, sample = false, today }: { log: Fiel
   const dayKeys = [...days.keys()].sort().reverse();
   const steps = ["공사 예정", "철거 진행", "마무리", "공사 완료"];
   const stepOn = log.status === "done" ? 4 : log.status === "working" ? (prog.pct > 70 ? 3 : 2) : 1;
+  const checklist = log.checklist ?? [];
 
   return (
     <div className="dada-home field-log-page">
@@ -105,6 +115,21 @@ export default function FieldLogView({ log, sample = false, today }: { log: Fiel
         <div className="fl-bar"><i style={{ width: `${prog.pct}%` }} /></div>
         <div className="fl-steps">{steps.map((s, i) => <span key={s} className={i < stepOn ? "on" : ""}>{s}</span>)}</div>
       </div>
+
+      {checklist.length > 0 && (
+        <section className="fl-section">
+          <h2>공정</h2>
+          <ul className="fl-check">
+            {checklist.map((c) => (
+              <li key={c.id} className={c.done ? "is-done" : ""}>
+                <i aria-hidden="true">{c.done ? "✓" : ""}</i>
+                <span>{c.label}</span>
+                <em>{c.done ? (c.doneAt ? `${kstDate(c.doneAt)} ${kstTime(c.doneAt)}` : "완료") : "진행 전"}</em>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {log.scope && (
         <section className="fl-section">
@@ -140,12 +165,13 @@ export default function FieldLogView({ log, sample = false, today }: { log: Fiel
 
       <section className="fl-section">
         <h2>현장 소식</h2>
+        <NewSinceMarker siteId={sample ? "sample" : log.id} latest={log.entries[log.entries.length - 1]?.at ?? ""} />
         {dayKeys.length === 0 && <p className="fl-empty">아직 올라온 소식이 없어요. 공사가 시작되면 팀 도착부터 이곳에 올라옵니다.</p>}
         {dayKeys.map((k) => (
           <div key={k} className="fl-day">
             <h3>{kstDate(days.get(k)![0].at)}</h3>
             {days.get(k)!.map((e) => (
-              <article key={e.id} className="fl-entry">
+              <article key={e.id} className="fl-entry" data-at={e.at}>
                 <time dateTime={e.at}>{kstTime(e.at)}</time>
                 <div>
                   <b>{ENTRY_KIND_LABEL[e.kind]}</b>

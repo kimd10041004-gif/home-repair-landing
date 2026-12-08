@@ -22,6 +22,14 @@ const SAMPLE: FieldLog = {
   status: "done",
   completedAt: "2026-11-21",
   crewKey: "",
+  crewName: "박기사",
+  checklist: [
+    { id: "c1", label: "엘리베이터·복도 보양", done: true, doneAt: "2026-11-19T23:55:00.000Z", by: "crew" },
+    { id: "c2", label: "철거 작업", done: true, doneAt: "2026-11-21T03:10:00.000Z", by: "crew" },
+    { id: "c3", label: "폐기물 반출", done: true, doneAt: "2026-11-21T06:40:00.000Z", by: "crew" },
+    { id: "c4", label: "현장 청소·정리", done: true, doneAt: "2026-11-21T07:20:00.000Z", by: "crew" },
+    { id: "c5", label: "철거 후 사진", done: true, doneAt: "2026-11-21T07:30:00.000Z", by: "crew" },
+  ],
   plan: [
     { date: "2026-11-20", text: "엘리베이터·복도 보양, 거실·주방 철거" },
     { date: "2026-11-21", text: "현관·욕실 철거, 폐기물 반출, 마무리 청소" },

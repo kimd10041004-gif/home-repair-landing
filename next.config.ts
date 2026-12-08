@@ -20,11 +20,6 @@ const CSP = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
-  // 사진 업로드 API가 쓰는 sharp의 네이티브 파일(libvips)이 서버 함수에 함께 실리도록 명시한다.
-  // (빠지면 서버에서 sharp를 못 불러온다. 그래도 uploadImage.ts의 대체 처리로 업로드는 계속된다.)
-  outputFileTracingIncludes: {
-    "/api/**/*": ["./node_modules/@img/sharp-libvips-linux-x64/**/*", "./node_modules/@img/sharp-linux-x64/**/*"],
-  },
   images: {
     // 관리자가 업로드한 사진(Vercel Blob 공개 URL)을 next/image로 최적화해 표시하기 위함.
     remotePatterns: [

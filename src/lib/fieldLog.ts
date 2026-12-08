@@ -19,6 +19,13 @@ export type FieldEntryKind = "arrive" | "start" | "progress" | "finish" | "note"
 export type FieldEntry = { id: string; at: string; kind: FieldEntryKind; text: string; photos: FieldPhoto[]; by?: "admin" | "crew" };
 export type FieldStatus = "scheduled" | "working" | "done";
 export type FieldPlanItem = { date: string; text: string };
+export type FieldCheckItem = { id: string; label: string; done: boolean; doneAt?: string; by?: "admin" | "crew" };
+
+/** 새 현장에 기본으로 들어가는 공정 체크리스트 */
+export const DEFAULT_CHECKLIST = ["엘리베이터·복도 보양", "철거 작업", "폐기물 반출", "현장 청소·정리", "철거 후 사진"];
+export function defaultChecklist(): FieldCheckItem[] {
+  return DEFAULT_CHECKLIST.map((label, i) => ({ id: `c${i + 1}`, label, done: false }));
+}
 
 export type FieldMeta = {
   id: string;
@@ -30,6 +37,9 @@ export type FieldMeta = {
   status: FieldStatus;
   completedAt: string; // YYYY-MM-DD
   plan?: FieldPlanItem[]; // 날짜별 작업 계획
+  crewName?: string; // 담당 팀장
+  checklist?: FieldCheckItem[]; // 공정 체크리스트
+  contractNo?: string; // 계약서 앱에서 불러온 경우 계약 번호(중복 생성 방지)
   crewKey: string;
   createdAt: string;
   updatedAt: string;
@@ -108,9 +118,31 @@ export function sanitizeMeta(input: unknown, prev: FieldMeta): FieldMeta {
           .filter((p): p is FieldPlanItem => Boolean(p && p.date && p.text))
           .sort((a, b) => a.date.localeCompare(b.date))
       : (prev.plan ?? []),
+    crewName: typeof r.crewName === "string" ? s(r.crewName, 20).trim() : (prev.crewName ?? ""),
+    checklist: Array.isArray(r.checklist) ? sanitizeChecklist(r.checklist, prev.checklist ?? []) : (prev.checklist ?? defaultChecklist()),
+    contractNo: prev.contractNo,
     crewKey: r.regenerateCrewKey === true ? newCrewKey() : prev.crewKey,
     updatedAt: new Date().toISOString(),
   };
+}
+
+/** 관리자가 고친 체크리스트(항목 이름·추가·삭제·순서). */
+export function sanitizeChecklist(input: unknown[], prev: FieldCheckItem[]): FieldCheckItem[] {
+  const prevById = new Map(prev.map((c) => [c.id, c]));
+  const seen = new Set<string>();
+  return input.slice(0, 15).flatMap((x): FieldCheckItem[] => {
+    if (!x || typeof x !== "object") return [];
+    const o = x as Record<string, unknown>;
+    const label = s(o.label, 30).trim();
+    if (!label) return [];
+    let id = /^[a-z0-9]{1,12}$/.test(String(o.id)) ? String(o.id) : `c${randomToken(6).toLowerCase()}`;
+    if (seen.has(id)) id = `c${randomToken(6).toLowerCase()}`;
+    seen.add(id);
+    // 체크 여부는 여기서 바꾸지 않는다(toggleCheck만 바꾼다). 관리자가 열어 둔 옛 화면으로 저장해도
+    // 그 사이 팀장이 체크한 항목이 되돌아가지 않게 서버에 있는 상태를 그대로 쓴다.
+    const old = prevById.get(id);
+    return [{ id, label, done: old?.done ?? false, doneAt: old?.doneAt, by: old?.by }];
+  });
 }
 
 export function sanitizeEntry(input: unknown, by: "admin" | "crew"): FieldEntry | null {
@@ -158,17 +190,21 @@ async function putJson(path: string, data: unknown) {
 const metaFiles = (items: BlobItem[]) => items.filter((b) => /\/meta-\d{13}-[A-Za-z0-9]+\.json$/.test(b.pathname)).sort((a, b) => a.pathname.localeCompare(b.pathname));
 const entryFiles = (items: BlobItem[]) => items.filter((b) => /\/e-\d{13}-[0-9a-f-]{36}\.json$/.test(b.pathname));
 
-export async function createFieldLog(title: string, startDate: string, endDate: string): Promise<FieldLog> {
+export async function createFieldLog(title: string, startDate: string, endDate: string, extra: Partial<Pick<FieldMeta, "customer" | "scope" | "contractNo" | "plan">> = {}): Promise<FieldLog> {
   const now = new Date().toISOString();
   const meta: FieldMeta = {
     id: newFieldLogId(),
     title: title.slice(0, 80) || "다다철거 현장",
-    customer: "",
-    scope: "",
+    customer: s(extra.customer, 40),
+    scope: s(extra.scope, 400),
     startDate: date(startDate),
     endDate: date(endDate),
     status: "scheduled",
     completedAt: "",
+    plan: extra.plan ?? [],
+    crewName: "",
+    checklist: defaultChecklist(),
+    contractNo: s(extra.contractNo, 40) || undefined,
     crewKey: newCrewKey(),
     createdAt: now,
     updatedAt: now,
@@ -180,7 +216,9 @@ export async function createFieldLog(title: string, startDate: string, endDate: 
 async function loadMeta(id: string, items: BlobItem[]): Promise<FieldMeta | null> {
   const metas = metaFiles(items);
   const latest = metas[metas.length - 1];
-  return latest ? await readJson<FieldMeta>(latest.url) : null;
+  const meta = latest ? await readJson<FieldMeta>(latest.url) : null;
+  // 체크리스트가 생기기 전에 만든 현장에도 기본 체크리스트를 보여 준다.
+  return meta ? { ...meta, checklist: meta.checklist ?? defaultChecklist(), crewName: meta.crewName ?? "" } : null;
 }
 
 export async function getFieldLog(id: string): Promise<FieldLog | null> {
@@ -216,6 +254,30 @@ export async function appendEntry(log: FieldMeta, entry: FieldEntry): Promise<vo
   if (log.status === "scheduled" && (entry.kind === "arrive" || entry.kind === "start")) {
     await saveMeta({ ...log, status: "working", updatedAt: new Date().toISOString() });
   }
+}
+
+/** 체크리스트 한 항목 체크/해제. 체크하면 고객 화면에 소식도 한 줄 남긴다. 최신 현장 정보를 다시 읽어서 바꾼다. */
+export async function toggleCheck(id: string, itemId: string, done: boolean, by: "admin" | "crew"): Promise<FieldLog | null> {
+  const log = await getFieldLog(id);
+  if (!log) return null;
+  const { entries: _e, ...meta } = log;
+  void _e;
+  const list = meta.checklist ?? defaultChecklist();
+  const item = list.find((c) => c.id === itemId);
+  if (!item || item.done === done) return log;
+  const now = new Date().toISOString();
+  const next: FieldMeta = {
+    ...meta,
+    checklist: list.map((c) => (c.id === itemId ? { ...c, done, doneAt: done ? now : undefined, by: done ? by : undefined } : c)),
+    status: done && meta.status === "scheduled" ? "working" : meta.status,
+    updatedAt: now,
+  };
+  await saveMeta(next);
+  if (done) {
+    const entry: FieldEntry = { id: crypto.randomUUID(), at: now, kind: "progress", text: `✓ ${item.label} 완료`, photos: [], by };
+    await putJson(`${ROOT}${id}/e-${stamp()}-${entry.id}.json`, entry);
+  }
+  return await getFieldLog(id);
 }
 
 export async function deleteEntry(id: string, entryId: string): Promise<boolean> {

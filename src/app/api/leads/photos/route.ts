@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
     if (!(file instanceof File)) return NextResponse.json({ error: "파일이 없습니다." }, { status: 400 });
     const result = await validateAndProcessImage(file);
     if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
-    const blob = await uploadImageToBlob(leadPhotoPrefix(id), result.buffer, result.extension, file.type);
+    const blob = await uploadImageToBlob(leadPhotoPrefix(id), result.buffer, result.extension, result.contentType);
     return NextResponse.json({ url: blob.url });
   } catch (error) {
     console.error("[api/leads/photos] failed", error);

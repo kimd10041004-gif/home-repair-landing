@@ -351,3 +351,14 @@ body:has(.field-log-page) .dada-mobile-contact,body:has(.field-log-page) .dada-f
 .dada-home .fl-plan li.is-today em{background:var(--ink);color:var(--paper);border-color:var(--ink)}
 .dada-home .zip-box p{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.6}
 @media(max-width:700px){.dada-home .fl-plan li{grid-template-columns:1fr auto;row-gap:2px}.dada-home .fl-plan time{grid-column:1/-1}}
+
+/* 현장 일지: 공정 체크리스트 · 새 소식 */
+.dada-home .fl-check{list-style:none;margin:0;padding:0;border-top:1px solid var(--ink)}
+.dada-home .fl-check li{display:grid;grid-template-columns:28px 1fr auto;gap:12px;align-items:center;padding:13px 0;border-bottom:1px solid var(--line);font-size:15px}
+.dada-home .fl-check i{width:22px;height:22px;border:1.5px solid #9aa194;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:13px;color:#f3f1eb}
+.dada-home .fl-check li.is-done i{background:var(--ink);border-color:var(--ink)}
+.dada-home .fl-check li.is-done span{color:var(--ink)}
+.dada-home .fl-check li:not(.is-done) span{color:var(--muted)}
+.dada-home .fl-check em{font-style:normal;font-size:12px;color:var(--muted);font-family:var(--font-geist-mono),monospace}
+.dada-home .fl-newcount{margin:0 0 14px;padding:10px 14px;background:#f3ede3;border-left:3px solid var(--accent);font-size:13px}
+.dada-home .fl-entry.is-new b::after{content:"새 소식";margin-left:8px;padding:2px 6px;font-size:10px;font-weight:600;background:var(--accent);color:#fff;vertical-align:2px}

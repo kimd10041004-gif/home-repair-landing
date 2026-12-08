@@ -6,9 +6,10 @@ import FieldLogEditor from "./FieldLogEditor";
 export const metadata: Metadata = { title: "현장 일지 편집", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-export default async function EditSitePage({ params }: { params: Promise<{ id: string }> }) {
+export default async function EditSitePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
   const { id } = await params;
   const log = await getFieldLog(id);
   if (!log) notFound();
-  return <FieldLogEditor initial={log} />;
+  const existed = (await searchParams).from === "existing";
+  return <FieldLogEditor initial={log} initialMsg={existed ? "이 계약서로 이미 만든 현장 일지가 있어 그 현장을 열었습니다." : undefined} />;
 }

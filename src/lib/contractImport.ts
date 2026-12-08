@@ -4,10 +4,10 @@
 // 사장님이 서명 완료된 계약서 링크(https://sign.bandeutjipsuri.co.kr/s/?t=<24자>)를 붙여 넣으면
 // 공사명·고객·작업 범위·날짜를 읽어 현장 일지를 채운다.
 //
-// - 먼저 읽기 전용 함수 fieldlog_contract_summary를 부른다(계약서 DB에 추가되면 자동으로 사용).
-// - 없으면 계약서 앱의 공개 함수 get_sign_request로 읽고, 필요한 칸만 뽑는다.
-//   (주의: get_sign_request는 아직 손님이 안 연 '서명 대기' 계약서를 '열어봄'으로 표시한다.
-//    그래서 화면에서 '서명 끝난 계약서 링크'만 넣도록 안내한다.)
+// - 계약서 DB의 읽기 전용 함수 fieldlog_contract_summary(2026-12-08 추가)로 읽는다.
+//   서명 끝난 계약서의 기본 정보만 돌려주고, 계약서에 아무 표시도 남기지 않는다.
+// - 그 함수가 없을 때만(404) 계약서 앱의 공개 함수 get_sign_request로 읽는다.
+//   (get_sign_request는 아직 손님이 안 연 '서명 대기' 계약서를 '열어봄'으로 표시하므로 대비책으로만 쓴다.)
 // - 금액·전화·생년월일·사업자번호·서명은 저장하지 않는다.
 // 아래 키는 계약서 앱 화면에도 들어 있는 공개(anon) 키다. 비밀 키가 아니다.
 // ─────────────────────────────────────────────────────────────────────────
@@ -116,6 +116,7 @@ export async function fetchContractSummary(input: string): Promise<{ ok: true; d
     if (a.status === 200 && a.body && typeof a.body === "object") {
       const b = a.body as Raw & { error?: string };
       if (b.error === "NOT_SIGNED") return { ok: false, error: "NOT_SIGNED" };
+      if (b.error === "EXPIRED") return { ok: false, error: "EXPIRED" };
       if (b.error) return { ok: false, error: "NOT_FOUND" };
       return { ok: true, data: summarize(b) };
     }

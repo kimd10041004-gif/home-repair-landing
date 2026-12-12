@@ -255,3 +255,19 @@ body:has(.dada-home)>footer>div{max-width:1600px;padding:40px 6%;font-size:13px;
 .dada-home .video-journal-footer a{padding:8px 0;flex-shrink:0;color:var(--ink)}
 @media(max-width:1100px){body:has(.dada-home) .dada-desktop{gap:18px}.dada-home .video-journal-layout{gap:36px;grid-template-columns:minmax(220px,300px) minmax(0,1fr)}.dada-home .video-list button{padding:14px 8px;gap:10px}.dada-home .video-next-step{display:block}.dada-home .video-selection{min-height:0}}
 @media(max-width:700px){.dada-home .video-journal-layout{grid-template-columns:1fr;gap:24px}.dada-home .video-feature{width:min(100%,300px);margin:auto}.dada-home .video-selection{padding:0 0 22px}.dada-home .video-selection h3{font-size:25px}.dada-home .video-list button{padding:15px 8px;gap:12px}.dada-home .video-list-number{display:none}.dada-home .video-list-thumbnail{width:55px;height:54px}.dada-home .video-list-copy strong{font-size:13px}.dada-home .video-journal-footer{display:block;margin-top:26px}.dada-home .video-journal-footer a{display:inline-flex;margin-top:8px}.dada-home .video-next-step{display:flex;flex-wrap:wrap;gap:4px}.dada-home .video-poster-label{left:16px;right:16px;font-size:11px}}
+/* 회사 소개 */
+.dada-home.about-page .about-steps{border-top:1px solid var(--line)}
+.dada-home .about-step-list{list-style:none;padding:0;margin:40px 0 0;display:grid;grid-template-columns:repeat(3,1fr);gap:0}
+.dada-home .about-step-list li{padding:28px 28px 28px 0;border-top:1px solid var(--ink)}
+.dada-home .about-step-list li+li{padding-left:28px;border-left:1px solid var(--line)}
+.dada-home .about-step-list span{font-family:var(--font-geist-mono),monospace;font-size:12px;color:var(--accent)}
+.dada-home .about-step-list strong{display:block;font-size:21px;font-weight:600;letter-spacing:-.04em;margin:14px 0 8px}
+.dada-home .about-step-list p{font-size:14px;color:var(--muted)}
+.dada-home .about-links{display:flex;flex-wrap:wrap;gap:12px 32px;margin-top:40px}
+.dada-home .about-links a{display:inline-flex;gap:14px;align-items:center;min-height:48px;border-bottom:1px solid var(--line);font-size:14px}
+.dada-home .about-biz{background:#e9eae2}
+.dada-home .about-biz dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 40px;margin:24px 0 0;max-width:900px}
+.dada-home .about-biz dl>div{display:flex;gap:16px;padding:14px 0;border-bottom:1px solid #cfd4c8;font-size:14px}
+.dada-home .about-biz dt{min-width:110px;color:var(--muted)}
+.dada-home .about-biz dd{margin:0;color:var(--ink);font-weight:500}
+@media(max-width:700px){.dada-home .about-step-list{grid-template-columns:1fr}.dada-home .about-step-list li,.dada-home .about-step-list li+li{padding:22px 0;border-left:0}.dada-home .about-links{flex-direction:column;gap:4px}.dada-home .about-links a{justify-content:space-between}.dada-home .about-biz dl{grid-template-columns:1fr}.dada-home .about-biz dt{min-width:96px}}

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { TENANT_CARE } from "@/lib/constants";
 
 export const metadata: Metadata = {
+  robots: { index: false, follow: true },
   title: "변경·취소·환불 안내 | 세입자·주거 케어",
   alternates: { canonical: "/tenant-care/terms" },
 };

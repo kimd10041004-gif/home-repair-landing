@@ -9,6 +9,7 @@ function won(n: number) {
 }
 
 export const metadata: Metadata = {
+  robots: { index: false, follow: true },
   title: `${TENANT_CARE.title} - ${TENANT_CARE.subtitle} | ${BRAND.name}`,
   description: TENANT_CARE.description,
   alternates: { canonical: "/tenant-care" },

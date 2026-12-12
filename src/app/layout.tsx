@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Noto_Serif_KR } from "next/font/google";
 import "./globals.css";
+import "./dada-chrome.css";
 import LegacyServiceNotice from "@/components/LegacyServiceNotice";
 import Nav from "@/components/Nav";
 import MobileBottomBar from "@/components/MobileBottomBar";

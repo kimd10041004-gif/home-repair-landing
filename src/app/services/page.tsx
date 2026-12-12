@@ -5,6 +5,7 @@ import { EXTRA_LABOR_FEE_NOTICE, REPAIR_OTHER_CTA, SERVICE_AS_NOTICE } from "@/l
 import { getSiteData } from "@/lib/siteData";
 
 export const metadata: Metadata = {
+  robots: { index: false, follow: true },
   title: "생활 집수리",
   description:
     "수전·배수구·문고리·조명·방충망·욕실주방 소품 등 생활 속 고장과 불편을 필요한 만큼 신청하는 생활 집수리 서비스입니다.",

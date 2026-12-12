@@ -4,22 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>다다철거 홈페이지 시안</title>
-<meta name="claude:search" content="다다철거 홈페이지 개편 두 번째 시안입니다. 휴대폰 기준으로 실제 현장 전후 사진, 질문에 하나씩 답하는 철거비 계산, 폐업 지원금, 시공 사례, 진행 방식, 상담 화면을 눌러 볼 수 있는 클릭형 웹사이트 목업입니다. 첫 번째 시안과 비교하는 화면과 사이트 구조 설명도 들어 있습니다.">
+<meta name="claude:search" content="다다철거 홈페이지 개편 시안입니다. 휴대폰 기준으로 실제 현장 전후 사진, 질문에 하나씩 답하며 항목 설명까지 보는 철거비 계산, 견적서 읽는 법, 폐업 지원금, 서비스별 작업 범위, 현장별 시공 사례, 단계별 진행 방식과 현장 일지 화면을 눌러 볼 수 있는 클릭형 웹사이트 목업입니다. 세 가지 디자인 방향을 바꿔 볼 수 있습니다.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@600;700&display=swap">
 <style>
-:root{--bg:#f6f4ee;--card:#fffdf8;--ink:#1f3329;--ink2:#2c4a3c;--muted:#5b645a;--line:#dedbd0;--accent:#9a6a40;--soft:#ebe8de;--band:#1f3329;--onband:#c9d3cc;--field:#fff;--r:18px;--hfont:inherit;color-scheme:light}
-html[data-look=b]{--bg:#0f1713;--card:#17221c;--ink:#f1ede3;--ink2:#24362c;--muted:#a7b1a9;--line:#2a3a31;--accent:#d9b48f;--soft:#22302a;--band:#17221c;--onband:#a7b1a9;--field:#0f1713;--hfont:"Noto Serif KR",Georgia,serif;color-scheme:dark}
-html[data-look=c]{--bg:#ffffff;--card:#f5f6f8;--ink:#111418;--ink2:#2a2f36;--muted:#5a616b;--line:#e3e6ea;--accent:#c2410c;--soft:#eef0f3;--band:#111418;--onband:#c4c9d0;--field:#fff;--r:24px}
+:root{--bg:#f6f4ee;--card:#fffdf8;--ink:#1f3329;--muted:#5b645a;--line:#dedbd0;--accent:#9a6a40;--soft:#ebe8de;--band:#1f3329;--onband:#c9d3cc;--field:#fff;--ok:#2f6b4f;--r:18px;--hfont:inherit;color-scheme:light}
+html[data-look=b]{--bg:#0f1713;--card:#17221c;--ink:#f1ede3;--muted:#a7b1a9;--line:#2a3a31;--accent:#d9b48f;--soft:#22302a;--band:#17221c;--onband:#a7b1a9;--field:#0f1713;--ok:#8fd1ae;--hfont:"Noto Serif KR",Georgia,serif;color-scheme:dark}
+html[data-look=c]{--bg:#fff;--card:#f5f6f8;--ink:#111418;--muted:#5a616b;--line:#e3e6ea;--accent:#c2410c;--soft:#eef0f3;--band:#111418;--onband:#c4c9d0;--field:#fff;--ok:#1f7a4d;--r:24px}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html{scroll-padding-top:110px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-x:clip;-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}button{font:inherit;color:inherit;cursor:pointer}
-h1,h2,h3,p{margin:0}h1,h2{letter-spacing:-.035em;line-height:1.18}
+h1,h2,h3,p{margin:0}h1,h2,.q{letter-spacing:-.035em;line-height:1.2;font-family:var(--hfont)}
 img{display:block;max-width:100%}
-.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
-.skip{position:absolute;left:-9999px}.skip:focus{left:12px;top:12px;z-index:99;background:var(--ink);color:#fff;padding:12px 16px;border-radius:10px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}.narrow{max-width:760px;margin:0 auto}
+.skip{position:absolute;left:-9999px}.skip:focus{left:12px;top:12px;z-index:99;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:10px}
 :focus-visible{outline:3px solid #2d6cdf;outline-offset:2px}
-.ribbon{background:#111;color:#eee;font-size:13px}.ribbon .wrap{display:flex;gap:14px;align-items:center;min-height:36px;overflow-x:auto;white-space:nowrap}.ribbon b{opacity:.7}.ribbon a{text-decoration:underline;text-underline-offset:3px}
+.ribbon{background:#111;color:#eee;font-size:12px}.ribbon .wrap{display:flex;gap:12px;align-items:center;min-height:36px;overflow-x:auto;white-space:nowrap;scrollbar-width:none}.ribbon b{opacity:.7}.ribbon a{text-decoration:underline;text-underline-offset:3px}
+.looks{display:flex;gap:6px;margin-left:auto}.looks button{min-height:28px;padding:0 10px;border-radius:14px;border:1px solid #555;background:none;color:#eee;font-size:12px;font-weight:700}.looks button[aria-pressed=true]{background:#eee;color:#111}
 header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .bar{display:flex;align-items:center;justify-content:space-between;height:58px;gap:12px}
 .logo{display:flex;align-items:center;gap:8px;font-weight:800;font-size:19px;letter-spacing:-.03em}.logo i{width:22px;height:22px;border-radius:6px;background:var(--ink);display:block;position:relative}.logo i::after{content:"";position:absolute;inset:6px 5px 6px 9px;border:2px solid var(--bg);border-left:0;border-radius:0 6px 6px 0}
@@ -27,56 +29,95 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 9
 .head-r{display:flex;align-items:center;gap:6px}
 .chip-cta{display:flex;align-items:center;min-height:40px;padding:0 14px;border-radius:20px;background:var(--ink);color:var(--bg);font-size:14px;font-weight:700}
 .menu-btn{width:44px;height:44px;border:0;background:none;display:grid;place-items:center}
-.sheet{border-top:1px solid var(--line);padding:8px 0 24px;max-height:calc(100vh - 58px);overflow:auto}
-.sheet a.m{display:flex;justify-content:space-between;align-items:center;min-height:56px;font-size:19px;font-weight:700;border-bottom:1px solid var(--line)}.sheet a.m small{font-size:13px;color:var(--muted);font-weight:500}
+.sheet{border-top:1px solid var(--line);padding:8px 0 24px;max-height:calc(100vh - 94px);overflow:auto}
+.sheet .grp{font-size:13px;color:var(--muted);margin:16px 0 0}
+.sheet a.m{display:flex;justify-content:space-between;align-items:center;min-height:54px;font-size:18px;font-weight:700;border-bottom:1px solid var(--line)}.sheet a.m small{font-size:13px;color:var(--muted);font-weight:500}
 .sheet-cta{display:grid;gap:10px;margin-top:20px}
 section{padding:56px 0}
 .eyebrow{font-size:14px;font-weight:700;color:var(--accent);margin-bottom:10px}
-.h2{font-size:28px;font-weight:800}.lede{color:var(--muted);margin-top:10px;font-size:16px}
-.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;padding:0 22px;border-radius:14px;font-weight:700;font-size:16px;border:0;background:transparent}
-.btn.dark{background:var(--ink);color:var(--bg)}.btn.line{border:1.5px solid var(--ink)}.btn.kakao{background:#fee500;color:#191600}.btn.white{background:#fff;color:#1f3329}
-.view{display:none}.view.on{display:block}
-.hero{padding:28px 0 8px}
-.hero h1{font-size:36px;font-weight:800}.hero h1 em{font-style:normal;color:var(--accent)}
-.hero .sub{color:var(--muted);margin-top:12px;font-size:16px}
+.h2{font-size:27px;font-weight:800}.h3{font-size:19px;font-weight:800;letter-spacing:-.02em}.lede{color:var(--muted);margin-top:10px;font-size:16px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;padding:0 22px;border-radius:14px;font-weight:700;font-size:16px;border:0;background:transparent;text-align:center}
+.btn.dark{background:var(--ink);color:var(--bg)}.btn.line{border:1.5px solid var(--ink)}.btn.kakao{background:#fee500;color:#191600}.btn.white{background:#fff;color:#1f3329}.btn.sm{min-height:44px;padding:0 14px;font-size:15px}
+.link{display:inline-flex;align-items:center;gap:4px;min-height:44px;font-weight:700;color:var(--accent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r)}
+.tagx{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;padding:3px 8px;border-radius:8px;background:var(--soft);color:var(--muted)}.tagx.inc{color:var(--ok)}
+.view{display:none}.view.on{display:block;animation:fade .25s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.crumb{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center;padding-top:18px}.crumb a{text-decoration:underline;text-underline-offset:3px}
+.subnav{position:sticky;top:58px;z-index:10;background:var(--bg);border-bottom:1px solid var(--line);margin-top:16px}.subnav .wrap{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-top:8px;padding-bottom:8px}.subnav a{flex:none;min-height:40px;display:flex;align-items:center;padding:0 14px;border-radius:20px;border:1px solid var(--line);font-size:14px;font-weight:700;background:var(--card)}
+/* hero */
+.hero{padding:28px 0 8px}.hero h1{font-size:36px;font-weight:800}.hero h1 em{font-style:normal;color:var(--accent)}.hero .sub{color:var(--muted);margin-top:12px}
+.picks{display:grid;gap:10px;margin-top:20px}
+.pick{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 12px;padding:18px;border-radius:var(--r);background:var(--card);border:1px solid var(--line);transition:transform .15s,border-color .15s}
+.pick:hover{border-color:var(--ink)}.pick:active{transform:scale(.99)}
+.pick b{font-size:19px;letter-spacing:-.02em}.pick span{grid-column:1;color:var(--muted);font-size:14px}.pick strong{grid-column:1;font-size:15px;color:var(--accent)}.pick svg{grid-row:1/4;grid-column:2}
+.facts{list-style:none;padding:0;margin:16px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:8px}.facts li{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--muted);line-height:1.45}.facts svg{flex:none;margin-top:1px}
 .cmp{position:relative;margin-top:22px;border-radius:20px;overflow:hidden;aspect-ratio:4/5;background:#cfd2c6;touch-action:pan-y}
 .cmp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.cmp .af{clip-path:inset(0 0 0 var(--x,50%))}
 .cmp .line{position:absolute;top:0;bottom:0;left:var(--x,50%);width:3px;margin-left:-1.5px;background:#fff}
-.cmp .knob{position:absolute;top:50%;left:var(--x,50%);width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.25);display:grid;place-items:center;pointer-events:none}
-.cmp .tag{position:absolute;top:14px;padding:5px 11px;border-radius:20px;background:rgba(0,0,0,.6);color:#fff;font-size:13px;font-weight:700}.cmp .l{left:14px}.cmp .r{right:14px}
-.cmp .cap{position:absolute;left:14px;right:14px;bottom:14px;color:#fff;font-size:14px;font-weight:600;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+.cmp .knob{position:absolute;top:50%;left:var(--x,50%);width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.25);display:grid;place-items:center;pointer-events:none}
+.cmp .tag{position:absolute;top:14px;padding:5px 11px;border-radius:20px;background:rgba(0,0,0,.62);color:#fff;font-size:13px;font-weight:700}.cmp .l{left:14px}.cmp .r{right:14px}
+.cmp .cap{position:absolute;left:0;right:0;bottom:0;padding:28px 14px 14px;color:#fff;font-size:14px;font-weight:600;background:linear-gradient(transparent,rgba(0,0,0,.55))}
 .cmp input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
-.picks{display:grid;gap:10px;margin-top:20px}
-.pick{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 12px;padding:18px;border-radius:18px;background:var(--card);border:1px solid var(--line)}
-.pick b{font-size:19px;letter-spacing:-.02em}.pick span{grid-column:1;color:var(--muted);font-size:14px}.pick strong{grid-column:1;font-size:15px;color:var(--accent)}
-.pick svg{grid-row:1/4;grid-column:2}
-.calc-note{font-size:13px;color:var(--muted);margin-top:10px}
+.cmp.hint .af,.cmp.hint .line,.cmp.hint .knob{animation:hint 1.6s ease .6s 1}
+@keyframes hint{0%,100%{--x:50%}30%{--x:30%}65%{--x:68%}}
+@property --x{syntax:'<percentage>';inherits:true;initial-value:50%}
+.cmp.hint{animation:hint 1.6s ease .6s 1}
+/* price board */
+.tabs{display:flex;gap:6px;background:var(--soft);padding:4px;border-radius:14px;margin-top:20px}.tabs button{flex:1;min-height:44px;border:0;border-radius:11px;background:none;font-weight:700;font-size:15px}.tabs button[aria-selected=true]{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.board{margin-top:12px;padding:6px 18px}.row{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:14px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}.row b{font-size:16px}.row strong{font-size:16px;white-space:nowrap;text-align:right}.row .meta{grid-column:1/3;display:flex;flex-wrap:wrap;gap:6px}
+/* rail */
 .rail{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 20px 8px;margin:20px -20px 0;scrollbar-width:none}
-.rail>figure{flex:0 0 78%;scroll-snap-align:start;margin:0}.rail img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:16px}
-.rail figcaption{font-size:14px;font-weight:600;margin-top:8px}.rail figcaption small{display:block;color:var(--muted);font-weight:500}
+.rail>a{flex:0 0 78%;scroll-snap-align:start}.rail img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:16px}
+.rail .cp{font-size:15px;font-weight:700;margin-top:8px}.rail .cp small{display:block;color:var(--muted);font-weight:500;font-size:13px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:4px;border-radius:16px;overflow:hidden}.pair img{border-radius:0;aspect-ratio:2/5}
 .rail-nav{display:flex;gap:8px;margin-top:12px;align-items:center}.rail-nav button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:20px}
+.dots{display:flex;gap:6px;margin-left:8px}.dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--ink);width:18px;border-radius:4px}
+/* quote reading */
+.paper{margin-top:20px;padding:20px;border-radius:var(--r);background:#fffdf8;color:#1f3329;border:1px solid #dedbd0;box-shadow:0 10px 30px rgba(0,0,0,.06)}
+.paper .ph{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #1f3329;padding-bottom:10px}.paper .ph b{font-size:17px}.paper .ph small{color:#5b645a}
+.qline{display:grid;grid-template-columns:24px 1fr auto;gap:2px 10px;padding:12px 0;border-bottom:1px dashed #dedbd0;cursor:pointer;text-align:left;width:100%;background:none;border-left:0;border-right:0;border-top:0;color:inherit}
+.qline i{grid-row:1/3;width:22px;height:22px;border-radius:50%;background:#9a6a40;color:#fff;font-style:normal;font-size:12px;font-weight:800;display:grid;place-items:center}
+.qline b{font-size:15px}.qline strong{font-size:15px;white-space:nowrap}.qline small{grid-column:2/4;color:#5b645a;font-size:13px}
+.qline .ex{grid-column:2/4;font-size:14px;background:#f3efe5;border-radius:10px;padding:10px 12px;margin-top:6px;color:#1f3329}
+.qsum{display:flex;justify-content:space-between;padding-top:12px;font-weight:800}.qsum span:last-child{font-size:20px}
+.check5{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:8px}.check5 li{display:grid;grid-template-columns:28px 1fr;gap:2px 12px;padding:14px 16px}.check5 li>i{grid-row:1/3;width:26px;height:26px;border-radius:8px;background:var(--soft);display:grid;place-items:center;font-style:normal;font-weight:800;color:var(--accent);font-size:13px}.check5 b{font-size:16px}.check5 span{color:var(--muted);font-size:14px}
+/* why */
 ul.why{display:grid;gap:12px;padding:0;margin:22px 0 0}
-.why li{list-style:none;display:grid;grid-template-columns:44px 1fr;gap:4px 14px;padding:18px;border-radius:18px;background:var(--card);border:1px solid var(--line)}
-.why svg{grid-row:1/3}.why b{font-size:17px}.why span{color:var(--muted);font-size:15px}
+.why li{list-style:none;display:grid;grid-template-columns:44px 1fr;gap:4px 14px;padding:18px}.why svg{grid-row:1/3}.why b{font-size:17px}.why span{color:var(--muted);font-size:15px}
+/* band */
 .band{background:var(--band);color:#fff}.band .lede{color:var(--onband)}.band .eyebrow{color:#d9b48f}
-.phone{margin:24px auto 0;max-width:320px;border-radius:30px;background:#0f1d16;padding:12px}
-.screen{background:#fffdf8;color:#1f3329;border-radius:22px;padding:18px;display:grid;gap:12px;font-size:14px}
-.screen .st{display:flex;justify-content:space-between;align-items:baseline}.screen .st b{font-size:16px}.screen .st span{color:var(--muted);font-size:13px}
-.prog{height:8px;border-radius:8px;background:var(--soft);overflow:hidden}.prog i{display:block;height:100%;width:62%;background:#1f3329}
-.tl{list-style:none;padding:0;margin:0;display:grid;gap:8px}.tl time{display:inline-block;width:46px;font-weight:700;color:var(--muted)}
+.phone{margin:24px auto 0;max-width:330px;border-radius:32px;background:#0b1510;padding:12px;box-shadow:0 20px 40px rgba(0,0,0,.25)}
+.screen{background:#fffdf8;color:#1f3329;border-radius:22px;padding:16px;display:grid;gap:12px;font-size:14px}
+.screen .st{display:flex;justify-content:space-between;align-items:baseline}.screen .st b{font-size:16px}.screen .st span{color:#5b645a;font-size:13px}
+.prog{height:8px;border-radius:8px;background:#ebe8de;overflow:hidden}.prog i{display:block;height:100%;width:62%;background:#1f3329}
+.tl{list-style:none;padding:0;margin:0;display:grid;gap:8px}.tl time{display:inline-block;width:46px;font-weight:700;color:#5b645a}
 .mini{display:grid;grid-template-columns:1fr 1fr;gap:6px}.mini img{aspect-ratio:1;object-fit:cover;border-radius:10px}
-.end{text-align:center}.end .h2{font-size:30px}.end .btns{display:grid;gap:10px;margin:24px auto 0;max-width:420px}
-footer{padding:36px 0 110px;font-size:13px;color:var(--muted);border-top:1px solid var(--line)}footer p+p{margin-top:4px}
+.stabs{display:flex;gap:4px;background:#ebe8de;border-radius:10px;padding:3px}.stabs button{flex:1;min-height:34px;border:0;border-radius:8px;background:none;font-size:13px;font-weight:700;color:#1f3329}.stabs button[aria-selected=true]{background:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips span{font-size:12px;padding:4px 9px;border-radius:14px;border:1px solid #dedbd0;color:#5b645a}.chips .d{background:#1f3329;color:#fff;border-color:#1f3329}.chips .n{border:2px solid #9a6a40;color:#1f3329;font-weight:700}
+.cert{border:1px solid #dedbd0;border-radius:12px;padding:14px;display:grid;gap:8px}.cert h4{margin:0;font-size:15px}.cert dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px}.cert dt{color:#5b645a}.cert dd{margin:0}
+/* checklist */
+.prep{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:8px}.prep label{display:grid;grid-template-columns:26px 1fr;gap:2px 12px;align-items:start;padding:14px 16px;cursor:pointer}
+.prep input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--ink);grid-row:1/3}.prep b{font-size:16px}.prep span{color:var(--muted);font-size:14px}.prep input:checked~b{text-decoration:line-through;color:var(--muted)}
+.prep-count{font-size:14px;font-weight:700;color:var(--accent);margin-top:12px}
+/* end */
+.end{text-align:center}.end .btns{display:grid;gap:10px;margin:24px auto 0;max-width:420px}
+footer{padding:40px 0 110px;font-size:13px;color:var(--muted);border-top:1px solid var(--line)}
+.fmap{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:24px}.fmap b{display:block;color:var(--ink);margin-bottom:6px;font-size:14px}.fmap a{display:block;min-height:32px;line-height:32px}
+.totop{position:fixed;right:14px;bottom:86px;z-index:25;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);box-shadow:0 4px 12px rgba(0,0,0,.12);display:grid;place-items:center;opacity:0;pointer-events:none;transition:opacity .2s}.totop.show{opacity:1;pointer-events:auto}
+.toast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,20px);background:#111;color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;font-weight:600;opacity:0;transition:.25s;z-index:60;pointer-events:none;max-width:calc(100% - 32px);text-align:center}.toast.show{opacity:1;transform:translate(-50%,0)}
+/* bottom */
 .bottom{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 96%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line)}
 .b-def{display:grid;grid-template-columns:1fr 56px;gap:8px}.b-def .btn{min-height:52px;padding:0 12px}.b-tel{display:grid;place-items:center;border-radius:14px;border:1.5px solid var(--ink);min-height:52px}
 .b-calc{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center}.b-calc small{display:block;font-size:12px;color:var(--muted)}.b-calc b{font-size:21px;letter-spacing:-.02em}.b-calc .btn{min-height:52px}
-.menu-open .bottom{display:none}
-.wiz-top{display:flex;align-items:center;gap:12px;margin-bottom:18px}.wiz-top .bar2{flex:1;height:6px;border-radius:6px;background:var(--soft);overflow:hidden}.wiz-top .bar2 i{display:block;height:100%;background:var(--ink);transition:width .25s}
+.menu-open .bottom,.menu-open .totop{display:none}
+/* calc */
+.wiz-top{display:flex;align-items:center;gap:12px;margin-bottom:12px}.wiz-top .bar2{flex:1;height:6px;border-radius:6px;background:var(--soft);overflow:hidden}.wiz-top .bar2 i{display:block;height:100%;background:var(--ink);transition:width .25s}
 .back{min-height:44px;min-width:44px;border:0;background:none;font-weight:700;color:var(--muted)}
-.q{font-size:26px;font-weight:800;letter-spacing:-.03em;line-height:1.25}.q-sub{color:var(--muted);margin:8px 0 20px}
+.picked{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px}.picked button{min-height:34px;padding:0 10px;border-radius:17px;border:1px solid var(--line);background:var(--card);font-size:13px;font-weight:600;display:flex;align-items:center;gap:4px}.picked button::after{content:"수정";font-size:11px;color:var(--accent);font-weight:700;margin-left:2px}
+.q{font-size:26px;font-weight:800;line-height:1.25}.q-sub{color:var(--muted);margin:8px 0 20px}
 .opts{display:grid;gap:10px}
-.opt{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 12px;text-align:left;padding:18px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);min-height:64px}
+.opt{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 12px;text-align:left;padding:18px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);min-height:64px;transition:border-color .15s}
 .opt b{font-size:17px}.opt small{grid-column:1;color:var(--muted);font-size:14px}.opt svg{grid-row:1/3;grid-column:2}.opt[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 .sizes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .size{min-height:68px;border-radius:16px;border:1.5px solid var(--line);background:var(--card);font-weight:700;font-size:17px}.size small{display:block;font-weight:500;font-size:13px;color:var(--muted)}.size[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
@@ -85,71 +126,85 @@ footer{padding:36px 0 110px;font-size:13px;color:var(--muted);border-top:1px sol
 .exact input{font:700 20px Pretendard,sans-serif;width:100%;min-height:52px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--field);color:var(--ink);text-align:right}
 .unit{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--field)}.unit button{min-height:50px;min-width:50px;border:0;background:none;font-weight:700}.unit button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .conv{font-size:13px;color:var(--muted);margin-top:6px}
+.help{margin-top:12px;border-radius:14px;border:1px solid var(--line);background:var(--card);padding:0 14px}.help summary{min-height:48px;display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;list-style:none;cursor:pointer}.help summary::before{content:"?";width:20px;height:20px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-size:12px;color:var(--accent)}.help p{font-size:14px;color:var(--muted);padding-bottom:12px}
 .adds{display:grid;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:0 16px}
-.add{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;min-height:64px;border-bottom:1px solid var(--line)}.add:last-child{border:0}.add small{display:block;color:var(--muted);font-size:13px}
-.qty{display:grid;grid-template-columns:44px 34px 44px;align-items:center;text-align:center}.qty button{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--field);font-size:20px}
+.add{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;min-height:68px;padding:8px 0;border-bottom:1px solid var(--line)}.add:last-child{border:0}.add small{display:block;color:var(--muted);font-size:13px}.add em{display:block;font-style:normal;font-size:12px;color:var(--accent);font-weight:600}
+.qty{display:grid;grid-template-columns:44px 34px 44px;align-items:center;text-align:center}.qty button{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--field);font-size:20px}.qty b.on{color:var(--accent)}
 .toggle{display:flex;gap:12px;align-items:center;min-height:56px;padding:0 16px;border-radius:16px;background:var(--card);border:1px solid var(--line);margin-top:10px;font-weight:600}.toggle input{width:22px;height:22px;accent-color:var(--ink)}
 .next{margin-top:22px;width:100%}.next:disabled{opacity:.4;cursor:default}
 .res-big{padding:24px;border-radius:20px;background:var(--band);color:#fff}.res-big small{color:var(--onband);font-size:14px}.res-big .n{font-size:40px;font-weight:800;letter-spacing:-.04em;line-height:1.1;margin-top:6px}.res-big p{color:var(--onband);font-size:14px;margin-top:8px}
 .res-sub{display:grid;grid-template-columns:1fr 1fr;gap:1px;margin-top:16px;background:rgba(255,255,255,.18);border-radius:12px;overflow:hidden}.res-sub div{background:color-mix(in srgb,var(--band) 85%,#fff);padding:12px}.res-sub small{display:block}.res-sub b{font-size:17px}
-details.lines{margin-top:12px;border-radius:16px;background:var(--card);border:1px solid var(--line);padding:0 16px}details.lines summary{min-height:56px;display:flex;align-items:center;justify-content:space-between;font-weight:700;list-style:none}
-.ln{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:9px 0;border-top:1px solid var(--line)}.ln small{display:block;color:var(--muted)}.ln b{white-space:nowrap}
+.blk{margin-top:12px;padding:16px}.blk h3{font-size:16px;margin-bottom:8px}
+.ln{display:grid;grid-template-columns:1fr auto;gap:2px 12px;font-size:14px;padding:10px 0;border-top:1px solid var(--line)}.ln:first-of-type{border-top:0}.ln small{color:var(--muted);grid-column:1/3}.ln b{white-space:nowrap}
+.inout{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.inout div{padding:14px}.inout h3{font-size:14px;margin-bottom:6px}.inout ul{margin:0;padding-left:16px;font-size:13px;color:var(--muted);display:grid;gap:4px}
+.nexts{list-style:none;padding:0;margin:0;display:grid;gap:10px;counter-reset:n}.nexts li{counter-increment:n;display:grid;grid-template-columns:28px 1fr;gap:10px;font-size:14px}.nexts li::before{content:counter(n);width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--bg);font-weight:800;font-size:13px;display:grid;place-items:center}
 .res-act{display:grid;gap:10px;margin-top:16px}.hint{font-size:13px;color:var(--muted);margin-top:10px}
-.page-h{padding:36px 0 8px}.page-h h1{font-size:30px;font-weight:800}
-.svc{display:grid;gap:14px;padding:28px 0;border-bottom:1px solid var(--line)}.svc:last-child{border:0}.svc img{aspect-ratio:16/10;object-fit:cover;border-radius:18px;width:100%}
-.svc h2{font-size:22px;font-weight:800}.price{display:flex;flex-wrap:wrap;gap:8px}.price span{padding:8px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:14px}.price b{font-weight:800}
-.inc{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:14px}.inc div{padding:14px;border-radius:14px;background:var(--card);border:1px solid var(--line)}.inc h3{font-size:14px;margin-bottom:6px}.inc ul{margin:0;padding-left:16px;color:var(--muted)}
-.steps{list-style:none;padding:0;margin:8px 0 0}
-.steps li{display:grid;grid-template-columns:36px 1fr;gap:4px 14px;padding:16px 0;border-bottom:1px solid var(--line)}.steps li>i{grid-row:1/4;width:32px;height:32px;border-radius:50%;background:var(--ink);color:var(--bg);font-style:normal;font-weight:800;display:grid;place-items:center;font-size:14px}
-.steps b{font-size:17px}.steps p{color:var(--muted);font-size:15px}.steps .get{font-size:13px;font-weight:700;color:var(--accent)}
-.faq details{border-bottom:1px solid var(--line)}.faq summary{min-height:58px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700;list-style:none}.faq summary::after{content:"+";font-size:22px;color:var(--muted)}.faq details[open] summary::after{content:"−"}.faq p{color:var(--muted);padding-bottom:16px}
-.memo{display:grid;gap:12px;padding:18px;border-radius:18px;background:var(--card);border:1px solid var(--line)}.memo label{display:grid;gap:4px;font-weight:700;font-size:14px}
-.memo input,.memo textarea{font:16px Pretendard,sans-serif;border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:48px;background:var(--field);color:var(--ink);width:100%}
+/* pages */
+.page-h{padding:20px 0 8px}.page-h h1{font-size:30px;font-weight:800;margin-top:6px}
+.svc{padding:28px 0;border-bottom:1px solid var(--line);display:grid;gap:16px}.svc:last-child{border:0}.svc>img{aspect-ratio:16/10;object-fit:cover;border-radius:var(--r);width:100%}
+.svc h2{font-size:24px;font-weight:800}.who{display:flex;flex-wrap:wrap;gap:6px}
+.scope{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}.scope li{display:flex;gap:8px;align-items:flex-start;font-size:14px;padding:12px;border-radius:12px;background:var(--card);border:1px solid var(--line)}.scope svg{flex:none;margin-top:2px}
+.ptable{width:100%;border-collapse:collapse;font-size:14px}.ptable th,.ptable td{text-align:left;padding:10px 0;border-bottom:1px solid var(--line);vertical-align:top}.ptable td:last-child,.ptable th:last-child{text-align:right;white-space:nowrap}.ptable th{font-size:12px;color:var(--muted);font-weight:600}.ptable small{display:block;color:var(--muted);font-size:12px}
+.inc3{display:grid;grid-template-columns:1fr;gap:10px}.inc3 div{padding:14px}.inc3 h3{font-size:14px;margin-bottom:6px;display:flex;gap:6px;align-items:center}.inc3 ul{margin:0;padding-left:16px;color:var(--muted);font-size:14px;display:grid;gap:4px}
+.faq details{border-bottom:1px solid var(--line)}.faq summary{min-height:58px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700;list-style:none;cursor:pointer}.faq summary::after{content:"+";font-size:22px;color:var(--muted);flex:none}.faq details[open] summary::after{content:"−"}.faq p{color:var(--muted);padding-bottom:16px;font-size:15px}
+.filters{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-top:18px}.filters button{flex:none;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--card);font-weight:700;font-size:14px}.filters button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.case{margin-top:18px;overflow:hidden}.case .cmp{margin:0;border-radius:0;aspect-ratio:4/3}.case .cb{padding:16px;display:grid;gap:10px}.case .cb h3{font-size:18px}
+.case dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px}.case dt{color:var(--muted)}.case dd{margin:0}
+.case .trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.case .trio img{aspect-ratio:1;object-fit:cover}
+.case .vid{display:grid;place-items:center;aspect-ratio:16/9;background:linear-gradient(135deg,#1f3329,#2c4a3c);color:#fff;text-align:center;padding:16px}.case .vid svg{margin:0 auto 8px}
+.steps{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:10px}
+.steps details{padding:0 16px}.steps summary{display:grid;grid-template-columns:34px 1fr auto;gap:2px 12px;align-items:center;min-height:72px;list-style:none;cursor:pointer;padding:12px 0}.steps summary::after{content:"+";font-size:22px;color:var(--muted)}.steps details[open] summary::after{content:"−"}
+.steps summary i{grid-row:1/3;width:32px;height:32px;border-radius:50%;background:var(--ink);color:var(--bg);font-style:normal;font-weight:800;display:grid;place-items:center;font-size:14px}.steps summary b{font-size:17px}.steps summary small{grid-column:2;color:var(--accent);font-weight:700;font-size:13px}
+.sd{display:grid;gap:12px;padding:4px 0 18px 46px;font-size:15px}.sd h4{margin:0 0 4px;font-size:13px;color:var(--muted)}.sd ul{margin:0;padding-left:16px;display:grid;gap:4px}
+.memo{display:grid;gap:12px;padding:18px}.memo label{display:grid;gap:4px;font-weight:700;font-size:14px}
+.memo input,.memo textarea,.memo select{font:16px Pretendard,sans-serif;border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:48px;background:var(--field);color:var(--ink);width:100%}
 .memo pre{white-space:pre-wrap;background:var(--bg);border-radius:12px;padding:12px;font:14px/1.6 Pretendard,sans-serif;margin:0}
-.biz{display:grid;padding:4px 16px;border-radius:16px;background:var(--card);border:1px solid var(--line);margin:0}.biz div{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}.biz div:last-child{border:0}.biz dd{margin:0;font-weight:700;text-align:right}
+.shots{list-style:none;padding:0;margin:14px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:8px}.shots li{padding:14px;display:grid;gap:6px;font-size:13px;color:var(--muted)}.shots b{color:var(--ink);font-size:15px}
+.biz{display:grid;padding:4px 16px;margin:0}.biz div{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}.biz div:last-child{border:0}.biz dt{color:var(--muted)}.biz dd{margin:0;font-weight:700;text-align:right}
 .tree{list-style:none;padding:0;margin:0}.tree li{padding:12px 0;border-bottom:1px solid var(--line)}.tree a{font-weight:700}.tree small{display:block;color:var(--muted)}
-.vs{display:grid;gap:10px}.vs>div,.vs>a{display:block;padding:16px;border-radius:16px;background:var(--card);border:1px solid var(--line)}.vs b{display:block;margin-bottom:4px}.vs span{color:var(--muted);font-size:15px}
-h1,h2,.q{font-family:var(--hfont)}
-html[data-look=b] h1,html[data-look=b] .h2,html[data-look=b] .q{font-weight:700;letter-spacing:-.03em}
-html[data-look=b] .hero{padding-top:36px}
-html[data-look=b] .btn.line,html[data-look=b] .b-tel{border-color:var(--ink)}
-html[data-look=b] .wiz-top .bar2 i,html[data-look=b] .res-big{border:1px solid var(--line)}
-html[data-look=c] .pick,html[data-look=c] .opt,html[data-look=c] .size,html[data-look=c] .adds,html[data-look=c] .why li,html[data-look=c] details.lines,html[data-look=c] .memo,html[data-look=c] .biz,html[data-look=c] .vs>*,html[data-look=c] .price span,html[data-look=c] .inc div{border-color:transparent;border-radius:var(--r)}
-html[data-look=c] .pick{background:var(--card)}html[data-look=c] .pick strong{color:var(--accent)}
-html[data-look=c] .hero h1{font-size:40px;letter-spacing:-.045em}html[data-look=c] .cmp{border-radius:28px}
-html[data-look=c] .btn{border-radius:16px}html[data-look=c] .opt[aria-pressed=true],html[data-look=c] .size[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--accent);border-color:transparent}
-.looks{display:flex;gap:6px;margin-left:auto}.looks button{min-height:28px;padding:0 10px;border-radius:14px;border:1px solid #555;background:none;color:#eee;font-size:12px;font-weight:700}.looks button[aria-pressed=true]{background:#eee;color:#111}
-@media(min-width:900px){html[data-look=c] .hero h1{font-size:58px}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+.vs{display:grid;gap:10px}.vs>div{padding:16px}.vs b{display:block;margin-bottom:4px}.vs span{color:var(--muted);font-size:15px}
+.ex-calc{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}.ex-calc div{padding:16px}.ex-calc small{color:var(--muted);display:block;font-size:13px}.ex-calc b{font-size:22px;letter-spacing:-.02em}
+/* look tweaks */
+html[data-look=b] h1,html[data-look=b] .h2,html[data-look=b] .q{font-weight:700}
+html[data-look=c] .card,html[data-look=c] .pick,html[data-look=c] .opt,html[data-look=c] .size,html[data-look=c] .adds,html[data-look=c] .scope li{border-color:transparent}
+html[data-look=c] .opt[aria-pressed=true],html[data-look=c] .size[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--accent)}
+html[data-look=c] .hero h1{letter-spacing:-.045em}html[data-look=c] .btn{border-radius:16px}html[data-look=c] .cmp{border-radius:28px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 @media(min-width:900px){
 .wrap{padding:0 32px}section{padding:88px 0}
-.nav{display:flex}.menu-btn,.sheet{display:none!important}.bottom{display:none}footer{padding-bottom:40px}
+.nav{display:flex}.menu-btn,.sheet{display:none!important}.bottom{display:none}footer{padding-bottom:40px}.totop{bottom:24px}.toast{bottom:32px}
 .hero-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px;align-items:center}.hero{padding:56px 0 24px}.hero h1{font-size:54px}.cmp{margin-top:0}
-.rail{margin:24px 0 0;padding:4px 0 8px}.rail>figure{flex:0 0 31%}
+.split{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:56px;align-items:start}
+.rail{margin:24px 0 0;padding:4px 0 8px}.rail>a{flex:0 0 31%}
 ul.why{grid-template-columns:repeat(3,minmax(0,1fr))}
-.band .wrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:56px;align-items:center}.phone{margin:0}
+.band .wrap{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:56px;align-items:center}.phone{margin:0}
 .end .btns{grid-template-columns:1fr 1fr;max-width:560px}
-.calc-wrap{max-width:640px;margin:0 auto}
-.svc{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:40px;align-items:start}
-.narrow{max-width:760px;margin:0 auto}
+.calc-wrap{max-width:660px;margin:0 auto}
+.svc{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:40px;align-items:start}.svc>img{position:sticky;top:130px}
+.inc3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.cases-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.fmap{grid-template-columns:repeat(4,minmax(0,1fr))}
+.prep{grid-template-columns:1fr 1fr}
 }
 </style>
 </head>
 <body>
 <a class="skip" href="#main">본문으로 건너뛰기</a>
-<div class="ribbon"><div class="wrap"><b>시안 3</b><a href="#compare">첫 시안과 달라진 점</a><a href="#map">사이트 구조</a><a href="v1.html">첫 시안 보기</a><span class="looks" role="group" aria-label="디자인 방향"><button type="button" data-look="a">A 차분한</button><button type="button" data-look="b">B 어두운 고급</button><button type="button" data-look="c">C 밝고 선명한</button></span></div></div>
+<div class="ribbon"><div class="wrap"><b>시안 4</b><a href="#compare">달라진 점</a><a href="#map">사이트 구조</a><a href="v1.html">첫 시안</a><span class="looks" role="group" aria-label="디자인 방향"><button type="button" data-look="a">A 차분한</button><button type="button" data-look="b">B 어두운</button><button type="button" data-look="c">C 밝은</button></span></div></div>
 <header><div class="wrap bar">
 <a class="logo" href="#home"><i aria-hidden="true"></i>다다철거</a>
-<nav class="nav" aria-label="주 메뉴"><a data-nav href="#calc">철거비 계산</a><a data-nav href="#cases">시공 사례</a><a data-nav href="#services">서비스</a><a data-nav href="#process">진행 방식</a><a data-nav href="#about">회사 소개</a></nav>
+<nav class="nav" aria-label="주 메뉴"><a data-nav href="#calc">철거비 계산</a><a data-nav href="#cases">시공 사례</a><a data-nav href="#services">서비스</a><a data-nav href="#support">폐업 지원금</a><a data-nav href="#process">진행 방식</a><a data-nav href="#about">회사 소개</a></nav>
 <div class="head-r"><a class="chip-cta" href="#contact">상담하기</a><button class="menu-btn" id="menu-btn" aria-label="전체 메뉴 열기" aria-expanded="false" aria-controls="sheet"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
 </div>
 <div class="sheet" id="sheet" hidden><div class="wrap">
-<a class="m" href="#calc">철거비 계산 <small>1분</small></a><a class="m" href="#support">폐업 지원금 <small>최대 600만원</small></a><a class="m" href="#cases">시공 사례</a><a class="m" href="#services">서비스</a><a class="m" href="#process">진행 방식</a><a class="m" href="#about">회사 소개</a>
+<p class="grp">금액 알아보기</p><a class="m" href="#calc">철거비 계산 <small>1분</small></a><a class="m" href="#support">폐업 지원금 <small>최대 600만원</small></a><a class="m" href="#home-quote">견적서 읽는 법</a>
+<p class="grp">다다철거 알아보기</p><a class="m" href="#cases">시공 사례</a><a class="m" href="#services">서비스</a><a class="m" href="#process">진행 방식</a><a class="m" href="#about">회사 소개</a>
 <div class="sheet-cta"><a class="btn kakao" href="https://pf.kakao.com/_CIAmX/chat">카카오톡으로 사진 보내기</a><a class="btn line" href="tel:010-5094-0961">전화 010-5094-0961</a></div>
 </div></div>
 </header>
 
 <main id="main" tabindex="-1">
+<!-- ================= 홈 ================= -->
 <div class="view" id="v-home">
 <section class="hero"><div class="wrap hero-grid">
 <div>
@@ -160,231 +215,416 @@ ul.why{grid-template-columns:repeat(3,minmax(0,1fr))}
 <a class="pick" href="#calc-home"><b>집을 비워요</b><span>인테리어 전 전체 철거</span><strong>아파트 평당 7만원부터</strong><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
 <a class="pick" href="#calc-part"><b>일부만 뜯어요</b><span>욕실·주방·바닥·확장</span><strong>욕실 1칸 65만원, 폐기물 포함</strong><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
 </div>
-<p class="calc-note">누르면 1분 안에 예상 금액이 나와요. 연락처는 묻지 않아요.</p>
+<ul class="facts">
+<li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>단가표 2026. 11. 25. 공개</li>
+<li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>연락처 없이 바로 계산</li>
+<li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>휴대폰 계약서에 서명 후 시작</li>
+<li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>공사 중 현장 일지 링크</li>
+</ul>
 </div>
-<div class="cmp"><img src="img/living-before.jpg" alt="다다철거가 작업하기 전 거실"><img class="af" src="img/living-after.jpg" alt="다다철거가 마루와 몰딩을 걷어낸 뒤 거실"><span class="line"></span><span class="knob" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5" fill="none" stroke="#1f3329" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="tag l">철거 전</span><span class="tag r">철거 후</span><span class="cap">실제 다다철거 현장 · 밀어서 비교해 보세요</span><input type="range" min="0" max="100" value="50" aria-label="거실 철거 전후 비교, 밀어서 보기"></div>
+<div class="cmp hint" id="hero-cmp"><img src="img/living-before.jpg" alt="다다철거가 작업하기 전 거실"><img class="af" src="img/living-after.jpg" alt="다다철거가 마루와 몰딩을 걷어낸 뒤 거실"><span class="line"></span><span class="knob" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5" fill="none" stroke="#1f3329" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="tag l">철거 전</span><span class="tag r">철거 후</span><span class="cap">실제 다다철거 현장 · 거실 마루·걸레받이·몰딩 철거<br><small style="font-weight:500;opacity:.85">가운데를 밀어서 비교해 보세요</small></span><input type="range" min="0" max="100" value="50" aria-label="거실 철거 전후 비교, 밀어서 보기"></div>
 </div></section>
 
-<section><div class="wrap">
+<section id="home-price" style="padding-top:24px"><div class="wrap split">
+<div><p class="eyebrow">단가 한눈에</p><h2 class="h2">숨은 비용 없이<br>단가부터 보여드려요</h2><p class="lede">견적서와 계약서에 쓰는 단가표 그대로예요. 폐기물이 들어 있는지도 같이 적었어요.</p><a class="link" href="#services-prices">전체 단가표 보기 →</a></div>
+<div>
+<div class="tabs" role="tablist" aria-label="단가 종류"><button role="tab" aria-selected="true" data-board="store">가게</button><button role="tab" aria-selected="false" data-board="home">집 전체</button><button role="tab" aria-selected="false" data-board="part">부분</button></div>
+<div class="card board" id="board" role="tabpanel"></div>
+<p class="hint">부가세 별도 · 기본 진입비 14만원은 현장마다 한 번 · 석면 자재는 따로 협의</p>
+</div>
+</div></section>
+
+<section style="padding-top:0"><div class="wrap">
 <p class="eyebrow">실제 현장</p>
 <h2 class="h2">이렇게 비워 드려요</h2>
-<p class="lede">휴대폰으로 찍은 다다철거 현장 그대로예요.</p>
+<p class="lede">휴대폰으로 찍은 다다철거 현장 그대로예요. 누르면 현장 이야기를 볼 수 있어요.</p>
 <div class="rail" id="rail" tabindex="0" aria-label="실제 현장 사진, 옆으로 넘겨 보기">
-<figure><div class="pair"><img src="img/entry-before.jpg" alt="현관 철거 전" loading="lazy" decoding="async"><img src="img/entry-after.jpg" alt="현관 철거 후" loading="lazy" decoding="async"></div><figcaption>현관 · 중문과 타일 철거<small>왼쪽 전 · 오른쪽 후</small></figcaption></figure>
-<figure><img src="img/step-protect.jpg" alt="욕실 바닥 전체를 보양재로 덮은 모습" loading="lazy" decoding="async"><figcaption>욕실 1 · 보양부터<small>바닥·벽을 덮고 시작</small></figcaption></figure>
-<figure><img src="img/step-demo.jpg" alt="욕실 타일과 위생도기를 걷어낸 모습" loading="lazy" decoding="async"><figcaption>욕실 2 · 철거<small>마감재·설비 걷어내기</small></figcaption></figure>
-<figure><img src="img/step-waterproof.jpg" alt="욕실에 1차 방수를 한 모습" loading="lazy" decoding="async"><figcaption>욕실 3 · 1차 방수<small>다음 공정 준비까지</small></figcaption></figure>
-<figure><img src="img/hero-bg.jpg" alt="집 전체 철거를 마친 현장" loading="lazy" decoding="async"><figcaption>집 전체 철거 후<small>다음 공사가 바로 들어올 상태</small></figcaption></figure>
+<a href="#case-entry"><div class="pair"><img src="img/entry-before.jpg" alt="현관 철거 전" loading="lazy" decoding="async"><img src="img/entry-after.jpg" alt="현관 철거 후" loading="lazy" decoding="async"></div><p class="cp">현관 · 중문과 타일 철거<small>왼쪽 전 · 오른쪽 후</small></p></a>
+<a href="#case-bath"><img src="img/step-protect.jpg" alt="욕실 바닥 전체를 보양재로 덮은 모습" loading="lazy" decoding="async"><p class="cp">욕실 · 보양부터<small>바닥·벽을 덮고 시작</small></p></a>
+<a href="#case-bath"><img src="img/step-demo.jpg" alt="욕실 타일과 위생도기를 걷어낸 모습" loading="lazy" decoding="async"><p class="cp">욕실 · 철거<small>타일·위생도기 걷어내기</small></p></a>
+<a href="#case-bath"><img src="img/step-waterproof.jpg" alt="욕실에 1차 방수를 한 모습" loading="lazy" decoding="async"><p class="cp">욕실 · 1차 방수<small>다음 공정 준비까지</small></p></a>
+<a href="#case-living"><img src="img/hero-bg.jpg" alt="다다철거가 철거를 마친 현장" loading="lazy" decoding="async"><p class="cp">철거를 마친 현장<small>다음 공정 준비 상태</small></p></a>
 </div>
-<div class="rail-nav"><button type="button" id="rail-prev" aria-label="이전 사진">‹</button><button type="button" id="rail-next" aria-label="다음 사진">›</button><a class="btn" href="#cases" style="min-height:44px;padding:0 8px">사례 더 보기 →</a></div>
+<div class="rail-nav"><button type="button" id="rail-prev" aria-label="이전 사진">‹</button><button type="button" id="rail-next" aria-label="다음 사진">›</button><span class="dots" id="dots" aria-hidden="true"></span><a class="link" href="#cases" style="margin-left:auto">사례 전체 →</a></div>
+</div></section>
+
+<section id="home-quote" class="band"><div class="wrap split" style="display:grid">
+<div><p class="eyebrow">견적서 읽는 법</p><h2 class="h2">견적서 한 장,<br>줄마다 뜻을 알려드려요</h2><p class="lede">아파트 25평 전체 철거를 예로 들었어요. 줄을 누르면 그 금액이 왜 들어가는지 볼 수 있어요.</p></div>
+<div>
+<div class="paper" id="paper"></div>
+</div>
+</div></section>
+
+<section><div class="wrap split">
+<div><p class="eyebrow">다른 업체 견적과 비교할 때</p><h2 class="h2">싼 견적엔<br>빠진 줄이 있어요</h2><p class="lede">금액만 보지 말고 이 다섯 가지가 들어 있는지 보세요. 다른 업체 견적서를 카톡으로 보내 주시면 같이 봐 드려요.</p><a class="btn line sm" href="https://pf.kakao.com/_CIAmX/chat" style="display:inline-flex;margin-top:18px">카톡으로 견적서 보내기 ↗</a></div>
+<ol class="check5">
+<li class="card"><i>1</i><b>폐기물 처리가 들어 있나요?</b><span>다다철거는 1톤 38만원, 2.5톤 62만원, 5톤 110만원처럼 차 한 대 단위로 적어요.</span></li>
+<li class="card"><i>2</i><b>엘리베이터·복도 보양이 있나요?</b><span>공용부 보양이 빠지면 관리사무소나 이웃과 문제가 생길 수 있어요.</span></li>
+<li class="card"><i>3</i><b>기본 진입비가 따로 있나요?</b><span>다다철거는 현장마다 14만원을 한 줄로 따로 적어요.</span></li>
+<li class="card"><i>4</i><b>석면이 나오면 어떻게 하나요?</b><span>석면 자재는 해체·처리 방법과 비용이 달라서 따로 협의해요.</span></li>
+<li class="card"><i>5</i><b>사다리차와 신고는 누가 하나요?</b><span>관리사무소 신고·입주민 동의서·사다리차는 고객님이 준비하시는 걸로 미리 적어 둬요.</span></li>
+</ol>
 </div></section>
 
 <section style="padding-top:0"><div class="wrap">
 <p class="eyebrow">다다철거를 고르는 이유</p>
 <h2 class="h2">견적만 넘기고<br>빠지지 않습니다</h2>
 <ul class="why">
-<li><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect x="8" y="5" width="24" height="30" rx="3" fill="none" stroke="#9a6a40" stroke-width="2.2"/><path d="M14 14h12M14 20h12M14 26h7" stroke="#9a6a40" stroke-width="2.2" stroke-linecap="round"/></svg><b>적은 금액만 받아요</b><span>범위가 바뀌면 손대기 전에 금액부터 말씀드려요.</span></li>
-<li><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect x="11" y="4" width="18" height="32" rx="4" fill="none" stroke="#9a6a40" stroke-width="2.2"/><path d="M16 24l3 3 6-7" fill="none" stroke="#9a6a40" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><b>휴대폰으로 계약해요</b><span>범위·금액·일정·폐기물 조건을 적고 서명한 뒤 시작해요.</span></li>
-<li><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><path d="M6 30h28M10 30V14l10-7 10 7v16" fill="none" stroke="#9a6a40" stroke-width="2.2" stroke-linejoin="round"/><path d="M6 34h28" stroke="#9a6a40" stroke-width="2.2" stroke-dasharray="3 3"/></svg><b>복도 보양은 직접 해요</b><span>엘리베이터와 반출 동선부터 덮고 시작해요.</span></li>
+<li class="card"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect x="8" y="5" width="24" height="30" rx="3" fill="none" stroke="currentColor" stroke-width="2.2" style="color:var(--accent)"/><path d="M14 14h12M14 20h12M14 26h7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="color:var(--accent)"/></svg><b>적은 금액만 받아요</b><span>범위가 바뀌면 손대기 전에 바뀐 내용과 금액을 먼저 말씀드리고, 동의하신 금액만 받아요.</span></li>
+<li class="card"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect x="11" y="4" width="18" height="32" rx="4" fill="none" stroke="currentColor" stroke-width="2.2" style="color:var(--accent)"/><path d="M16 24l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent)"/></svg><b>휴대폰으로 계약해요</b><span>범위·금액·일정·폐기물·보양 조건을 계약서에 적어 카톡 링크로 보내고, 본인 확인 뒤 서명해요.</span></li>
+<li class="card"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><path d="M6 30h28M10 30V14l10-7 10 7v16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" style="color:var(--accent)"/><path d="M6 34h28" stroke="currentColor" stroke-width="2.2" stroke-dasharray="3 3" style="color:var(--accent)"/></svg><b>복도 보양은 직접 해요</b><span>공용부 보양을 다른 업체에 미루지 않아요. 반출 동선부터 덮고 시작해요.</span></li>
 </ul>
 </div></section>
 
-<section class="band"><div class="wrap">
+<section class="band" id="home-log"><div class="wrap">
 <div>
 <p class="eyebrow">계약하신 뒤에는</p>
 <h2 class="h2">현장에 안 오셔도<br>진행을 볼 수 있어요</h2>
-<p class="lede">고객님 전용 현장 일지 링크를 드려요. 팀 도착, 철거 시작, 마무리 사진과 공사 완료 확인서까지 한 곳에서 보세요.</p>
-<a class="btn white" href="#fieldlog" style="margin-top:22px;display:inline-flex">예시 화면 보기</a>
+<p class="lede">고객님 전용 현장 일지 링크를 카톡으로 드려요. 팀 도착부터 위치별 전후 사진, 공사 완료 확인서까지 한 링크에서 보세요.</p>
+<a class="btn white" href="#fieldlog" style="margin-top:22px;display:inline-flex">예시 화면 크게 보기</a>
 </div>
-<div class="phone" aria-hidden="true"><div class="screen"><div class="st"><b>철거 진행 중</b><span>2일차 · D-1</span></div><div class="prog"><i></i></div><ul class="tl"><li><time>08:40</time>팀 도착 · 보양 시작</li><li><time>09:30</time>거실 마루 철거</li><li><time>15:20</time>거실 완료 · 사진 2장</li></ul><div class="mini"><img src="img/living-before.jpg" alt=""><img src="img/living-after.jpg" alt=""></div></div></div>
+<div class="phone"><div class="screen" id="phone-a"></div></div>
 </div></section>
 
-<section class="end"><div class="wrap">
+<section id="home-prep"><div class="wrap">
+<p class="eyebrow">철거 전에 준비하실 것</p>
+<h2 class="h2">이것만 챙기면<br>당일이 편해요</h2>
+<p class="lede">체크해 두면 이 기기에 저장돼요.</p>
+<ul class="prep" id="prep">
+<li><label class="card"><input type="checkbox" data-p="1"><b>관리사무소에 공사 신고</b><span>아파트·오피스텔은 공사 기간과 내용을 미리 알려야 해요.</span></label></li>
+<li><label class="card"><input type="checkbox" data-p="2"><b>입주민 동의서</b><span>단지마다 기준이 달라요. 관리사무소에 먼저 물어보세요.</span></label></li>
+<li><label class="card"><input type="checkbox" data-p="3"><b>엘리베이터 사용 일정</b><span>반출하는 날 엘리베이터를 쓸 수 있는지 확인해 주세요.</span></label></li>
+<li><label class="card"><input type="checkbox" data-p="4"><b>사다리차가 필요한지</b><span>엘리베이터가 없거나 큰 짐이 있으면 사다리차를 써요. 사용 승인은 고객님 몫이에요.</span></label></li>
+<li><label class="card"><input type="checkbox" data-p="5"><b>남길 것 표시</b><span>지킬 마감·설비·가구를 사진으로 알려 주시면 철거 범위에서 빼요.</span></label></li>
+<li><label class="card"><input type="checkbox" data-p="6"><b>귀중품과 짐 정리</b><span>철거 범위 안의 짐은 미리 옮겨 주세요.</span></label></li>
+</ul>
+<p class="prep-count" id="prep-count" aria-live="polite"></p>
+</div></section>
+
+<section class="end" style="padding-top:24px"><div class="wrap">
 <h2 class="h2">사진 몇 장이면<br>상담을 시작할 수 있어요</h2>
 <p class="lede">현장 사진, 지역, 희망 일정만 보내 주세요.</p>
 <div class="btns"><a class="btn kakao" href="https://pf.kakao.com/_CIAmX/chat">카카오톡으로 사진 보내기</a><a class="btn line" href="#calc">먼저 철거비 계산</a></div>
 </div></section>
 </div>
 
-<div class="view" id="v-calc"><section style="padding-top:20px"><div class="wrap calc-wrap">
+<!-- ================= 계산기 ================= -->
+<div class="view" id="v-calc"><section style="padding-top:16px"><div class="wrap calc-wrap">
 <div class="wiz-top"><button type="button" class="back" id="w-back">‹ 이전</button><div class="bar2" aria-hidden="true"><i id="w-bar"></i></div><span class="hint" id="w-step" style="margin:0"></span></div>
+<div class="picked" id="picked"></div>
 <div id="wiz" aria-live="polite"></div>
 </div></section></div>
 
-<div class="view" id="v-support"><section class="page-h"><div class="wrap narrow">
+<!-- ================= 지원금 ================= -->
+<div class="view" id="v-support">
+<div class="wrap narrow"><nav class="crumb" aria-label="현재 위치"><a href="#home">홈</a><span aria-hidden="true">›</span><span>폐업 지원금</span></nav></div>
+<section class="page-h"><div class="wrap narrow">
 <p class="eyebrow">가게 폐업할 때</p>
 <h1>철거비, 최대 600만원까지<br>지원받을 수 있어요</h1>
-<p class="lede">소상공인시장진흥공단 희망리턴패키지의 점포철거비 지원이에요. 전용 1평당 20만원, 실제 철거비(부가세 제외)까지 받을 수 있어요.</p>
-<dl class="biz" style="margin-top:20px"><div><dt>폐업 예정</dt><dd>최대 600만원</dd></div><div><dt>2025년 7월 11일 이후 폐업</dt><dd>최대 600만원</dd></div><div><dt>2023년 1월 ~ 2025년 7월 10일 폐업</dt><dd>최대 400만원</dd></div></dl>
-<p class="hint">실제 지급액은 공단 심사로 정해져요. 다다철거는 정산에 필요한 공사내역서와 철거 전·후 사진을 챙겨 드려요.</p>
+<p class="lede">소상공인시장진흥공단 「희망리턴패키지」의 점포철거비 지원이에요. 다다철거는 정산에 필요한 서류를 챙겨 드려요.</p>
+<h2 class="h3" style="margin-top:32px">얼마나 받나요</h2>
+<dl class="card biz" style="margin-top:12px"><div><dt>전용 1평당</dt><dd>20만원까지</dd></div><div><dt>2025년 7월 11일 이후 폐업 (예정 포함)</dt><dd>최대 600만원</dd></div><div><dt>2023년 1월 1일 ~ 2025년 7월 10일 폐업</dt><dd>최대 400만원</dd></div><div><dt>상한</dt><dd>실제 철거비 (부가세 제외)</dd></div></dl>
+<h2 class="h3" style="margin-top:32px">예를 들면</h2>
+<div class="ex-calc"><div class="card"><small>매장 20평 · 2025년 하반기 폐업</small><b>최대 400만원</b><small>20평 × 20만원</small></div><div class="card"><small>매장 35평 · 2025년 하반기 폐업</small><b>최대 600만원</b><small>35평 × 20만원 = 700만원 → 한도 600만원</small></div></div>
+<p class="hint">음식점은 평당 철거 단가(25만원)가 지원 기준(20만원)보다 높아서, 차액은 직접 부담하게 돼요.</p>
+<h2 class="h3" style="margin-top:32px">다다철거가 챙겨 드리는 것</h2>
+<ul class="scope" style="margin-top:12px"><li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>공사내역서</li><li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>철거 전·후 사진</li><li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>서명한 계약서</li><li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>공사 완료 확인서</li></ul>
+<p class="hint">지원 자격과 실제 지급액은 공단 심사로 정해져요. 이 화면의 금액은 참고용이에요.</p>
 <a class="btn dark" href="#calc-store" style="margin-top:20px">우리 가게 철거비와 지원금 계산</a>
 </div></section></div>
 
-<div class="view" id="v-cases"><section class="page-h"><div class="wrap narrow">
+<!-- ================= 사례 ================= -->
+<div class="view" id="v-cases">
+<div class="wrap"><nav class="crumb" aria-label="현재 위치"><a href="#home">홈</a><span aria-hidden="true">›</span><span>시공 사례</span></nav></div>
+<section class="page-h"><div class="wrap">
 <h1>시공 사례</h1><p class="lede">모두 다다철거가 작업한 실제 현장이에요. 꾸민 이미지는 쓰지 않았어요.</p>
-<div id="cases-list"></div>
-<h2 class="h2" style="margin-top:40px;font-size:22px">현장 영상</h2>
-<div class="vs" style="margin-top:14px">
-<a href="https://www.youtube.com/watch?v=Q-POcjU4Crc"><b>면목 늘푸른아파트 · 붙박이장 철거 전후</b><span>서울 면목 · YouTube에서 보기 ↗</span></a>
-<a href="https://www.youtube.com/watch?v=Flpgs3dSaME"><b>로열파크씨티 푸르지오 · 주방 부분 철거</b><span>인천 · YouTube에서 보기 ↗</span></a>
-<a href="https://www.youtube.com/watch?v=ejvZ3_T2EnU"><b>은평구 e편한 아파트 · 욕실 철거</b><span>서울 은평 · YouTube에서 보기 ↗</span></a>
-<a href="https://www.youtube.com/watch?v=FqfStX9KMAA"><b>제물포 신흥아이파크 · 철거 후</b><span>인천 제물포 · YouTube에서 보기 ↗</span></a>
+<div class="filters" role="group" aria-label="사례 고르기"><button type="button" data-f="all" aria-pressed="true">전체</button><button type="button" data-f="full" aria-pressed="false">집 전체·바닥</button><button type="button" data-f="bath" aria-pressed="false">욕실</button><button type="button" data-f="kitchen" aria-pressed="false">주방·수납</button></div>
+<div class="cases-grid" id="cases-list"></div>
+</div></section></div>
+
+<!-- ================= 서비스 ================= -->
+<div class="view" id="v-services">
+<div class="wrap"><nav class="crumb" aria-label="현재 위치"><a href="#home">홈</a><span aria-hidden="true">›</span><span>철거 서비스</span></nav></div>
+<section class="page-h" style="padding-bottom:0"><div class="wrap"><h1>철거 서비스</h1><p class="lede">무엇을, 어디까지 하는지 미리 보여드려요.</p></div></section>
+<nav class="subnav" aria-label="서비스 바로가기"><div class="wrap"><a href="#svc-store">가게 원상복구</a><a href="#svc-home">집 전체 철거</a><a href="#svc-part">부분 철거</a><a href="#services-prices">전체 단가표</a></div></nav>
+<section style="padding-top:8px"><div class="wrap">
+<article class="svc" id="svc-store"><img src="img/step-demo.jpg" alt="다다철거 현장에서 마감재를 걷어낸 모습" loading="lazy" decoding="async"><div style="display:grid;gap:16px">
+<h2>가게 원상복구</h2><p class="lede" style="margin:0">폐업·이전할 때 임대차 계약의 원상복구 조건에 맞춰 비웁니다.</p>
+<div class="who"><span class="tagx">매장·카페</span><span class="tagx">음식점</span><span class="tagx">학원</span><span class="tagx">사무실</span></div>
+<h3 class="h3">작업 범위</h3>
+<ul class="scope"><li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>집기·칸막이 철거</li><li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>천장(텍스·M바)</li><li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>바닥재(데코타일)</li><li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>주방·덕트·후드 (음식점)</li><li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>1층 간판</li><li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>폐기물 반출·처리</li></ul>
+<h3 class="h3">단가</h3>
+<table class="ptable"><thead><tr><th>항목</th><th>단가</th></tr></thead><tbody><tr><td>매장·카페·학원 원상복구<small>폐기물 포함</small></td><td>평당 20만원</td></tr><tr><td>음식점 원상복구<small>주방·홀, 덕트·후드 포함</small></td><td>평당 25만원</td></tr><tr><td>사무실·학원 내부 철거<small>칸막이·천장·바닥재</small></td><td>평당 14만원</td></tr><tr><td>간판 철거<small>1층, 스카이차 불필요</small></td><td>개당 14만원</td></tr><tr><td>덕트·후드 철거<small>부분 철거 시</small></td><td>45만원</td></tr></tbody></table>
+<div class="inc3"><div class="card"><h3><span class="tagx inc">포함</span></h3><ul><li>폐기물 반출·처리</li><li>출입구·공용부 보양</li><li>지원금 정산 서류</li></ul></div><div class="card"><h3><span class="tagx">따로 협의</span></h3><ul><li>임대차 계약 밖 시설</li><li>도장·바닥재 같은 마감 공사</li><li>석면 자재</li></ul></div><div class="card"><h3><span class="tagx">준비해 주세요</span></h3><ul><li>임대차 계약서의 원상복구 조건</li><li>건물 관리인에게 공사 일정 알리기</li></ul></div></div>
+<div class="faq"><details><summary>건물주가 원하는 원상복구 범위가 어디까지인지 모르겠어요</summary><p>임대차 계약서의 원상복구 조항과 입주 당시 사진이 있으면 같이 보내 주세요. 범위를 맞춰서 견적을 드려요.</p></details><details><summary>집기를 일부는 팔고 싶어요</summary><p>남길 집기를 사진으로 알려 주시면 철거 범위에서 빼고 견적을 드려요.</p></details></div>
+<a class="btn dark" href="#calc-store">가게 철거비 계산</a></div></article>
+
+<article class="svc" id="svc-home"><img src="img/hero-bg.jpg" alt="다다철거가 집 전체 철거를 마친 현장" loading="lazy" decoding="async"><div style="display:grid;gap:16px">
+<h2>집 전체 철거</h2><p class="lede" style="margin:0">인테리어 공사 전, 다음 공정이 바로 들어올 수 있게 비웁니다.</p>
+<div class="who"><span class="tagx">아파트</span><span class="tagx">빌라</span><span class="tagx">원룸</span><span class="tagx">오피스텔</span></div>
+<h3 class="h3">작업 범위</h3>
+<ul class="scope"><li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>바닥재·걸레받이</li><li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>도배·장판</li><li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>주방·붙박이장·신발장</li><li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>방문·중문</li><li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>욕실 (추가 선택)</li><li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>엘리베이터·복도 보양</li></ul>
+<h3 class="h3">단가</h3>
+<table class="ptable"><thead><tr><th>항목</th><th>단가</th></tr></thead><tbody><tr><td>아파트·빌라 내부 전체<small>폐기물 별도</small></td><td>평당 7만원</td></tr><tr><td>원룸 전체<small>8평 이하, 폐기물 포함</small></td><td>95만원</td></tr><tr><td>오피스텔 전체<small>10평 내외, 폐기물 포함</small></td><td>130만원</td></tr><tr><td>폐기물 2.5톤<small>아파트는 평수에 맞춰 대수를 잡고 양 보고 확정</small></td><td>대당 62만원</td></tr><tr><td>엘리베이터·복도 보양</td><td>14만원</td></tr></tbody></table>
+<div class="inc3"><div class="card"><h3><span class="tagx inc">포함</span></h3><ul><li>마감재·주방·수납·문 철거</li><li>원룸·오피스텔은 폐기물까지</li></ul></div><div class="card"><h3><span class="tagx">따로</span></h3><ul><li>아파트 폐기물 (차 단위)</li><li>욕실·확장 (추가 선택)</li><li>석면 자재</li></ul></div><div class="card"><h3><span class="tagx">준비해 주세요</span></h3><ul><li>관리사무소 공사 신고</li><li>입주민 동의서</li><li>사다리차 사용 승인</li></ul></div></div>
+<div class="faq"><details><summary>폐기물은 왜 따로예요?</summary><p>집마다 나오는 양이 크게 달라서 차 단위로 계산해요. 32평이면 2.5톤 2대를 기준으로 잡고, 실제 양을 보고 확정해요.</p></details><details><summary>남길 것도 있어요</summary><p>지킬 마감·설비를 사진으로 알려 주시면 범위에서 빼요. 철거와 보존의 경계 사진이 있으면 더 정확해요.</p></details></div>
+<a class="btn dark" href="#calc-home">집 철거비 계산</a></div></article>
+
+<article class="svc" id="svc-part"><img src="img/step-waterproof.jpg" alt="다다철거가 욕실 철거 뒤 1차 방수를 한 모습" loading="lazy" decoding="async"><div style="display:grid;gap:16px">
+<h2>부분 철거</h2><p class="lede" style="margin:0">욕실·주방·바닥·확장처럼 필요한 곳만 뜯고, 남길 곳은 지킵니다.</p>
+<h3 class="h3">자주 하는 항목</h3>
+<table class="ptable"><thead><tr><th>항목</th><th>단가</th></tr></thead><tbody><tr><td>욕실 전체 철거<small>폐기물 포함</small></td><td>칸당 65만원</td></tr><tr><td>1차 액체방수<small>1.5평 기준</small></td><td>칸당 9만원</td></tr><tr><td>싱크대<small>상·하부장 길이</small></td><td>m당 1만 1천원</td></tr><tr><td>붙박이장·장롱<small>폭 30cm가 1자</small></td><td>자당 1만 2천원</td></tr><tr><td>강마루</td><td>평당 2만 8천원</td></tr><tr><td>현관 타일</td><td>평당 4만 5천원</td></tr><tr><td>거실 확장<small>1500×4000 미만</small></td><td>74만원</td></tr><tr><td>방·주방 확장<small>1500×2500 미만</small></td><td>55만원</td></tr></tbody></table>
+<div class="inc3"><div class="card"><h3><span class="tagx inc">상담 때 보내 주세요</span></h3><ul><li>뜯을 곳과 남길 곳이 만나는 사진</li><li>다음 공사 계획 (타일·도배 등)</li></ul></div></div>
+<a class="btn dark" href="#calc-part">부분 철거비 계산</a></div></article>
+
+<div id="services-prices" style="padding-top:28px">
+<h2 class="h2">전체 단가표</h2><p class="lede">2026. 11. 25. 기준 · 부가세 별도 · 견적서·계약서와 같은 단가예요.</p>
+<div class="card" style="padding:4px 18px;margin-top:16px" id="pricelist"></div>
 </div>
 </div></section></div>
 
-<div class="view" id="v-services"><section class="page-h"><div class="wrap">
-<h1>철거 서비스</h1><p class="lede">무엇을, 어디까지 하는지 미리 보여드려요.</p>
-<article class="svc"><img src="img/step-demo.jpg" alt="다다철거 현장에서 마감재를 걷어낸 모습" loading="lazy" decoding="async"><div style="display:grid;gap:14px">
-<h2>가게 원상복구</h2><p class="lede" style="margin:0">폐업·이전할 때 임대차 계약의 원상복구 조건에 맞춰 비웁니다.</p>
-<div class="price"><span>매장·카페·학원 <b>평당 20만원</b></span><span>음식점 <b>평당 25만원</b></span><span>사무실 <b>평당 14만원</b></span></div>
-<div class="inc"><div><h3>포함</h3><ul><li>집기·칸막이·천장·바닥 철거</li><li>폐기물 반출·처리</li><li>공용부 보양</li><li>지원금 서류</li></ul></div><div><h3>따로 협의</h3><ul><li>계약 밖 시설·마감 공사</li><li>석면 자재</li></ul></div></div>
-<a class="btn dark" href="#calc-store">가게 철거비 계산</a></div></article>
-<article class="svc"><img src="img/hero-bg.jpg" alt="다다철거가 집 전체 철거를 마친 현장" loading="lazy" decoding="async"><div style="display:grid;gap:14px">
-<h2>집 전체 철거</h2><p class="lede" style="margin:0">인테리어 공사 전, 다음 공정이 바로 들어올 수 있게 비웁니다.</p>
-<div class="price"><span>아파트·빌라 <b>평당 7만원</b> + 폐기물</span><span>원룸 <b>95만원</b></span><span>오피스텔 <b>130만원</b></span></div>
-<div class="inc"><div><h3>포함</h3><ul><li>마감재·주방·수납·문 철거</li><li>엘리베이터·복도 보양</li></ul></div><div><h3>준비해 주세요</h3><ul><li>관리사무소 공사 신고</li><li>입주민 동의서</li></ul></div></div>
-<a class="btn dark" href="#calc-home">집 철거비 계산</a></div></article>
-<article class="svc"><img src="img/step-waterproof.jpg" alt="다다철거가 욕실 철거 뒤 1차 방수를 한 모습" loading="lazy" decoding="async"><div style="display:grid;gap:14px">
-<h2>부분 철거</h2><p class="lede" style="margin:0">욕실·주방·바닥·확장처럼 필요한 곳만 뜯고, 남길 곳은 지킵니다.</p>
-<div class="price"><span>욕실 <b>1칸 65만원</b></span><span>1차 방수 <b>1칸 9만원</b></span><span>강마루 <b>평당 2만 8천원</b></span></div>
-<a class="btn dark" href="#calc-part">부분 철거비 계산</a></div></article>
-</div></section></div>
-
-<div class="view" id="v-process"><section class="page-h"><div class="wrap narrow">
-<h1>진행 방식</h1><p class="lede">단계마다 무엇을 받으시는지 먼저 알려드려요.</p>
-<ol class="steps">
-<li><i>1</i><b>카톡 사진 상담</b><p>현장 사진, 지역, 희망 일정을 보내 주세요.</p><span class="get">받는 것 · 예상 금액</span></li>
-<li><i>2</i><b>현장 확인 <small style="font-weight:500;color:var(--muted)">필요할 때</small></b><p>구조·설비·반출 동선을 직접 봅니다.</p><span class="get">받는 것 · 작업 가능 여부</span></li>
-<li><i>3</i><b>견적서</b><p>공개한 단가표 그대로 항목별로 적어 드려요.</p><span class="get">받는 것 · 항목별 견적서</span></li>
-<li><i>4</i><b>휴대폰 계약</b><p>카톡 링크로 계약서를 받고, 본인 확인 뒤 서명해요.</p><span class="get">받는 것 · 서명한 계약서</span></li>
-<li><i>5</i><b>보양과 철거</b><p>복도부터 덮고 시작해요. 범위가 바뀌면 손대기 전에 동의를 받아요.</p><span class="get">받는 것 · 현장 일지 링크</span></li>
-<li><i>6</i><b>마무리</b><p>폐기물을 반출하고 정리한 상태를 사진으로 남겨요.</p><span class="get">받는 것 · 공사 완료 확인서, 지원금 서류</span></li>
-</ol>
+<!-- ================= 진행 방식 ================= -->
+<div class="view" id="v-process">
+<div class="wrap narrow"><nav class="crumb" aria-label="현재 위치"><a href="#home">홈</a><span aria-hidden="true">›</span><span>진행 방식</span></nav></div>
+<section class="page-h"><div class="wrap narrow">
+<h1>진행 방식</h1><p class="lede">단계마다 무엇을 하고, 무엇을 준비하고, 무엇을 받으시는지 적었어요. 눌러서 펼쳐 보세요.</p>
+<ol class="steps" id="steps"></ol>
 <a class="btn line" href="#fieldlog" style="margin-top:20px">현장 일지 예시 보기</a>
 </div></section></div>
 
-<div class="view" id="v-contact"><section class="page-h"><div class="wrap narrow">
+<!-- ================= 현장 일지 ================= -->
+<div class="view" id="v-fieldlog">
+<div class="wrap narrow"><nav class="crumb" aria-label="현재 위치"><a href="#home">홈</a><span aria-hidden="true">›</span><a href="#process">진행 방식</a><span aria-hidden="true">›</span><span>현장 일지</span></nav></div>
+<section class="page-h"><div class="wrap narrow">
+<p class="eyebrow">예시 화면 · 실제 고객 정보가 아니에요</p>
+<h1>현장 일지</h1><p class="lede">계약하시면 고객님 전용 링크를 카톡으로 드려요. 아래 탭을 눌러 보세요.</p>
+<div class="phone" style="margin-top:24px"><div class="screen" id="phone-b"></div></div>
+</div></section></div>
+
+<!-- ================= 상담 ================= -->
+<div class="view" id="v-contact">
+<div class="wrap narrow"><nav class="crumb" aria-label="현재 위치"><a href="#home">홈</a><span aria-hidden="true">›</span><span>상담하기</span></nav></div>
+<section class="page-h"><div class="wrap narrow">
 <h1>상담하기</h1><p class="lede">사진 몇 장과 지역, 희망 일정이면 충분해요.</p>
 <div style="display:grid;gap:10px;margin-top:20px"><a class="btn kakao" href="https://pf.kakao.com/_CIAmX/chat">카카오톡으로 사진 보내기</a><a class="btn line" href="tel:010-5094-0961">전화 010-5094-0961</a></div>
-<h2 class="h2" style="font-size:22px;margin-top:36px">보낼 내용 정리하기 <small style="font-size:14px;color:var(--muted);font-weight:500">선택</small></h2>
-<form class="memo" id="memo" style="margin-top:12px">
+<h2 class="h3" style="margin-top:36px">이런 사진이 있으면 빨라요</h2>
+<ul class="shots"><li class="card"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12.5" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><b>공간 전체</b>입구에서 안쪽으로 한 장</li><li class="card"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l6-6M14 4h6v6M20 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><b>철거할 부분</b>가까이 한 장씩</li><li class="card"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="2 2"/></svg><b>남길 곳과 경계</b>부분 철거일 때</li><li class="card"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 10l2-2 2 2M10 14l2 2 2-2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><b>출입구·복도·엘리베이터</b>반출 동선 확인용</li></ul>
+<h2 class="h3" style="margin-top:36px">보낼 내용 정리하기 <small style="font-size:14px;color:var(--muted);font-weight:500">선택</small></h2>
+<form class="memo card" id="memo" style="margin-top:12px">
 <p class="hint" id="memo-from" hidden style="margin:0">계산한 견적이 같이 들어가요.</p>
-<label>지역<input name="area" placeholder="예: 서울 은평구"></label>
+<label>지역<input name="area" placeholder="예: 서울 은평구" autocomplete="address-level2"></label>
+<label>공간<select name="space"><option value="">고르지 않음</option><option>아파트·빌라</option><option>원룸·오피스텔</option><option>매장·카페</option><option>음식점</option><option>사무실·학원</option></select></label>
 <label>희망 일정<input name="date" placeholder="예: 1월 둘째 주"></label>
 <label>하고 싶은 것<textarea name="note" rows="3" placeholder="예: 욕실 2칸과 주방만, 마루는 남김"></textarea></label>
 <pre id="memo-out"></pre>
-<button type="button" class="btn dark" id="copy">내용 복사하기</button><p class="hint" id="copied" aria-live="polite"></p>
+<button type="button" class="btn dark" id="copy">내용 복사하기</button>
+<p class="hint" style="margin:0">이 화면 밖으로 저장되거나 전송되지 않아요.</p>
 </form>
-<h2 class="h2" style="font-size:22px;margin-top:36px">자주 묻는 질문</h2>
+<h2 class="h3" style="margin-top:36px">자주 묻는 질문</h2>
 <div class="faq" style="margin-top:8px">
 <details><summary>어느 지역까지 오나요?</summary><p>서울·경기 전 지역에 가요. 그 밖의 지역은 출장비 20만원이 더해져요.</p></details>
-<details><summary>사진만 보고 견적을 받을 수 있나요?</summary><p>네, 사진으로 예상 금액을 먼저 알려드려요. 구조나 반출 조건에 따라 현장 확인 뒤 확정할 수 있어요.</p></details>
-<details><summary>폐기물 처리도 포함인가요?</summary><p>가게 원상복구, 욕실 전체, 원룸·오피스텔은 포함이에요. 아파트 전체는 폐기물을 차량 단위로 따로 계산해요.</p></details>
+<details><summary>사진만 보고 견적을 받을 수 있나요?</summary><p>네, 사진으로 예상 금액을 먼저 알려드려요. 면적, 구조·설비 상태, 반출 조건, 폐기물 양에 따라 현장 확인 뒤 확정할 수 있어요.</p></details>
+<details><summary>폐기물 처리도 포함인가요?</summary><p>가게 원상복구, 욕실 전체, 원룸·오피스텔은 포함이에요. 아파트 전체는 폐기물을 차 단위로 따로 계산해요.</p></details>
 <details><summary>중간에 범위가 바뀌면요?</summary><p>손대기 전에 바뀐 내용과 금액을 먼저 말씀드리고, 동의하신 금액만 받아요.</p></details>
+<details><summary>석면이 나오면요?</summary><p>석면 자재는 해체·처리 방법과 비용이 달라서 따로 협의해요.</p></details>
+<details><summary>계약은 어떻게 하나요?</summary><p>범위·금액·일정·폐기물·보양 조건을 적은 계약서를 카톡 링크로 보내 드려요. 휴대폰으로 본인 확인 뒤 서명하시면 돼요.</p></details>
 </div>
 </div></section></div>
 
-<div class="view" id="v-about"><section class="page-h"><div class="wrap narrow">
+<!-- ================= 회사 소개 ================= -->
+<div class="view" id="v-about">
+<div class="wrap narrow"><nav class="crumb" aria-label="현재 위치"><a href="#home">홈</a><span aria-hidden="true">›</span><span>회사 소개</span></nav></div>
+<section class="page-h"><div class="wrap narrow">
 <h1>비울 곳과 남길 곳,<br>그 경계까지 보는 철거</h1>
 <p class="lede">다다철거는 서울·경기에서 가게 원상복구와 집 철거를 합니다. 다음 공정이 바로 들어올 수 있게 비우고, 남길 마감과 설비는 지킵니다.</p>
-<h2 class="h2" style="font-size:22px;margin-top:36px">사업자 정보</h2>
-<dl class="biz" style="margin-top:12px"><div><dt>브랜드</dt><dd>다다철거</dd></div><div><dt>상호</dt><dd>다다워크</dd></div><div><dt>대표</dt><dd>권태우</dd></div><div><dt>사업자등록번호</dt><dd>505-26-66695</dd></div><div><dt>작업 지역</dt><dd>서울·경기 (그 외 출장비 20만원)</dd></div></dl>
-<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:20px"><a class="btn line" style="min-height:48px" href="https://blog.naver.com/whgpals321">블로그 ↗</a><a class="btn line" style="min-height:48px" href="https://www.instagram.com/dada_cheolgeo/">인스타그램 ↗</a><a class="btn line" style="min-height:48px" href="https://www.youtube.com/channel/UCy0JkyC6icU-4Uhfufwqr2w">YouTube ↗</a></div>
+<h2 class="h3" style="margin-top:32px">일하는 기준</h2>
+<ol class="check5"><li class="card"><i>1</i><b>비울 곳과 남길 곳을 먼저 나눠요</b><span>철거 대상과 지킬 마감·설비를 함께 확인해요.</span></li><li class="card"><i>2</i><b>작업 공간 밖까지 살펴요</b><span>출입구·복도·승강기, 차량 접근과 공용부 보양 범위를 먼저 봐요.</span></li><li class="card"><i>3</i><b>마무리 범위를 계약 전에 정해요</b><span>폐기물 반출·처리와 정리 상태, 다음 공정을 위한 인계 상태를 미리 정해요.</span></li></ol>
+<h2 class="h3" style="margin-top:32px">다섯 가지 약속</h2>
+<div class="faq" style="margin-top:8px"><details><summary>견적서에 적은 만큼만 받습니다</summary><p>작업 중에 범위가 바뀌면 손대기 전에 금액부터 말씀드리고, 동의하신 금액만 받아요.</p></details><details><summary>계약서는 휴대폰으로, 서명하고 시작합니다</summary><p>범위·금액·일정·폐기물·보양 조건을 계약서에 적어 카톡 링크로 보내 드려요.</p></details><details><summary>엘리베이터와 복도 보양은 직접 합니다</summary><p>이웃 민원이 생기지 않게 반출 동선부터 덮고 시작해요.</p></details><details><summary>다른 업체 견적서, 보내주셔도 됩니다</summary><p>같은 범위인지 항목별로 짚어 드리고, 빠진 항목이 있는 싼 견적은 솔직하게 말씀드려요.</p></details><details><summary>폐업 지원금 서류, 같이 챙깁니다</summary><p>공단 정산에 필요한 공사내역서와 철거 전·후 사진을 정리해 드려요.</p></details></div>
+<h2 class="h3" style="margin-top:32px">사업자 정보</h2>
+<dl class="card biz" style="margin-top:12px"><div><dt>브랜드</dt><dd>다다철거</dd></div><div><dt>상호</dt><dd>다다워크</dd></div><div><dt>대표</dt><dd>권태우</dd></div><div><dt>사업자등록번호</dt><dd>505-26-66695</dd></div><div><dt>연락처</dt><dd>010-5094-0961</dd></div><div><dt>작업 지역</dt><dd>서울·경기 (그 외 출장비 20만원)</dd></div></dl>
+<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:20px"><a class="btn line sm" href="https://blog.naver.com/whgpals321">네이버 블로그 ↗</a><a class="btn line sm" href="https://www.instagram.com/dada_cheolgeo/">인스타그램 ↗</a><a class="btn line sm" href="https://www.youtube.com/channel/UCy0JkyC6icU-4Uhfufwqr2w">YouTube ↗</a></div>
 </div></section></div>
 
-<div class="view" id="v-fieldlog"><section class="page-h"><div class="wrap narrow">
-<p class="eyebrow">예시 화면 · 실제 고객 정보가 아니에요</p>
-<h1>현장 일지</h1><p class="lede">계약하시면 고객님 전용 링크를 카톡으로 드려요.</p>
-<div class="phone" style="margin-top:24px"><div class="screen"><div class="st"><b>철거 진행 중</b><span>2일차 · 완료 예정 D-1</span></div><div class="prog"><i></i></div><ul class="tl"><li><time>08:40</time>팀 도착 · 보양 시작</li><li><time>09:30</time>거실 마루 철거 시작</li><li><time>12:10</time>주방 철거 시작</li><li><time>15:20</time>거실 철거 완료 · 사진 2장</li></ul><div class="mini"><img src="img/living-before.jpg" alt="거실 철거 전"><img src="img/living-after.jpg" alt="거실 철거 후"></div><p class="hint" style="margin:0">작업이 끝나면 여기서 공사 완료 확인서를 볼 수 있어요.</p></div></div>
-</div></section></div>
-
+<!-- ================= 시안 설명 ================= -->
 <div class="view" id="v-compare"><section class="page-h"><div class="wrap narrow">
 <p class="eyebrow">시안 설명 화면 · 실제 사이트에는 들어가지 않아요</p>
-<h1>첫 시안과 달라진 점</h1>
+<h1>시안 4에서 깊어진 것</h1>
 <div class="vs" style="margin-top:20px">
-<div><b>첫인상</b><span>벽이 벗겨진 공사 현장 사진 → 밀어서 보는 실제 전후 비교 사진. 들어오자마자 "이렇게 바뀐다"가 보여요.</span></div>
-<div><b>첫 화면 한 문장</b><span>"잘 비워야, 다음이 보입니다" → "철거비, 먼저 알고 시작하세요". 손님이 제일 궁금한 금액을 앞에 뒀어요.</span></div>
-<div><b>글 양</b><span>홈 화면 덩어리 8개 → 5개. 약속 5개 → 3개, 자주 묻는 질문은 상담 화면으로 옮겼어요.</span></div>
-<div><b>사진</b><span>옆으로 넘겨 보는 큰 사진으로 바꿨어요.</span></div>
-<div><b>계산기</b><span>한 화면에 모든 칸 → 질문 하나씩. 평수를 몰라도 "20평 안팎"처럼 고르면 되고, ㎡로도 넣을 수 있어요.</span></div>
-<div><b>상담 버튼</b><span>하단 버튼 3개 → 카톡 하나와 전화. 누를 곳이 분명해졌어요.</span></div>
-<div><b>디자인 방향 세 가지 (시안 3)</b><span>맨 위 띠에서 A·B·C를 눌러 바꿔 보세요. A는 지금의 차분한 종이색, B는 어두운 바탕에 명조 제목으로 고급스럽게, C는 흰 바탕에 주황 포인트로 밝고 선명하게. 화면 구성과 글은 같고 색·글씨·모서리만 달라요.</span></div>
-<div><b>아직 비어 있는 것</b><span>실제 손님 후기, 대표님·팀 사진. 지어낼 수 없어서 넣지 않았어요. 있으면 가장 효과가 커요.</span></div>
+<div class="card"><b>홈</b><span>단가 한눈에(가게·집·부분 탭), 견적서 읽는 법(줄을 누르면 설명), 다른 업체 견적 비교 5가지, 철거 전 준비물 체크리스트(체크가 저장됨), 사진 넘김 위치 표시, 첫 화면 전후 사진이 한 번 움직여 밀 수 있다는 걸 알려 줌.</span></div>
+<div class="card"><b>철거비 계산</b><span>고른 내용이 위에 칩으로 남고 눌러서 바로 수정. 항목마다 기준 설명(폭 30cm가 1자, 1.5평 기준 등). 결과에 줄별 설명, 들어간 것·안 들어간 것, 다음 할 일 3단계. 계산 중에도 아래에 예상 금액이 바로 보임.</span></div>
+<div class="card"><b>서비스</b><span>서비스마다 대상, 작업 범위, 단가표, 포함·따로·준비물, 서비스별 질문. 위에 바로가기 띠, 맨 아래 전체 단가표.</span></div>
+<div class="card"><b>시공 사례</b><span>종류별 고르기, 현장마다 공간·작업·눈여겨볼 점. 영상 사례는 실제 영상 설명에 있는 내용만 적음.</span></div>
+<div class="card"><b>진행 방식·현장 일지</b><span>단계마다 하는 일, 준비하실 것, 받는 것을 펼쳐 보기. 현장 일지는 진행·사진·서류 탭과 완료 확인서 예시.</span></div>
+<div class="card"><b>공통</b><span>현재 위치 표시, 맨 위로 버튼, 복사 알림, 바닥글 사이트맵, 화면 전환 효과, A·B·C 디자인 방향.</span></div>
+<div class="card"><b>아직 비어 있는 것</b><span>실제 손님 후기, 대표님·팀 사진, 작업 기간. 지어낼 수 없어서 넣지 않았어요.</span></div>
 </div>
 </div></section></div>
 
 <div class="view" id="v-map"><section class="page-h"><div class="wrap narrow">
 <p class="eyebrow">시안 설명 화면 · 실제 사이트에는 들어가지 않아요</p>
 <h1>사이트 구조</h1>
-<p class="lede">손님이 오는 이유 세 가지(가게, 집, 일부)에서 출발해 금액 → 사진 → 상담으로 이어져요.</p>
+<p class="lede">손님이 오는 이유 세 가지(가게, 집, 일부)에서 출발해 금액 → 믿음 → 상담 → 계약 뒤 관리로 이어져요.</p>
 <ul class="tree" style="margin-top:16px">
-<li><a href="#home">홈</a><small>전후 사진 · 세 가지 길 · 실제 현장 · 이유 3가지 · 현장 일지 · 상담</small></li>
-<li><a href="#calc">철거비 계산</a><small>질문 하나씩 · 가게는 지원금까지 · 결과에서 바로 카톡 상담</small></li>
-<li><a href="#support">폐업 지원금</a><small>지원 기준과 계산 안내</small></li>
-<li><a href="#cases">시공 사례</a><small>실제 사진 전후 · 현장 영상</small></li>
-<li><a href="#services">서비스</a><small>가게 원상복구 · 집 전체 · 부분 철거, 단가와 포함 범위</small></li>
-<li><a href="#process">진행 방식</a><small>6단계와 받는 것 · 현장 일지 예시</small></li>
-<li><a href="#about">회사 소개</a><small>사업자 정보</small></li>
-<li><a href="#contact">상담하기</a><small>카톡 · 전화 · 보낼 내용 정리 · 자주 묻는 질문</small></li>
+<li><a href="#home">홈</a><small>세 가지 길 · 단가 한눈에 · 실제 현장 · 견적서 읽는 법 · 비교 5가지 · 이유 3가지 · 현장 일지 · 준비물 · 상담</small></li>
+<li><a href="#calc">철거비 계산</a><small>질문 하나씩 · 고른 내용 수정 · 가게는 지원금까지 · 결과에서 줄별 설명과 카톡 상담</small></li>
+<li><a href="#support">폐업 지원금</a><small>지원 기준 · 예시 · 다다철거가 챙기는 서류</small></li>
+<li><a href="#cases">시공 사례</a><small>종류별 고르기 · 현장별 작업과 눈여겨볼 점</small></li>
+<li><a href="#services">서비스</a><small>가게 원상복구 · 집 전체 · 부분 철거 · 전체 단가표</small></li>
+<li><a href="#process">진행 방식</a><small>6단계 펼쳐 보기 · 현장 일지 예시</small></li>
+<li><a href="#about">회사 소개</a><small>일하는 기준 · 다섯 가지 약속 · 사업자 정보</small></li>
+<li><a href="#contact">상담하기</a><small>카톡 · 전화 · 필요한 사진 · 보낼 내용 정리 · 자주 묻는 질문</small></li>
 </ul>
 </div></section></div>
 </main>
 
-<footer><div class="wrap"><p><b style="color:var(--ink)">다다철거</b> · 상호 다다워크 · 대표 권태우</p><p>사업자등록번호 505-26-66695 · 010-5094-0961 · 서울·경기 전 지역</p></div></footer>
+<footer><div class="wrap">
+<div class="fmap"><div><b>금액</b><a href="#calc">철거비 계산</a><a href="#support">폐업 지원금</a><a href="#services-prices">전체 단가표</a></div><div><b>서비스</b><a href="#svc-store">가게 원상복구</a><a href="#svc-home">집 전체 철거</a><a href="#svc-part">부분 철거</a></div><div><b>다다철거</b><a href="#cases">시공 사례</a><a href="#process">진행 방식</a><a href="#about">회사 소개</a></div><div><b>상담</b><a href="https://pf.kakao.com/_CIAmX/chat">카카오톡 ↗</a><a href="tel:010-5094-0961">010-5094-0961</a><a href="#contact">자주 묻는 질문</a></div></div>
+<p><b style="color:var(--ink)">다다철거</b> · 상호 다다워크 · 대표 권태우 · 사업자등록번호 505-26-66695</p><p>서울·경기 전 지역 · 그 외 지역 출장비 20만원 · 개인정보처리방침</p>
+</div></footer>
+
+<button type="button" class="totop" id="totop" aria-label="맨 위로"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <nav class="bottom" id="bottom" aria-label="빠른 상담">
 <div class="b-def"><a class="btn kakao" href="https://pf.kakao.com/_CIAmX/chat"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4C7 4 3 7.1 3 11c0 2.4 1.6 4.6 4 5.8L6 20l4-2.4c.6.1 1.3.2 2 .2 5 0 9-3.1 9-7s-4-7-9-7z" fill="currentColor"/></svg>카톡으로 사진 보내고 상담</a><a class="b-tel" href="tel:010-5094-0961" aria-label="전화 010-5094-0961"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 3h3l1.5 4.5-2 1.5a12 12 0 0 0 5.9 5.9l1.5-2L21 14.4v3A2.6 2.6 0 0 1 18.4 20 15.4 15.4 0 0 1 4 5.6 2.6 2.6 0 0 1 6.6 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></a></div>
-<div class="b-calc" hidden><div><small id="b-label">예상 금액 (부가세 포함)</small><b id="b-total">-</b></div><a class="btn kakao" href="https://pf.kakao.com/_CIAmX/chat">이 금액으로 상담</a></div>
+<div class="b-calc" hidden><div><small id="b-label">지금까지 예상 (부가세 포함)</small><b id="b-total">-</b></div><a class="btn kakao" href="https://pf.kakao.com/_CIAmX/chat">이 금액으로 상담</a></div>
 </nav>
 
 <script>
 {
 const $=id=>document.getElementById(id);
-const P={entry:[140000,'기본 진입비','현장'],waste1:[380000,'폐기물 1톤','대'],waste25:[620000,'폐기물 2.5톤','대'],guard:[140000,'엘리베이터·복도 보양','식'],
-aptFull:[70000,'아파트·빌라 내부 전체 철거','평'],orFull:[950000,'원룸 전체 철거','식'],otFull:[1300000,'오피스텔 전체 철거','식'],
-store:[200000,'매장·카페 원상복구','평'],food:[250000,'음식점 원상복구','평'],office:[140000,'사무실·학원 내부 철거','평'],
-partition:[28000,'칸막이 철거','평'],tex:[23000,'천장 철거(텍스·M바)','평'],deco:[23000,'바닥재 철거(데코타일)','평'],duct:[450000,'덕트·후드 철거','식'],sign:[140000,'간판 철거(1층)','개'],
-bath:[650000,'욕실 전체 철거','칸'],wp1:[90000,'1차 액체방수','칸'],sink:[11000,'싱크대 철거','m'],closet:[12000,'붙박이장·장롱 철거','자'],shoe:[12000,'현관장 철거','자'],
-midDoor:[55000,'중문 철거','set'],door:[28000,'방문 철거(문틀 포함)','set'],maru:[28000,'강마루 철거','평'],paper:[25000,'도배·장판 철거','평'],entTile:[45000,'현관 타일 철거','평'],
-expLiving:[740000,'거실 확장','식'],expRoom:[550000,'방·주방 확장','식']};
+const P={entry:[140000,'기본 진입비','현장','현장마다 한 번 드는 출동·준비 비용'],waste1:[380000,'폐기물 1톤','대','차 한 대 단위 실비, 양 보고 확정'],waste25:[620000,'폐기물 2.5톤','대','차 한 대 단위 실비, 양 보고 확정'],waste5:[1100000,'폐기물 5톤','대','차 한 대 단위 실비'],guard:[140000,'엘리베이터·복도 보양','식','반출 동선과 공용부를 덮는 작업'],
+aptFull:[70000,'아파트·빌라 내부 전체 철거','평','폐기물 별도'],orFull:[950000,'원룸 전체 철거','식','8평 이하, 폐기물 포함'],otFull:[1300000,'오피스텔 전체 철거','식','10평 내외, 폐기물 포함'],
+store:[200000,'매장·카페 원상복구','평','폐기물 포함'],food:[250000,'음식점 원상복구','평','주방·홀, 덕트·후드 포함'],office:[140000,'사무실·학원 내부 철거','평','칸막이·천장·바닥재'],
+partition:[28000,'칸막이 철거','평','경량 칸막이'],tex:[23000,'천장 철거 (텍스·M바)','평',''],deco:[23000,'바닥재 철거 (데코타일)','평',''],duct:[450000,'덕트·후드 철거','식','부분 철거 시'],sign:[140000,'간판 철거','개','1층, 스카이차 불필요'],
+bath:[650000,'욕실 전체 철거','칸','폐기물 포함'],wp1:[90000,'1차 액체방수','칸','1.5평 기준'],sink:[11000,'싱크대 철거','m','상·하부장 길이'],closet:[12000,'붙박이장·장롱 철거','자','폭 30cm가 1자'],shoe:[12000,'현관 신발장 철거','자','폭 30cm가 1자'],
+midDoor:[55000,'중문 철거','set',''],door:[28000,'방문 철거','set','문틀 포함'],maru:[28000,'강마루 철거','평',''],paper:[25000,'도배·장판 철거','평',''],entTile:[45000,'현관 타일 철거','평',''],
+expLiving:[740000,'거실 확장','식','1500×4000 미만'],expRoom:[550000,'방·주방 확장','식','1500×2500 미만']};
 const man=n=>{n=Math.round(n);const m=Math.floor(n/1e4),r=n%1e4;return m?(r?(r%1000?n.toLocaleString('ko-KR')+'원':m.toLocaleString('ko-KR')+'만 '+r/1000+'천원'):m.toLocaleString('ko-KR')+'만원'):n.toLocaleString('ko-KR')+'원'};
 const won=n=>Math.round(n).toLocaleString('ko-KR')+'원';
+const UNIT={평:'평당',칸:'칸당',m:'m당',자:'자당',set:'개당',개:'개당',대:'대당',식:'',현장:''};
+const priceTxt=k=>(UNIT[P[k][2]]?UNIT[P[k][2]]+' ':'')+man(P[k][0]);
+const check='<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+let toastT;function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('show'),2400)}
+async function copyText(t,ok){try{await navigator.clipboard.writeText(t);toast(ok)}catch(e){toast('복사가 안 되면 글을 길게 눌러 복사해 주세요.')}}
+
+/* 단가 한눈에 */
+const BOARD={store:[['store','폐기물 포함'],['food','덕트·후드 포함'],['office','폐기물 별도'],['sign','1층']],home:[['aptFull','폐기물 별도'],['orFull','폐기물 포함'],['otFull','폐기물 포함'],['waste25','아파트 폐기물']],part:[['bath','폐기물 포함'],['wp1','1.5평 기준'],['maru',''],['expLiving','1500×4000 미만']]};
+function renderBoard(t){document.querySelectorAll('[data-board]').forEach(b=>b.setAttribute('aria-selected',b.dataset.board===t));
+ $('board').innerHTML=BOARD[t].map(([k,tag])=>{const x=P[k][3]||tag;return `<div class="row"><b>${P[k][1]}</b><strong>${priceTxt(k)}</strong><span class="meta">${x?`<span class="tagx${x.includes('포함')?' inc':''}">${x.includes('포함')?check:''}${x}</span>`:''}</span></div>`}).join('')}
+document.querySelectorAll('[data-board]').forEach(b=>b.addEventListener('click',()=>renderBoard(b.dataset.board)));renderBoard('store');
+
+/* 견적서 읽는 법 */
+const PAPER=[['아파트·빌라 내부 전체 철거','25평 × 7만원',1750000,'평당 단가 × 평수예요. 바닥재·도배·주방·수납·문처럼 집 안 마감을 걷어내는 비용이에요. 폐기물은 여기 들어 있지 않아요.'],
+['폐기물 2.5톤','2대 × 62만원',1240000,'철거하면서 나온 폐기물을 차에 실어 처리하는 비용이에요. 평수에 맞춰 대수를 먼저 잡고(16평당 1대꼴), 실제 양을 보고 확정해요.'],
+['기본 진입비','현장 1곳',140000,'팀이 출동해서 준비하는 비용이에요. 현장마다 한 번만 들어가요.'],
+['엘리베이터·복도 보양','공용부',140000,'반출 동선의 엘리베이터와 복도를 덮는 작업이에요. 빠지면 관리사무소나 이웃과 문제가 생길 수 있어요.']];
+function renderPaper(open){$('paper').innerHTML=`<div class="ph"><b>다다철거 견적서</b><small>예시 · 아파트 25평</small></div>`+PAPER.map((p,i)=>`<button type="button" class="qline" data-q="${i}" aria-expanded="${open===i}"><i>${i+1}</i><b>${p[0]}</b><strong>${won(p[2])}</strong><small>${p[1]}</small>${open===i?`<span class="ex">${p[3]}</span>`:''}</button>`).join('')+`<div class="qsum" style="color:#5b645a;font-weight:600"><span>공급가</span><span style="font-size:15px">${won(3270000)}</span></div><div class="qsum" style="color:#5b645a;font-weight:600;padding-top:4px"><span>부가세 10%</span><span style="font-size:15px">${won(327000)}</span></div><div class="qsum"><span>합계</span><span>${won(3597000)}</span></div><p style="font-size:12px;color:#5b645a;margin-top:10px">단가표 2026. 11. 25. 기준으로 만든 예시예요. 실제 견적은 현장에 따라 달라져요.</p>`}
+let paperOpen=0;renderPaper(0);$('paper').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(!b)return;const i=+b.dataset.q;paperOpen=paperOpen===i?-1:i;renderPaper(paperOpen)});
+
+/* 현장 일지 휴대폰 */
+const PH={prog:`<div class="st"><b>철거 진행 중</b><span>2일차 · 완료 예정 D-1</span></div><div class="prog"><i></i></div><div class="chips"><span class="d">보양</span><span class="d">거실 마루</span><span class="n">주방</span><span>폐기물 반출</span><span>정리</span></div><ul class="tl"><li><time>08:40</time>팀 도착 · 보양 시작</li><li><time>09:30</time>거실 마루 철거 시작</li><li><time>12:10</time>주방 철거 시작</li><li><time>15:20</time>거실 철거 완료 · 사진 2장</li></ul>`,
+photo:`<div class="st"><b>위치별 사진</b><span>거실</span></div><div class="mini"><img src="img/living-before.jpg" alt="거실 철거 전"><img src="img/living-after.jpg" alt="거실 철거 후"></div><div class="chips"><span class="d">거실</span><span>현관</span><span>욕실</span></div><p style="font-size:12px;color:#5b645a;margin:0">왼쪽 전 · 오른쪽 후</p>`,
+doc:`<div class="st"><b>서류</b><span>마무리 후</span></div><div class="cert"><h4>공사 완료 확인서</h4><dl><dt>공사</dt><dd>아파트 내부 전체 철거</dd><dt>범위</dt><dd>계약서 기준 전체</dd><dt>폐기물</dt><dd>반출·처리 완료</dd><dt>사진</dt><dd>위치별 전·후 6장</dd></dl></div><div class="chips"><span>서명한 계약서</span><span>견적서</span></div>`};
+function renderPhone(id,t){const s=$(id);s.innerHTML=`<div class="stabs" role="tablist" aria-label="현장 일지 보기">${[['prog','진행'],['photo','사진'],['doc','서류']].map(([k,l])=>`<button type="button" role="tab" data-ph="${k}" aria-selected="${k===t}">${l}</button>`).join('')}</div>`+PH[t]+`<p style="font-size:11px;color:#5b645a;margin:0">예시 화면</p>`}
+['phone-a','phone-b'].forEach(id=>{renderPhone(id,'prog');$(id).addEventListener('click',e=>{const b=e.target.closest('[data-ph]');if(b)renderPhone(id,b.dataset.ph)})});
+
+/* 준비물 체크 */
+const prepKey='dada-prep';let prepSaved={};try{prepSaved=JSON.parse(localStorage.getItem(prepKey)||'{}')}catch(e){}
+function prepCount(){const all=[...document.querySelectorAll('#prep input')];const n=all.filter(i=>i.checked).length;$('prep-count').textContent=n===all.length?'다 챙기셨어요. 이제 사진만 보내 주시면 돼요.':n+' / '+all.length+' 챙김'}
+document.querySelectorAll('#prep input').forEach(i=>{i.checked=!!prepSaved[i.dataset.p];i.addEventListener('change',()=>{prepSaved[i.dataset.p]=i.checked;try{localStorage.setItem(prepKey,JSON.stringify(prepSaved))}catch(e){}prepCount()})});prepCount();
+
+/* 사진 넘김 */
+const rail=$('rail'),items=[...rail.children];$('dots').innerHTML=items.map(()=>'<i></i>').join('');
+const railStep=d=>{const w=items[0].getBoundingClientRect().width+12;rail.scrollBy({left:d*w,behavior:'smooth'})};
+function railDots(){const w=items[0].getBoundingClientRect().width+12;const i=Math.round(rail.scrollLeft/w);[...$('dots').children].forEach((d,j)=>d.classList.toggle('on',j===Math.min(i,items.length-1)))}
+rail.addEventListener('scroll',railDots,{passive:true});railDots();
+$('rail-prev').addEventListener('click',()=>railStep(-1));$('rail-next').addEventListener('click',()=>railStep(1));rail.addEventListener('keydown',e=>{if(e.key==='ArrowRight')railStep(1);if(e.key==='ArrowLeft')railStep(-1)});
+document.querySelectorAll('.cmp input').forEach(i=>i.addEventListener('input',()=>{i.parentElement.classList.remove('hint');i.parentElement.style.setProperty('--x',i.value+'%')}));
+
+/* 전체 단가표 */
+const GROUPS=[['기본·폐기물',['entry','waste1','waste25','waste5','guard']],['가게',['store','food','office','partition','tex','deco','duct','sign']],['집 전체',['aptFull','orFull','otFull']],['욕실·주방·바닥·문',['bath','wp1','sink','closet','shoe','midDoor','door','maru','paper','entTile']],['확장',['expLiving','expRoom']]];
+$('pricelist').innerHTML=GROUPS.map(g=>`<table class="ptable" style="margin:8px 0 12px"><thead><tr><th>${g[0]}</th><th>단가</th></tr></thead><tbody>${g[1].map(k=>`<tr><td>${P[k][1]}${P[k][3]?`<small>${P[k][3]}</small>`:''}</td><td>${priceTxt(k)}</td></tr>`).join('')}</tbody></table>`).join('');
+
+/* 사례 */
+const CASES=[
+{id:'case-living',f:'full',title:'거실 · 마루와 걸레받이, 몰딩 철거',media:'cmp',img:'living',dl:[['공간','거실'],['작업','마루·걸레받이·몰딩 철거'],['철거 후','바닥과 벽이 드러난 상태']]},
+{id:'case-entry',f:'full',title:'현관 · 중문과 바닥 타일 철거',media:'cmp',img:'entry',dl:[['공간','현관'],['작업','중문·신발장·바닥 타일 철거'],['철거 후','타일을 걷어내 바닥이 드러난 상태']]},
+{id:'case-bath',f:'bath',title:'욕실 · 보양부터 1차 방수까지',media:'trio',dl:[['공간','욕실'],['작업','보양 → 타일·위생도기 철거 → 1차 방수'],['눈여겨볼 점','바닥·벽을 먼저 덮고 시작, 필요한 곳은 1차 방수까지']]},
+{id:'case-royal',f:'kitchen',title:'인천 로열파크씨티 푸르지오 · 주방 부분 철거',media:'vid',yt:'Flpgs3dSaME',dl:[['공간','아파트 주방'],['작업','보양 후 주방 부분 철거'],['눈여겨볼 점','고객 요청으로 소화장치를 분리해서 보존']]},
+{id:'case-myeonmok',f:'kitchen',title:'서울 면목 늘푸른아파트 · 붙박이장 철거',media:'vid',yt:'Q-POcjU4Crc',dl:[['공간','아파트 방'],['작업','붙박이장 철거'],['눈여겨볼 점','붙박이장이 있던 방의 전과 후']]},
+{id:'case-eunpyeong',f:'bath',title:'서울 은평 e편한 아파트 · 욕실 철거',media:'vid',yt:'ejvZ3_T2EnU',dl:[['공간','아파트 욕실'],['작업','욕실 철거'],['눈여겨볼 점','작업 전 모습과 철거 후 상태 비교']]},
+{id:'case-jemulpo',f:'full',title:'인천 제물포 신흥아이파크 · 철거 후 기록',media:'vid',yt:'FqfStX9KMAA',dl:[['공간','아파트'],['작업','철거 후 상태 기록'],['눈여겨볼 점','철거를 마친 공간의 상태']]}];
+const knob='<span class="knob" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5" fill="none" stroke="#1f3329" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+function caseMedia(c){if(c.media==='cmp')return `<div class="cmp"><img src="img/${c.img}-before.jpg" alt="${c.title} 전" loading="lazy" decoding="async"><img class="af" src="img/${c.img}-after.jpg" alt="${c.title} 후" loading="lazy" decoding="async"><span class="line"></span>${knob}<span class="tag l">전</span><span class="tag r">후</span><input type="range" min="0" max="100" value="50" aria-label="${c.title} 전후 비교"></div>`;
+ if(c.media==='trio')return `<div class="trio"><img src="img/step-protect.jpg" alt="보양" loading="lazy" decoding="async"><img src="img/step-demo.jpg" alt="철거" loading="lazy" decoding="async"><img src="img/step-waterproof.jpg" alt="1차 방수" loading="lazy" decoding="async"></div>`;
+ return `<a class="vid" href="https://www.youtube.com/watch?v=${c.yt}"><span><svg width="44" height="44" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="rgba(255,255,255,.15)"/><path d="M10 8l6 4-6 4z" fill="#fff"/></svg><b style="display:block">현장 영상 보기 ↗</b><small style="opacity:.8">다다철거 YouTube</small></span></a>`}
+function renderCases(f){document.querySelectorAll('[data-f]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===f));
+ $('cases-list').innerHTML=CASES.filter(c=>f==='all'||c.f===f).map(c=>`<article class="card case" id="${c.id}">${caseMedia(c)}<div class="cb"><h3>${c.title}</h3><dl>${c.dl.map(d=>`<dt>${d[0]}</dt><dd>${d[1]}</dd>`).join('')}</dl></div></article>`).join('')}
+document.querySelectorAll('[data-f]').forEach(b=>b.addEventListener('click',()=>renderCases(b.dataset.f)));renderCases('all');
+$('cases-list').addEventListener('input',e=>{if(e.target.type==='range')e.target.parentElement.style.setProperty('--x',e.target.value+'%')});
+
+/* 진행 방식 */
+const STEPS=[['카톡 사진 상담','받는 것 · 예상 금액',['현장 사진과 지역, 희망 일정을 보고 범위와 예상 금액을 알려드려요.'],['공간 전체·철거할 부분·출입구 사진','지역과 희망 일정','남길 것이 있으면 그 사진'],['예상 금액과 확인할 점']],
+['현장 확인 (필요할 때)','받는 것 · 작업 가능 여부',['사진으로 판단이 어려운 구조·설비·반출 동선을 직접 봐요.'],['현장에 들어갈 수 있는 시간'],['작업 가능 여부와 주의할 점']],
+['견적서','받는 것 · 항목별 견적서',['공개한 단가표 그대로 항목별로 적어요. 폐기물·보양·진입비를 따로 한 줄씩 적어요.'],['궁금한 줄은 바로 물어보세요'],['항목별 견적서']],
+['휴대폰 계약','받는 것 · 서명한 계약서',['범위·금액·일정·폐기물·보양 조건을 계약서에 적어 카톡 링크로 보내 드려요. 본인 확인 뒤 서명하시면 작업 일정이 잡혀요.'],['휴대폰 본인 확인'],['서명한 계약서']],
+['보양과 철거','받는 것 · 현장 일지 링크',['엘리베이터와 복도부터 덮고 시작해요. 범위가 바뀌면 손대기 전에 바뀐 내용과 금액을 먼저 말씀드리고 동의를 받아요.'],['관리사무소 신고·입주민 동의서','사다리차가 필요하면 사용 승인'],['현장 일지 링크 (도착·시작·마무리 소식, 위치별 사진)']],
+['마무리','받는 것 · 완료 확인서',['폐기물을 반출하고 정리한 상태를 사진으로 남겨요.'],['마무리 상태 확인'],['공사 완료 확인서','가게 폐업이면 공사내역서·철거 전후 사진']]];
+$('steps').innerHTML=STEPS.map((s,i)=>`<li><details class="card" ${i===0?'open':''}><summary><i>${i+1}</i><b>${s[0]}</b><small>${s[1]}</small></summary><div class="sd"><div><h4>하는 일</h4><p>${s[2][0]}</p></div><div><h4>준비하실 것</h4><ul>${s[3].map(x=>`<li>${x}</li>`).join('')}</ul></div><div><h4>받는 것</h4><ul>${s[4].map(x=>`<li>${x}</li>`).join('')}</ul></div></div></details></li>`).join('');
+
+/* 계산기 */
 const WHEN=[['planned','폐업 예정이에요',6e6],['after','2025년 7월 11일 이후 폐업',6e6],['before','2023년 1월 ~ 2025년 7월 10일 폐업',4e6],['old','2022년 이전 폐업',0],['no','폐업이 아니라 이전이에요',0]];
-const TYPES={store:[['store','매장 · 카페 · 학원','평당 20만원 · 폐기물 포함'],['food','음식점','평당 25만원 · 주방·덕트 포함'],['office','사무실','평당 14만원']],
-home:[['apartment','아파트 · 빌라 전체','평당 7만원 · 폐기물 따로'],['oneroom','원룸 전체','95만원 · 폐기물 포함'],['officetel','오피스텔 전체','130만원 · 폐기물 포함']],
-part:[['homePart','집 일부','욕실·주방·바닥·확장'],['storePart','가게 일부','칸막이·천장·바닥·간판']]};
+const TYPES={store:[['store','매장 · 카페 · 학원','평당 20만원 · 폐기물 포함'],['food','음식점','평당 25만원 · 주방·덕트·후드 포함'],['office','사무실','평당 14만원 · 칸막이·천장·바닥재']],
+home:[['apartment','아파트 · 빌라 전체','평당 7만원 · 폐기물 따로'],['oneroom','원룸 전체','8평 이하 · 95만원 · 폐기물 포함'],['officetel','오피스텔 전체','10평 내외 · 130만원 · 폐기물 포함']],
+part:[['homePart','집 일부','욕실·주방·수납·바닥·문·확장'],['storePart','가게 일부','칸막이·천장·바닥·간판·덕트']]};
+const KIND={store:'가게',home:'집 전체',part:'일부'};
 const SIZES={store:[[10,'10평 안팎','작은 매장'],[20,'20평 안팎','카페·학원'],[30,'30평 안팎','음식점·사무실'],[50,'50평 이상','큰 매장']],home:[[18,'18평 안팎',''],[25,'25평 안팎',''],[32,'32평 안팎',''],[45,'45평 이상','']]};
 const ADDS={store:['sign','duct'],food:['sign'],office:['sign'],apartment:['bath','wp1','expLiving','expRoom'],homePart:['bath','wp1','sink','closet','shoe','midDoor','door','maru','paper','entTile','expLiving','expRoom'],storePart:['partition','tex','deco','sign','duct']};
 const st={kind:'store',type:'store',py:20,unit:'py',ev:true,q:{},when:'planned',step:0,last:''};
 const addKeys=()=>st.kind==='home'?(st.type==='apartment'?ADDS.apartment:[]):(ADDS[st.type]||[]);
 function flow(){const f=['kind','type'];if(st.kind==='store'||(st.kind==='home'&&st.type==='apartment'))f.push('size');if(addKeys().length)f.push('adds');if(st.kind==='store')f.push('close');f.push('result');return f}
-function calc(){const L=[],add=(k,q,d)=>L.push({k,label:P[k][1],d:d??(+q.toFixed(1)+P[k][2]+' × '+man(P[k][0])),a:Math.round(P[k][0]*q)});const ex=ks=>ks.forEach(k=>{if(st.q[k]>0)add(k,st.q[k])});let ok=false;
- if(st.kind==='store'){if(st.py>0){ok=true;add(st.type,st.py);ex(addKeys());add('entry',1,'');add('guard',1,'출입구·공용부')}}
- else if(st.kind==='home'){if(st.type==='apartment'&&st.py>0){ok=true;add('aptFull',st.py);ex(ADDS.apartment);const t=Math.max(1,Math.ceil(st.py/16));add('waste25',t,'2.5톤 '+t+'대 예상 · 양 보고 확정');add('entry',1,'')}
+function calc(){const L=[],add=(k,q,d,why)=>L.push({k,label:P[k][1],d:d??(+q.toFixed(1)+P[k][2]+' × '+man(P[k][0])),a:Math.round(P[k][0]*q),why:why??P[k][3]});const ex=ks=>ks.forEach(k=>{if(st.q[k]>0)add(k,st.q[k])});let ok=false;
+ if(st.kind==='store'){if(st.py>0){ok=true;add(st.type,st.py,undefined,st.type==='office'?'칸막이·천장·바닥재 철거':P[st.type][3]+'. 집기·칸막이·천장·바닥 철거와 반출');ex(addKeys());add('entry',1,'');add('guard',1,'출입구·공용부')}}
+ else if(st.kind==='home'){if(st.type==='apartment'&&st.py>0){ok=true;add('aptFull',st.py,undefined,'바닥재·도배·주방·수납·문 등 집 안 마감 철거. 폐기물은 아래 줄에 따로');ex(ADDS.apartment);const t=Math.max(1,Math.ceil(st.py/16));add('waste25',t,'2.5톤 '+t+'대 예상','평수에 맞춰 대수를 잡고(16평당 1대꼴) 실제 양을 보고 확정');add('entry',1,'')}
   else if(st.type==='oneroom'){ok=true;add('orFull',1,'8평 이하 · 폐기물 포함');add('entry',1,'')}else if(st.type==='officetel'){ok=true;add('otFull',1,'10평 내외 · 폐기물 포함');add('entry',1,'')}
   if(ok&&st.ev&&st.type!=='oneroom')add('guard',1,'공용부')}
- else{ex(addKeys());ok=L.length>0;if(ok){if(st.type==='storePart'||!L.every(l=>['bath','wp1'].includes(l.k)))add('waste1',1,'1톤 1대 · 양 보고 확정');add('entry',1,'');if(st.type==='homePart'&&st.ev)add('guard',1,'공용부')}}
+ else{ex(addKeys());ok=L.length>0;if(ok){if(st.type==='storePart'||!L.every(l=>['bath','wp1'].includes(l.k)))add('waste1',1,'1톤 1대 예상','욕실 전체 철거만 고르면 폐기물이 포함돼 이 줄이 빠져요. 양 보고 확정');add('entry',1,'');if(st.type==='homePart'&&st.ev)add('guard',1,'공용부')}}
  const supply=L.reduce((s,l)=>s+l.a,0),vat=Math.round(supply*.1);const cap=(WHEN.find(w=>w[0]===st.when)||[0,0,0])[2];
  const sub=st.kind==='store'&&cap?Math.max(0,Math.min(Math.round(st.py*2e5),cap,supply)):0;return{ok,L,supply,vat,total:supply+vat,sub,pay:supply+vat-sub}}
-function summary(r){const t=['[다다철거 '+(st.kind==='store'||st.type==='storePart'?'가게':'집')+' 철거 예상 견적]',...r.L.map(l=>'- '+l.label+(l.d?' ('+l.d+')':'')+': '+won(l.a)),'공급가 '+won(r.supply)+' + 부가세 '+won(r.vat)+' = '+won(r.total)];if(r.sub)t.push('폐업 지원금 예상 −'+won(r.sub)+' → 실제 부담 예상 '+won(r.pay));return t.join('\n')}
+function summary(r){const t=['[다다철거 '+(st.kind==='store'||st.type==='storePart'?'가게':'집')+' 철거 예상 견적]',...r.L.map(l=>'- '+l.label+(l.d?' ('+l.d+')':'')+': '+won(l.a)),'공급가 '+won(r.supply)+' + 부가세 '+won(r.vat)+' = '+won(r.total)];if(r.sub)t.push('폐업 지원금 예상 −'+won(r.sub)+' → 실제 부담 예상 '+won(r.pay));t.push('(홈페이지 계산기 · 단가표 2026. 11. 25. 기준)');return t.join('\n')}
 const arrow='<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 const opt=(on,b,s,data)=>`<button type="button" class="opt" ${data} aria-pressed="${on}"><b>${b}</b>${s?`<small>${s}</small>`:''}${arrow}</button>`;
 function setKind(k){st.kind=k;st.type=TYPES[k][0][0];st.q={};st.py=k==='store'?20:25;st.unit='py'}
-function renderWiz(){const f=flow();st.step=Math.max(0,Math.min(st.step,f.length-1));const cur=f[st.step];$('w-bar').style.width=((st.step+1)/f.length*100)+'%';$('w-step').textContent=(st.step+1)+' / '+f.length;$('w-back').style.visibility=st.step?'visible':'hidden';let h='';const r=calc();
- if(cur==='kind')h=`<h1 class="q">어떤 철거가 필요하세요?</h1><p class="q-sub">고르면 바로 다음으로 넘어가요.</p><div class="opts">${opt(st.kind==='store','가게를 비워요','폐업·이전 원상복구 · 지원금 같이 계산','data-kind="store"')}${opt(st.kind==='home','집을 비워요','인테리어 전 전체 철거','data-kind="home"')}${opt(st.kind==='part','일부만 뜯어요','욕실·주방·바닥·칸막이 등','data-kind="part"')}</div>`;
- if(cur==='type'){const T={store:'어떤 가게인가요?',home:'어떤 집인가요?',part:'어디를 뜯나요?'};h=`<h1 class="q">${T[st.kind]}</h1><p class="q-sub">${st.kind==='part'?'집인지 가게인지에 따라 항목이 달라져요.':'단가가 달라져요.'}</p><div class="opts">${TYPES[st.kind].map(t=>opt(st.type===t[0],t[1],t[2],`data-type="${t[0]}"`)).join('')}</div>`}
- if(cur==='size'){const S=SIZES[st.kind];const pv=st.unit==='py'?+st.py.toFixed(1):+(st.py*3.3058).toFixed(1);h=`<h1 class="q">${st.kind==='store'?'가게 크기가 어느 정도예요?':'몇 평 정도예요?'}</h1><p class="q-sub">${st.kind==='store'?'대략이면 충분해요. 지원금은 전용 면적으로 계산돼요.':'대략이면 충분해요.'}</p><div class="sizes">${S.map(s=>`<button type="button" class="size" data-py="${s[0]}" aria-pressed="${st.py===s[0]}">${s[1]}${s[2]?`<small>${s[2]}</small>`:''}</button>`).join('')}</div>
- <div class="exact"><label for="py">정확히 알면 넣어 주세요</label><div class="exact-row"><input id="py" inputmode="decimal" value="${pv}" aria-describedby="conv"><div class="unit" role="group" aria-label="단위"><button type="button" data-unit="py" aria-pressed="${st.unit==='py'}">평</button><button type="button" data-unit="m2" aria-pressed="${st.unit==='m2'}">㎡</button></div></div><p class="conv" id="conv"></p></div><button type="button" class="btn dark next" data-next>다음</button>`}
- if(cur==='adds'){const ks=addKeys();const need=st.kind==='part'&&!r.ok;h=`<h1 class="q">${st.kind==='part'?'무엇을 뜯을까요?':'같이 철거할 게 있나요?'}</h1><p class="q-sub">${st.kind==='part'?'하나 이상 골라 주세요.':'없으면 그냥 다음을 누르세요.'}</p><div class="adds">${ks.map(k=>`<div class="add"><span>${P[k][1]}<small>${man(P[k][0])} / ${P[k][2]}</small></span><span class="qty"><button type="button" data-k="${k}" data-d="-1" aria-label="${P[k][1]} 줄이기">−</button><b>${st.q[k]||0}</b><button type="button" data-k="${k}" data-d="1" aria-label="${P[k][1]} 늘리기">+</button></span></div>`).join('')}</div>${(st.kind==='home'&&st.type==='apartment')||st.type==='homePart'?`<label class="toggle"><input type="checkbox" id="ev" ${st.ev?'checked':''}> 엘리베이터·복도 보양이 필요해요</label>`:''}<button type="button" class="btn dark next" data-next ${need?'disabled':''}>${need?'항목을 하나 골라 주세요':'다음'}</button>`}
- if(cur==='close')h=`<h1 class="q">폐업하면서 철거하시나요?</h1><p class="q-sub">폐업이면 철거비 일부를 공단에서 지원받을 수 있어요.</p><div class="opts">${WHEN.map(w=>opt(st.when===w[0],w[1],w[2]?'지원 최대 '+man(w[2]):(w[0]==='old'?'이 지원 대상이 아니에요':''),`data-when="${w[0]}"`)).join('')}</div>`;
- if(cur==='result'){st.last=r.ok?summary(r):'';const main=r.sub?r.pay:r.total;h=`<h1 class="q">예상 금액이에요</h1><p class="q-sub">단가표 2026. 11. 25. 기준 · 사진·현장 확인 뒤 견적서로 확정해요.</p>
- <div class="res-big"><small>${r.sub?'지원금 빼고 실제 부담 예상':'예상 합계 (부가세 포함)'}</small><div class="n">${won(main)}</div>${r.sub?`<div class="res-sub"><div><small>철거비 합계</small><b>${won(r.total)}</b></div><div><small>폐업 지원금 예상</small><b>−${won(r.sub)}</b></div></div><p>지원금은 공단 심사로 정해져요. 서류는 다다철거가 챙겨 드려요.</p>`:`<p>공급가 ${won(r.supply)} + 부가세 ${won(r.vat)}</p>`}</div>
- <details class="lines"><summary>항목별로 보기 <span aria-hidden="true">+</span></summary>${r.L.map(l=>`<div class="ln"><span>${l.label}${l.d?`<small>${l.d}</small>`:''}</span><b>${won(l.a)}</b></div>`).join('')}<p class="hint" style="padding-bottom:14px">석면 자재가 나오면 따로 협의해요.</p></details>
- <div class="res-act"><a class="btn kakao" href="https://pf.kakao.com/_CIAmX/chat">이 금액으로 카톡 상담</a><button type="button" class="btn line" id="copy-q">견적 내용 복사해 두기</button><button type="button" class="btn" data-restart>처음부터 다시</button></div><p class="hint" id="q-copied" aria-live="polite">복사한 뒤 카톡 대화창에 붙여 넣으면 바로 상담할 수 있어요.</p>`;
-  $('b-total').textContent=won(main);$('b-label').textContent=r.sub?'지원금 빼고 실제 부담 예상':'예상 금액 (부가세 포함)'}
- $('wiz').innerHTML=h;conv();document.querySelector('.b-calc').hidden=cur!=='result';document.querySelector('.b-def').hidden=cur==='result'}
+function pickedChips(f){const c=[];const ix=n=>f.indexOf(n);if(st.step>0)c.push([KIND[st.kind],0]);if(st.step>ix('type')&&ix('type')>=0)c.push([(TYPES[st.kind].find(t=>t[0]===st.type)||['',''])[1].replace(/ · /g,'·'),ix('type')]);
+ if(ix('size')>=0&&st.step>ix('size'))c.push([+st.py.toFixed(1)+'평',ix('size')]);if(ix('adds')>=0&&st.step>ix('adds')){const n=Object.values(st.q).filter(v=>v>0).length;c.push([n?'추가 '+n+'개':'추가 없음',ix('adds')])}
+ if(ix('close')>=0&&st.step>ix('close'))c.push([(WHEN.find(w=>w[0]===st.when)||['',''])[1],ix('close')]);
+ $('picked').innerHTML=c.map(([t,s])=>`<button type="button" data-goto="${s}" aria-label="${t} 수정">${t}</button>`).join('');$('picked').hidden=!c.length}
+function renderWiz(){const f=flow();st.step=Math.max(0,Math.min(st.step,f.length-1));const cur=f[st.step];$('w-bar').style.width=((st.step+1)/f.length*100)+'%';$('w-step').textContent=(st.step+1)+' / '+f.length;$('w-back').style.visibility=st.step?'visible':'hidden';pickedChips(f);let h='';const r=calc();
+ if(cur==='kind')h=`<h1 class="q">어떤 철거가 필요하세요?</h1><p class="q-sub">고르면 바로 다음으로 넘어가요. 연락처는 묻지 않아요.</p><div class="opts">${opt(st.kind==='store','가게를 비워요','폐업·이전 원상복구 · 지원금 같이 계산','data-kind="store"')}${opt(st.kind==='home','집을 비워요','인테리어 전 전체 철거','data-kind="home"')}${opt(st.kind==='part','일부만 뜯어요','욕실·주방·바닥·칸막이 등','data-kind="part"')}</div>`;
+ if(cur==='type'){const T={store:'어떤 가게인가요?',home:'어떤 집인가요?',part:'어디를 뜯나요?'};h=`<h1 class="q">${T[st.kind]}</h1><p class="q-sub">${st.kind==='part'?'집인지 가게인지에 따라 고를 항목이 달라져요.':'공간에 따라 단가가 달라요.'}</p><div class="opts">${TYPES[st.kind].map(t=>opt(st.type===t[0],t[1],t[2],`data-type="${t[0]}"`)).join('')}</div>${st.kind==='store'?`<details class="help"><summary>우리 가게는 어디에 가까울까요?</summary><p>주방과 덕트·후드가 있으면 음식점, 칸막이·천장·바닥재 위주면 사무실, 그 밖의 매장은 첫 번째를 고르세요. 애매하면 사진으로 상담하시면 맞춰 드려요.</p></details>`:''}`}
+ if(cur==='size'){const S=SIZES[st.kind];const pv=st.unit==='py'?+st.py.toFixed(1):+(st.py*3.3058).toFixed(1);h=`<h1 class="q">${st.kind==='store'?'가게 크기가 어느 정도예요?':'몇 평 정도예요?'}</h1><p class="q-sub">대략이면 충분해요. 정확한 금액은 현장 확인 뒤 견적서로 드려요.</p><div class="sizes">${S.map(s=>`<button type="button" class="size" data-py="${s[0]}" aria-pressed="${st.py===s[0]}">${s[1]}${s[2]?`<small>${s[2]}</small>`:''}</button>`).join('')}</div>
+ <div class="exact"><label for="py">정확히 알면 넣어 주세요</label><div class="exact-row"><input id="py" inputmode="decimal" value="${pv}" aria-describedby="conv"><div class="unit" role="group" aria-label="단위"><button type="button" data-unit="py" aria-pressed="${st.unit==='py'}">평</button><button type="button" data-unit="m2" aria-pressed="${st.unit==='m2'}">㎡</button></div></div><p class="conv" id="conv"></p></div>
+ ${st.kind==='store'?`<details class="help"><summary>전용 면적이 뭐예요?</summary><p>벽 안쪽, 가게에서 실제로 쓰는 면적이에요. 임대차 계약서나 건축물대장에 ㎡로 적혀 있는 경우가 많아요. ㎡를 누르고 그대로 넣으시면 평으로 바꿔 계산해요. 폐업 지원금도 이 면적으로 계산돼요.</p></details>`:`<details class="help"><summary>평수를 잘 모르겠어요</summary><p>관리비 고지서나 부동산 계약서에 적힌 면적을 보셔도 돼요. ㎡로 적혀 있으면 ㎡를 누르고 그대로 넣으세요. 조금 달라도 괜찮아요. 현장 확인 뒤 견적서로 확정해요.</p></details>`}
+ <button type="button" class="btn dark next" data-next>다음</button>`}
+ if(cur==='adds'){const ks=addKeys();const need=st.kind==='part'&&!r.ok;h=`<h1 class="q">${st.kind==='part'?'무엇을 뜯을까요?':'같이 철거할 게 있나요?'}</h1><p class="q-sub">${st.kind==='part'?'개수나 길이를 넣어 주세요. 하나 이상 고르면 다음으로 갈 수 있어요.':'없으면 그냥 다음을 누르세요.'}</p><div class="adds">${ks.map(k=>`<div class="add"><span>${P[k][1]}<small>${priceTxt(k)}</small>${P[k][3]?`<em>${P[k][3]}</em>`:''}</span><span class="qty"><button type="button" data-k="${k}" data-d="-1" aria-label="${P[k][1]} 줄이기">−</button><b class="${st.q[k]?'on':''}">${st.q[k]||0}</b><button type="button" data-k="${k}" data-d="1" aria-label="${P[k][1]} 늘리기">+</button></span></div>`).join('')}</div>${(st.kind==='home'&&st.type==='apartment')||st.type==='homePart'?`<label class="toggle"><input type="checkbox" id="ev" ${st.ev?'checked':''}> 엘리베이터·복도 보양이 필요해요 <small style="color:var(--muted);font-weight:500;margin-left:auto">14만원</small></label>`:''}<button type="button" class="btn dark next" data-next ${need?'disabled':''}>${need?'항목을 하나 골라 주세요':'다음'}</button>`}
+ if(cur==='close')h=`<h1 class="q">폐업하면서 철거하시나요?</h1><p class="q-sub">폐업이면 철거비 일부를 공단에서 지원받을 수 있어요. 지원금은 부가세를 뺀 철거비까지만 나와요.</p><div class="opts">${WHEN.map(w=>opt(st.when===w[0],w[1],w[2]?'지원 최대 '+man(w[2])+' · 전용 1평당 20만원':(w[0]==='old'?'이 지원 대상이 아니에요':'지원금 없이 계산해요'),`data-when="${w[0]}"`)).join('')}</div><a class="link" href="#support">지원 기준 자세히 →</a>`;
+ if(cur==='result'){st.last=r.ok?summary(r):'';const main=r.sub?r.pay:r.total;
+  const inc=st.kind==='store'?['집기·칸막이·천장·바닥 철거','폐기물 반출·처리','출입구·공용부 보양']:st.kind==='home'?(st.type==='apartment'?['집 안 마감 철거','폐기물 '+Math.max(1,Math.ceil(st.py/16))+'대 (양 보고 확정)',st.ev?'엘리베이터·복도 보양':'보양 제외']:['전체 철거','폐기물 처리']):['고르신 항목 철거','폐기물 처리'];
+  const out=['석면 자재 해체·처리','마감 공사 (도장·바닥재 등)',st.kind==='store'?'임대차 계약 밖 시설':'사다리차·관리사무소 신고·입주민 동의서 (고객 준비)'];
+  h=`<h1 class="q">예상 금액이에요</h1><p class="q-sub">단가표 2026. 11. 25. 기준 · 사진·현장 확인 뒤 견적서로 확정해요.</p>
+ <div class="res-big"><small>${r.sub?'지원금 빼고 실제 부담 예상':'예상 합계 (부가세 포함)'}</small><div class="n">${won(main)}</div>${r.sub?`<div class="res-sub"><div><small>철거비 합계</small><b>${won(r.total)}</b></div><div><small>폐업 지원금 예상</small><b>−${won(r.sub)}</b></div></div><p>지원금은 ${+st.py.toFixed(1)}평 × 20만원${st.py*2e5>(WHEN.find(w=>w[0]===st.when)[2])?', 한도 적용':''} 기준이에요. 실제 지급액은 공단 심사로 정해져요.</p>`:`<p>공급가 ${won(r.supply)} + 부가세 ${won(r.vat)}</p>`}</div>
+ <div class="card blk"><h3>줄별로 보기</h3>${r.L.map(l=>`<div class="ln"><span>${l.label}</span><b>${won(l.a)}</b><small>${[l.d,l.why].filter(Boolean).join(' · ')}</small></div>`).join('')}<div class="ln"><span>부가세 10%</span><b>${won(r.vat)}</b></div></div>
+ <div class="inout"><div class="card"><h3>이 금액에 들어간 것</h3><ul>${inc.map(x=>`<li>${x}</li>`).join('')}</ul></div><div class="card"><h3>따로 협의·준비</h3><ul>${out.map(x=>`<li>${x}</li>`).join('')}</ul></div></div>
+ <div class="card blk"><h3>다음은 이렇게 돼요</h3><ol class="nexts"><li>카톡으로 현장 사진과 이 견적을 보내 주세요.</li><li>필요하면 현장을 보고 범위를 확정해요.</li><li>항목별 견적서와 휴대폰 계약서를 보내 드려요.</li></ol></div>
+ <div class="res-act"><a class="btn kakao" href="https://pf.kakao.com/_CIAmX/chat">이 금액으로 카톡 상담</a><button type="button" class="btn line" id="copy-q">견적 내용 복사해 두기</button><button type="button" class="btn" data-restart>처음부터 다시</button></div><p class="hint">복사한 뒤 카톡 대화창에 붙여 넣으면 바로 상담할 수 있어요.</p>`}
+ $('wiz').innerHTML=h;conv();
+ const showTotal=cur!=='kind'&&cur!=='type'&&r.ok;document.querySelector('.b-calc').hidden=!showTotal;document.querySelector('.b-def').hidden=showTotal;
+ if(showTotal){$('b-total').textContent=won(r.sub&&cur==='result'?r.pay:r.total);$('b-label').textContent=cur==='result'?(r.sub?'지원금 빼고 실제 부담 예상':'예상 금액 (부가세 포함)'):'지금까지 예상 (부가세 포함)'}}
 function conv(){const c=$('conv');if(c)c.textContent=st.unit==='py'?'약 '+(st.py*3.3058).toFixed(1)+'㎡':'약 '+st.py.toFixed(1)+'평'}
-$('wiz').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+$('picked').addEventListener('click',e=>{const b=e.target.closest('[data-goto]');if(!b)return;st.step=+b.dataset.goto;renderWiz();scrollTo(0,0)});
+$('wiz').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.kind){setKind(b.dataset.kind);st.step=1}
  else if(b.dataset.type){st.type=b.dataset.type;st.q={};st.step=2}
  else if(b.dataset.py){st.py=+b.dataset.py;st.unit='py';st.step++}
@@ -393,32 +633,36 @@ $('wiz').addEventListener('click',async e=>{const b=e.target.closest('button');i
  else if(b.dataset.when){st.when=b.dataset.when;st.step++}
  else if(b.hasAttribute('data-next')){if(b.disabled)return;st.step++}
  else if(b.hasAttribute('data-restart')){st.step=0;st.q={}}
- else if(b.id==='copy-q'){try{await navigator.clipboard.writeText(st.last);$('q-copied').textContent='복사했어요. 카톡 대화창에 붙여 넣어 주세요.'}catch(x){$('q-copied').textContent='복사가 안 되면 상담하기 화면에서 길게 눌러 복사해 주세요.'}return}
+ else if(b.id==='copy-q'){copyText(st.last,'견적 내용을 복사했어요. 카톡 대화창에 붙여 넣어 주세요.');return}
  else return;
- const keepScroll=b.dataset.k||b.dataset.unit;renderWiz();if(!keepScroll)scrollTo(0,0)});
-$('wiz').addEventListener('input',e=>{if(e.target.id==='py'){const n=parseFloat(e.target.value.replace(/[^0-9.]/g,''));st.py=isFinite(n)?Math.min(300,st.unit==='py'?n:n/3.3058):0;conv();document.querySelectorAll('.size').forEach(s=>s.setAttribute('aria-pressed',+s.dataset.py===st.py))}});
-$('wiz').addEventListener('change',e=>{if(e.target.id==='ev')st.ev=e.target.checked});
+ const keep=b.dataset.k||b.dataset.unit;renderWiz();if(!keep)scrollTo(0,0)});
+$('wiz').addEventListener('input',e=>{if(e.target.id==='py'){const n=parseFloat(e.target.value.replace(/[^0-9.]/g,''));st.py=isFinite(n)?Math.min(300,st.unit==='py'?n:n/3.3058):0;conv();document.querySelectorAll('.size').forEach(s=>s.setAttribute('aria-pressed',+s.dataset.py===st.py));const r=calc();if(r.ok){$('b-total').textContent=won(r.total)}}});
+$('wiz').addEventListener('change',e=>{if(e.target.id==='ev'){st.ev=e.target.checked;renderWiz()}});
 $('w-back').addEventListener('click',()=>{st.step=Math.max(0,st.step-1);renderWiz()});
-document.querySelectorAll('.cmp input').forEach(i=>i.addEventListener('input',()=>i.parentElement.style.setProperty('--x',i.value+'%')));
-const rail=$('rail');const step=d=>{const w=rail.firstElementChild.getBoundingClientRect().width+12;rail.scrollBy({left:d*w,behavior:'smooth'})};
-$('rail-prev').addEventListener('click',()=>step(-1));$('rail-next').addEventListener('click',()=>step(1));rail.addEventListener('keydown',e=>{if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)});
-const CASES=[['living','거실 · 마루와 걸레받이, 몰딩 철거'],['entry','현관 · 중문과 바닥 타일 철거']];
-$('cases-list').innerHTML=CASES.map(c=>`<div class="cmp" style="aspect-ratio:4/3;margin-top:20px"><img src="img/${c[0]}-before.jpg" alt="${c[1]} 전" loading="lazy" decoding="async"><img class="af" src="img/${c[0]}-after.jpg" alt="${c[1]} 후" loading="lazy" decoding="async"><span class="line"></span><span class="knob" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5" fill="none" stroke="#1f3329" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="tag l">전</span><span class="tag r">후</span><span class="cap">${c[1]}</span><input type="range" min="0" max="100" value="50" aria-label="${c[1]} 전후 비교"></div>`).join('');
-$('cases-list').addEventListener('input',e=>{if(e.target.type==='range')e.target.parentElement.style.setProperty('--x',e.target.value+'%')});
-function memo(){const f=new FormData($('memo'));const t=['[다다철거 상담]'];[['area','지역'],['date','희망 일정'],['note','내용']].forEach(([k,l])=>{const v=(f.get(k)||'').trim();if(v)t.push(l+': '+v)});if(st.last)t.push('',st.last);$('memo-from').hidden=!st.last;$('memo-out').textContent=t.join('\n');return t.join('\n')}
+
+/* 상담 메모 */
+function memo(){const f=new FormData($('memo'));const t=['[다다철거 상담]'];[['area','지역'],['space','공간'],['date','희망 일정'],['note','내용']].forEach(([k,l])=>{const v=(f.get(k)||'').trim();if(v)t.push(l+': '+v)});if(st.last)t.push('',st.last);$('memo-from').hidden=!st.last;$('memo-out').textContent=t.length>1?t.join('\n'):'위 칸을 채우면 여기에 보낼 글이 만들어져요.';return t.join('\n')}
 $('memo').addEventListener('input',memo);$('memo').addEventListener('submit',e=>e.preventDefault());
-$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(memo());$('copied').textContent='복사했어요. 카톡 대화창에 붙여 넣어 주세요.'}catch(e){$('copied').textContent='복사가 안 되면 위 글을 길게 눌러 복사해 주세요.'}});
+$('copy').addEventListener('click',()=>copyText(memo(),'복사했어요. 카톡 대화창에 붙여 넣어 주세요.'));
+
+/* 메뉴·맨 위로·디자인 */
 const mb=$('menu-btn'),sh=$('sheet');function menu(o){sh.hidden=!o;document.body.classList.toggle('menu-open',o);mb.setAttribute('aria-expanded',o);mb.setAttribute('aria-label',o?'전체 메뉴 닫기':'전체 메뉴 열기')}
-mb.addEventListener('click',()=>menu(sh.hidden));sh.addEventListener('click',e=>{if(e.target.closest('a'))menu(false)});
-const looks=[...document.querySelectorAll('[data-look]')];function setLook(l){document.documentElement.dataset.look=l;looks.forEach(b=>b.setAttribute('aria-pressed',b.dataset.look===l));try{localStorage.setItem('dada-look',l)}catch(e){}}
-looks.forEach(b=>b.addEventListener('click',()=>setLook(b.dataset.look)));let l0='a';try{l0=localStorage.getItem('dada-look')||'a'}catch(e){}if(['look-a','look-b','look-c'].includes(location.hash.slice(1)))l0=location.hash.slice(-1);setLook(l0);
-const views=[...document.querySelectorAll('.view')];const PRESET={'calc-store':'store','calc-home':'home','calc-part':'part'};
-function go(){let id=(location.hash||'#home').slice(1);
- if(PRESET[id]){setKind(PRESET[id]);st.step=1;id='calc'}else if(id==='calc'){st.step=0}
- let view=$('v-'+id)||$('v-home');views.forEach(v=>v.classList.toggle('on',v===view));const vid=view.id.slice(2);
+mb.addEventListener('click',()=>menu(sh.hidden));sh.addEventListener('click',e=>{if(e.target.closest('a'))menu(false)});addEventListener('keydown',e=>{if(e.key==='Escape'&&!sh.hidden){menu(false);mb.focus()}});
+const tt=$('totop');addEventListener('scroll',()=>tt.classList.toggle('show',scrollY>900),{passive:true});tt.addEventListener('click',()=>scrollTo({top:0,behavior:'smooth'}));
+const looks=[...document.querySelectorAll('.looks [data-look]')];function setLook(l){document.documentElement.dataset.look=l;looks.forEach(b=>b.setAttribute('aria-pressed',b.dataset.look===l));try{localStorage.setItem('dada-look',l)}catch(e){}}
+looks.forEach(b=>b.addEventListener('click',()=>setLook(b.dataset.look)));let l0='a';try{l0=localStorage.getItem('dada-look')||'a'}catch(e){}setLook(l0);
+
+/* 화면 전환 */
+const views=[...document.querySelectorAll('.view')];const PRESET={'calc-store':'store','calc-home':'home','calc-part':'part'};let curView='';
+function go(){let id=(location.hash||'#home').slice(1);if(['look-a','look-b','look-c'].includes(id)){setLook(id.slice(-1));id='home'}
+ if(PRESET[id]){setKind(PRESET[id]);st.step=1;id='calc'}else if(id==='calc'&&curView!=='calc'){st.step=0}
+ let view=$('v-'+id),target=null;if(!view){target=$(id);view=target&&target.closest('.view')}if(!view)view=$('v-home');
+ if(target&&target.classList.contains('case'))renderCases('all'),target=$(id);
+ views.forEach(v=>v.classList.toggle('on',v===view));const vid=view.id.slice(2);curView=vid;
  document.querySelectorAll('[data-nav]').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+vid));
  if(vid==='calc')renderWiz();else{document.querySelector('.b-calc').hidden=true;document.querySelector('.b-def').hidden=false}
- if(vid==='contact')memo();$('bottom').hidden=vid==='contact';scrollTo(0,0)}
+ if(vid==='contact')memo();$('bottom').hidden=vid==='contact';
+ if(target)requestAnimationFrame(()=>target.scrollIntoView({block:'start'}));else scrollTo(0,0)}
 addEventListener('hashchange',go);go();
 }
 </script>

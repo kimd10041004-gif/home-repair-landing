@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>다다철거 홈페이지 시안</title>
 <meta name="claude:search" content="다다철거 홈페이지 개편 시안입니다. 휴대폰 기준으로 실제 현장 전후 사진, 질문에 하나씩 답하며 항목 설명까지 보는 철거비 계산, 견적서 읽는 법, 폐업 지원금, 서비스별 작업 범위, 현장별 시공 사례, 단계별 진행 방식과 현장 일지 화면을 눌러 볼 수 있는 클릭형 웹사이트 목업입니다. 세 가지 디자인 방향을 바꿔 볼 수 있습니다.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 fill=%22%23eeebe3%22/%3E%3Cpath d=%22M27 17H12v30h15M53 17H38v30h15%22 fill=%22none%22 stroke=%22%23e85c2c%22 stroke-width=%228%22/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@600;700&display=swap">
 <style>
-:root{--bg:#f6f4ee;--card:#fffdf8;--ink:#1f3329;--muted:#5b645a;--line:#dedbd0;--accent:#9a6a40;--soft:#ebe8de;--band:#1f3329;--onband:#c9d3cc;--field:#fff;--ok:#2f6b4f;--r:18px;--hfont:inherit;color-scheme:light}
-html[data-look=b]{--bg:#0f1713;--card:#17221c;--ink:#f1ede3;--muted:#a7b1a9;--line:#2a3a31;--accent:#d9b48f;--soft:#22302a;--band:#17221c;--onband:#a7b1a9;--field:#0f1713;--ok:#8fd1ae;--hfont:"Noto Serif KR",Georgia,serif;color-scheme:dark}
-html[data-look=c]{--bg:#fff;--card:#f5f6f8;--ink:#111418;--muted:#5a616b;--line:#e3e6ea;--accent:#c2410c;--soft:#eef0f3;--band:#111418;--onband:#c4c9d0;--field:#fff;--ok:#1f7a4d;--r:24px}
+:root{--bg:#f6f4ee;--card:#fffdf8;--ink:#1f3329;--muted:#5b645a;--line:#dedbd0;--accent:#b8461c;--brand:#e85c2c;--soft:#ebe8de;--band:#1f3329;--onband:#c9d3cc;--field:#fff;--ok:#2f6b4f;--r:18px;--hfont:inherit;color-scheme:light}
+html[data-look=b]{--bg:#0f1713;--card:#17221c;--ink:#f1ede3;--muted:#a7b1a9;--line:#2a3a31;--accent:#f2875a;--brand:#f07a4c;--soft:#22302a;--band:#17221c;--onband:#a7b1a9;--field:#0f1713;--ok:#8fd1ae;--hfont:"Noto Serif KR",Georgia,serif;color-scheme:dark}
+html[data-look=c]{--brand:#e85c2c;--bg:#fff;--card:#f5f6f8;--ink:#111418;--muted:#5a616b;--line:#e3e6ea;--accent:#c2410c;--soft:#eef0f3;--band:#111418;--onband:#c4c9d0;--field:#fff;--ok:#1f7a4d;--r:24px}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html{scroll-padding-top:110px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-x:clip;-webkit-font-smoothing:antialiased}
@@ -24,7 +25,7 @@ img{display:block;max-width:100%}
 .looks{display:flex;gap:6px;margin-left:auto}.looks button{min-height:28px;padding:0 10px;border-radius:14px;border:1px solid #555;background:none;color:#eee;font-size:12px;font-weight:700}.looks button[aria-pressed=true]{background:#eee;color:#111}
 header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .bar{display:flex;align-items:center;justify-content:space-between;height:58px;gap:12px}
-.logo{display:flex;align-items:center;gap:8px;font-weight:800;font-size:19px;letter-spacing:-.03em}.logo i{width:22px;height:22px;border-radius:6px;background:var(--ink);display:block;position:relative}.logo i::after{content:"";position:absolute;inset:6px 5px 6px 9px;border:2px solid var(--bg);border-left:0;border-radius:0 6px 6px 0}
+.logo{display:flex;align-items:center;gap:9px;letter-spacing:-.03em}.logo .mk{width:30px;height:30px;color:var(--brand);flex:none}.logo b{display:block;font-size:19px;font-weight:800;line-height:1.1}.logo small{display:block;font-size:9px;font-weight:700;letter-spacing:.2em;color:var(--muted);line-height:1.2;margin-top:1px}
 .nav{display:none;gap:22px;font-size:15px;font-weight:600}.nav a[aria-current]{color:var(--accent)}
 .head-r{display:flex;align-items:center;gap:6px}
 .chip-cta{display:flex;align-items:center;min-height:40px;padding:0 14px;border-radius:20px;background:var(--ink);color:var(--bg);font-size:14px;font-weight:700}
@@ -46,7 +47,7 @@ section{padding:56px 0}
 .crumb{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center;padding-top:18px}.crumb a{text-decoration:underline;text-underline-offset:3px}
 .subnav{position:sticky;top:58px;z-index:10;background:var(--bg);border-bottom:1px solid var(--line);margin-top:16px}.subnav .wrap{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-top:8px;padding-bottom:8px}.subnav a{flex:none;min-height:40px;display:flex;align-items:center;padding:0 14px;border-radius:20px;border:1px solid var(--line);font-size:14px;font-weight:700;background:var(--card)}
 /* hero */
-.hero{padding:28px 0 8px}.hero h1{font-size:36px;font-weight:800}.hero h1 em{font-style:normal;color:var(--accent)}.hero .sub{color:var(--muted);margin-top:12px}
+.hero{padding:28px 0 8px}.hero .h1x{font-size:34px;font-weight:800}.hero .h1x em{font-style:normal;color:var(--accent)}.hero .sub{color:var(--muted);margin-top:12px}
 .picks{display:grid;gap:10px;margin-top:20px}
 .pick{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 12px;padding:18px;border-radius:var(--r);background:var(--card);border:1px solid var(--line);transition:transform .15s,border-color .15s}
 .pick:hover{border-color:var(--ink)}.pick:active{transform:scale(.99)}
@@ -165,15 +166,48 @@ footer{padding:40px 0 110px;font-size:13px;color:var(--muted);border-top:1px sol
 .vs{display:grid;gap:10px}.vs>div{padding:16px}.vs b{display:block;margin-bottom:4px}.vs span{color:var(--muted);font-size:15px}
 .ex-calc{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}.ex-calc div{padding:16px}.ex-calc small{color:var(--muted);display:block;font-size:13px}.ex-calc b{font-size:22px;letter-spacing:-.02em}
 /* look tweaks */
-html[data-look=b] h1,html[data-look=b] .h2,html[data-look=b] .q{font-weight:700}
+html[data-look=b] h1,html[data-look=b] .h1x,html[data-look=b] .h2,html[data-look=b] .q{font-weight:700}
 html[data-look=c] .card,html[data-look=c] .pick,html[data-look=c] .opt,html[data-look=c] .size,html[data-look=c] .adds,html[data-look=c] .scope li{border-color:transparent}
 html[data-look=c] .opt[aria-pressed=true],html[data-look=c] .size[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--accent)}
-html[data-look=c] .hero h1{letter-spacing:-.045em}html[data-look=c] .btn{border-radius:16px}html[data-look=c] .cmp{border-radius:28px}
+html[data-look=c] .hero .h1x,html[data-look=c] .bhero h1{letter-spacing:-.045em}html[data-look=c] .btn{border-radius:16px}html[data-look=c] .cmp{border-radius:28px}
+
+/* brand */
+.dot{width:8px;height:8px;border-radius:50%;background:var(--brand);display:inline-block;flex:none}
+.eyebrow{display:flex;align-items:center;gap:8px}.eyebrow::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--brand);flex:none}
+.bhero{position:relative;min-height:min(calc(100svh - 94px),760px);display:flex;align-items:flex-end;color:#fff;overflow:hidden;background:#2a241c}
+.bhero picture img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.bhero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.05) 0%,rgba(0,0,0,.2) 40%,rgba(12,10,7,.82) 100%)}
+.bhero-in{position:relative;z-index:2;padding-top:140px;padding-bottom:56px;width:100%}
+.bline{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.16em;color:#f6dccd;margin-bottom:16px}
+.bhero h1{font-size:44px;font-weight:800;color:#fff;letter-spacing:-.04em}.bhero h1 em{font-style:normal;color:#ff8f63}
+.bhero .sub{color:rgba(255,255,255,.88);margin-top:14px;font-size:17px}
+.bhero-cta{display:grid;gap:10px;margin-top:26px;max-width:440px}
+.btn.brand{background:var(--brand);color:#fff}.btn.ghost{border:1.5px solid rgba(255,255,255,.75);color:#fff}
+.ai-label{position:absolute;z-index:3;left:12px;top:12px;font-size:11px;padding:4px 8px;border-radius:6px;background:rgba(0,0,0,.55);color:#fff}
+.bmark-big{position:absolute;z-index:2;right:18px;top:44px;width:96px;color:var(--brand);filter:drop-shadow(0 4px 18px rgba(0,0,0,.35))}
+.cmp.framed::before,.cmp.framed::after{content:"";position:absolute;z-index:3;top:10px;bottom:10px;width:16px;border:4px solid var(--brand);pointer-events:none}
+.cmp.framed::before{left:10px;border-right:0}.cmp.framed::after{right:10px;border-left:0}
+.cmp.framed .l{left:34px}.cmp.framed .r{right:34px}.cmp.framed .cap{padding-left:34px;padding-right:34px}
+.signoff{background:var(--band);color:#fff;padding:56px 0;overflow:hidden}
+.signoff .wrap{display:grid;gap:18px}.signoff .mk{width:72px;color:var(--brand)}
+.signoff .big{font-size:64px;font-weight:900;letter-spacing:-.04em;line-height:.9}
+.signoff p{color:var(--onband);font-size:14px;letter-spacing:.06em}.signoff p b{display:block;color:#fff;font-size:20px;letter-spacing:-.02em;margin-top:8px}
+.bk-hero{display:grid;place-items:center;gap:14px;padding:40px 20px;border-radius:var(--r);background:var(--card);border:1px solid var(--line);text-align:center}
+.bk-hero .mk{width:110px;color:var(--brand)}.bk-hero b{font-size:32px;font-weight:900;letter-spacing:-.04em}.bk-hero small{font-size:12px;letter-spacing:.24em;color:var(--muted);font-weight:700}
+.bk-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.bk-tile{border-radius:16px;padding:22px 14px;display:grid;place-items:center;gap:8px;font-size:13px;font-weight:700;text-align:center}.bk-tile .mk{width:56px}
+.sw{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}.sw div{border-radius:14px;padding:44px 10px 10px;font-size:12px;font-weight:700;border:1px solid var(--line)}.sw small{display:block;font-weight:500;opacity:.8}
+.apply{display:grid;gap:12px;margin-top:12px}
+.kprof{display:flex;align-items:center;gap:12px;padding:14px}.kprof i{width:52px;height:52px;border-radius:18px;background:#e85c2c;display:grid;place-items:center;flex:none}.kprof i .mk{width:30px;color:#fff}.kprof b{display:block}.kprof span{font-size:13px;color:var(--muted)}
+.dochead{padding:16px;background:#fffdf8;color:#1f3329;border-radius:14px;border:1px solid #dedbd0}.dochead .top{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1f3329;padding-bottom:10px}.dochead .top span{display:flex;align-items:center;gap:6px;font-weight:800}.dochead .mk{width:22px;color:#e85c2c}.dochead small{color:#5b645a}
+.phhead{display:flex;align-items:center;gap:6px;font-weight:800;font-size:13px;color:#1f3329;padding-bottom:8px;border-bottom:1px solid #ebe8de}.phhead .mk{width:18px;color:#e85c2c}.phhead small{margin-left:auto;font-weight:600;color:#5b645a}
+.paper .ph b{display:flex;align-items:center;gap:6px}.paper .ph .mk{width:20px;color:#e85c2c}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 @media(min-width:900px){
 .wrap{padding:0 32px}section{padding:88px 0}
 .nav{display:flex}.menu-btn,.sheet{display:none!important}.bottom{display:none}footer{padding-bottom:40px}.totop{bottom:24px}.toast{bottom:32px}
-.hero-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px;align-items:center}.hero{padding:56px 0 24px}.hero h1{font-size:54px}.cmp{margin-top:0}
+.bhero h1{font-size:76px}.bhero-in{padding-bottom:88px}.bhero-cta{grid-template-columns:1fr 1fr}.bmark-big{width:180px;right:6%;top:64px}.signoff .wrap{grid-template-columns:auto 1fr auto;align-items:end;gap:40px}.signoff .big{font-size:120px}.bk-row{grid-template-columns:repeat(4,minmax(0,1fr))}.apply{grid-template-columns:1fr 1fr}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px;align-items:center}.hero{padding:56px 0 24px}.hero .h1x{font-size:50px}.cmp{margin-top:0}
 .split{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:56px;align-items:start}
 .rail{margin:24px 0 0;padding:4px 0 8px}.rail>a{flex:0 0 31%}
 ul.why{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -190,9 +224,9 @@ ul.why{grid-template-columns:repeat(3,minmax(0,1fr))}
 </head>
 <body>
 <a class="skip" href="#main">본문으로 건너뛰기</a>
-<div class="ribbon"><div class="wrap"><b>시안 4</b><a href="#compare">달라진 점</a><a href="#map">사이트 구조</a><a href="v1.html">첫 시안</a><span class="looks" role="group" aria-label="디자인 방향"><button type="button" data-look="a">A 차분한</button><button type="button" data-look="b">B 어두운</button><button type="button" data-look="c">C 밝은</button></span></div></div>
+<div class="ribbon"><div class="wrap"><b>시안 5</b><a href="#brand">브랜드</a><a href="#compare">달라진 점</a><a href="#map">사이트 구조</a><a href="v1.html">첫 시안</a><span class="looks" role="group" aria-label="디자인 방향"><button type="button" data-look="a">A 차분한</button><button type="button" data-look="b">B 어두운</button><button type="button" data-look="c">C 밝은</button></span></div></div>
 <header><div class="wrap bar">
-<a class="logo" href="#home"><i aria-hidden="true"></i>다다철거</a>
+<a class="logo" href="#home" aria-label="다다철거 홈"><svg class="mk" viewBox="0 0 64 64" aria-hidden="true"><path d="M27 17H12v30h15M53 17H38v30h15" fill="none" stroke="currentColor" stroke-width="8"/></svg><span><b>다다철거</b><small>DADA DEMOLITION</small></span></a>
 <nav class="nav" aria-label="주 메뉴"><a data-nav href="#calc">철거비 계산</a><a data-nav href="#cases">시공 사례</a><a data-nav href="#services">서비스</a><a data-nav href="#support">폐업 지원금</a><a data-nav href="#process">진행 방식</a><a data-nav href="#about">회사 소개</a></nav>
 <div class="head-r"><a class="chip-cta" href="#contact">상담하기</a><button class="menu-btn" id="menu-btn" aria-label="전체 메뉴 열기" aria-expanded="false" aria-controls="sheet"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
 </div>
@@ -206,9 +240,21 @@ ul.why{grid-template-columns:repeat(3,minmax(0,1fr))}
 <main id="main" tabindex="-1">
 <!-- ================= 홈 ================= -->
 <div class="view" id="v-home">
+<section class="bhero" aria-labelledby="brand-title">
+<picture><source media="(min-width:900px)" srcset="img/brand-ai-desktop.jpg"><img src="img/brand-ai-mobile.jpg" alt="잘 비워진 넓은 공간을 표현한 AI 연출 이미지. 실제 시공 현장이 아닙니다."></picture>
+<span class="ai-label">AI 공간 연출 이미지 · 실제 시공 기록 아님</span>
+<svg class="bmark-big mk" viewBox="0 0 64 64" aria-hidden="true"><path d="M27 17H12v30h15M53 17H38v30h15" fill="none" stroke="currentColor" stroke-width="8"/></svg>
+<div class="wrap bhero-in">
+<p class="bline"><span class="dot"></span>DADA DEMOLITION · 서울·경기 철거·원상복구</p>
+<h1 id="brand-title">잘 비워야,<br><em>다음이 보입니다.</em></h1>
+<p class="sub">비울 공간과 남길 가치,<br>그 경계까지 생각하는 다다철거.</p>
+<div class="bhero-cta"><a class="btn brand" href="#calc">철거비 1분 계산</a><a class="btn ghost" href="https://pf.kakao.com/_CIAmX/chat">사진으로 상담하기 ↗</a></div>
+</div>
+</section>
 <section class="hero"><div class="wrap hero-grid">
 <div>
-<h1>철거비,<br><em>먼저 알고</em> 시작하세요.</h1>
+<p class="eyebrow">어디를 비우세요?</p>
+<h2 class="h1x">철거비,<br><em>먼저 알고</em> 시작하세요.</h2>
 <p class="sub">서울·경기 가게 원상복구와 집 철거.<br>공개한 단가표 그대로, 계약서에 적은 금액만 받습니다.</p>
 <div class="picks">
 <a class="pick" href="#calc-store"><b>가게를 비워요</b><span>폐업·이전 원상복구</span><strong>평당 20만원 · 지원금 같이 계산</strong><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
@@ -222,7 +268,7 @@ ul.why{grid-template-columns:repeat(3,minmax(0,1fr))}
 <li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>공사 중 현장 일지 링크</li>
 </ul>
 </div>
-<div class="cmp hint" id="hero-cmp"><img src="img/living-before.jpg" alt="다다철거가 작업하기 전 거실"><img class="af" src="img/living-after.jpg" alt="다다철거가 마루와 몰딩을 걷어낸 뒤 거실"><span class="line"></span><span class="knob" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5" fill="none" stroke="#1f3329" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="tag l">철거 전</span><span class="tag r">철거 후</span><span class="cap">실제 다다철거 현장 · 거실 마루·걸레받이·몰딩 철거<br><small style="font-weight:500;opacity:.85">가운데를 밀어서 비교해 보세요</small></span><input type="range" min="0" max="100" value="50" aria-label="거실 철거 전후 비교, 밀어서 보기"></div>
+<div class="cmp hint framed" id="hero-cmp"><img src="img/living-before.jpg" alt="다다철거가 작업하기 전 거실"><img class="af" src="img/living-after.jpg" alt="다다철거가 마루와 몰딩을 걷어낸 뒤 거실"><span class="line"></span><span class="knob" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5" fill="none" stroke="#1f3329" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="tag l">철거 전</span><span class="tag r">철거 후</span><span class="cap">실제 다다철거 현장 · 거실 마루·걸레받이·몰딩 철거<br><small style="font-weight:500;opacity:.85">가운데를 밀어서 비교해 보세요</small></span><input type="range" min="0" max="100" value="50" aria-label="거실 철거 전후 비교, 밀어서 보기"></div>
 </div></section>
 
 <section id="home-price" style="padding-top:24px"><div class="wrap split">
@@ -446,11 +492,40 @@ ul.why{grid-template-columns:repeat(3,minmax(0,1fr))}
 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:20px"><a class="btn line sm" href="https://blog.naver.com/whgpals321">네이버 블로그 ↗</a><a class="btn line sm" href="https://www.instagram.com/dada_cheolgeo/">인스타그램 ↗</a><a class="btn line sm" href="https://www.youtube.com/channel/UCy0JkyC6icU-4Uhfufwqr2w">YouTube ↗</a></div>
 </div></section></div>
 
+<!-- ================= 브랜드 ================= -->
+<div class="view" id="v-brand"><section class="page-h"><div class="wrap narrow">
+<p class="eyebrow">시안 설명 화면 · 실제 사이트에는 들어가지 않아요</p>
+<h1>다다철거 대표 이미지</h1>
+<p class="lede">지금 홈페이지에서 쓰는 괄호 마크와 주황색, 문구를 그대로 살려서 사이트 곳곳에 같은 얼굴로 나오게 했어요.</p>
+<div class="bk-hero" style="margin-top:20px"><svg class="mk" viewBox="0 0 64 64" aria-hidden="true"><path d="M27 17H12v30h15M53 17H38v30h15" fill="none" stroke="currentColor" stroke-width="8"/></svg><b>다다철거</b><small>DADA DEMOLITION</small></div>
+<h2 class="h3" style="margin-top:32px">마크가 뜻하는 것</h2>
+<p class="lede" style="margin-top:6px">양쪽 괄호 사이가 비어 있어요. 잘 비운 공간, 그리고 그 안에 들어올 다음 공사를 뜻해요.</p>
+<div class="bk-row">
+<div class="bk-tile" style="background:#f6f4ee;color:#1f3329;border:1px solid #dedbd0"><svg class="mk" viewBox="0 0 64 64" aria-hidden="true" style="color:#e85c2c"><path d="M27 17H12v30h15M53 17H38v30h15" fill="none" stroke="currentColor" stroke-width="8"/></svg>밝은 바탕</div>
+<div class="bk-tile" style="background:#1f3329;color:#fff"><svg class="mk" viewBox="0 0 64 64" aria-hidden="true" style="color:#e85c2c"><path d="M27 17H12v30h15M53 17H38v30h15" fill="none" stroke="currentColor" stroke-width="8"/></svg>어두운 바탕</div>
+<div class="bk-tile" style="background:#e85c2c;color:#fff"><svg class="mk" viewBox="0 0 64 64" aria-hidden="true" style="color:#fff"><path d="M27 17H12v30h15M53 17H38v30h15" fill="none" stroke="currentColor" stroke-width="8"/></svg>주황 바탕</div>
+<div class="bk-tile" style="background:#fff;color:#111;border:1px solid #dedbd0"><svg class="mk" viewBox="0 0 64 64" aria-hidden="true" style="color:#111"><path d="M27 17H12v30h15M53 17H38v30h15" fill="none" stroke="currentColor" stroke-width="8"/></svg>한 가지 색</div>
+</div>
+<h2 class="h3" style="margin-top:32px">색</h2>
+<div class="sw"><div style="background:#e85c2c;color:#fff">브랜드 주황<small>#E85C2C · 마크·버튼</small></div><div style="background:#1f3329;color:#fff">짙은 초록<small>#1F3329 · 글자·띠</small></div><div style="background:#f6f4ee;color:#1f3329">바탕<small>#F6F4EE · 화면 바탕</small></div></div>
+<h2 class="h3" style="margin-top:32px">문구</h2>
+<dl class="card biz" style="margin-top:12px"><div><dt>대표 문구</dt><dd>잘 비워야, 다음이 보입니다.</dd></div><div><dt>설명 문구</dt><dd>비울 공간과 남길 가치, 그 경계까지</dd></div><div><dt>영문</dt><dd>DEMOLITION &amp; RESTORATION</dd></div><div><dt>맺음말</dt><dd>공간의 다음을 준비합니다.</dd></div></dl>
+<h2 class="h3" style="margin-top:32px">이렇게 쓰여요 <small style="font-size:13px;color:var(--muted);font-weight:500">적용 예시 · 아직 쓰고 있는 것 아님</small></h2>
+<div class="apply">
+<div class="card kprof"><i><svg class="mk" viewBox="0 0 64 64" aria-hidden="true"><path d="M27 17H12v30h15M53 17H38v30h15" fill="none" stroke="currentColor" stroke-width="8"/></svg></i><div><b>다다철거</b><span>카카오톡 채널 프로필 · 사진으로 상담해요</span></div></div>
+<div class="dochead"><div class="top"><span><svg class="mk" viewBox="0 0 64 64" aria-hidden="true"><path d="M27 17H12v30h15M53 17H38v30h15" fill="none" stroke="currentColor" stroke-width="8"/></svg>다다철거 견적서</span><small>DADA DEMOLITION</small></div><p style="font-size:13px;color:#5b645a;margin-top:10px">견적서·계약서 머리글 · 상호 다다워크</p></div>
+<div class="phone" style="margin:0;max-width:none"><div class="screen"><div class="phhead"><svg class="mk" viewBox="0 0 64 64" aria-hidden="true"><path d="M27 17H12v30h15M53 17H38v30h15" fill="none" stroke="currentColor" stroke-width="8"/></svg>다다철거 현장 일지<small>예시</small></div><p style="margin:0;font-size:13px;color:#5b645a">고객님께 드리는 현장 일지 링크 머리글</p></div></div>
+<div class="card" style="padding:16px;display:flex;align-items:center;gap:12px;background:#1f3329;color:#fff;border:0"><svg class="mk" viewBox="0 0 64 64" aria-hidden="true" style="width:40px;color:#e85c2c"><path d="M27 17H12v30h15M53 17H38v30h15" fill="none" stroke="currentColor" stroke-width="8"/></svg><div><b style="display:block">잘 비워야, 다음이 보입니다.</b><span style="font-size:13px;color:#c9d3cc">인스타그램 릴스 끝 장면</span></div></div>
+</div>
+<p class="hint">첫 화면의 큰 사진은 지금 홈페이지에서 쓰는 AI 연출 이미지예요. 실제 현장 사진이 아니라는 표시를 그대로 붙였어요.</p>
+</div></section></div>
+
 <!-- ================= 시안 설명 ================= -->
 <div class="view" id="v-compare"><section class="page-h"><div class="wrap narrow">
 <p class="eyebrow">시안 설명 화면 · 실제 사이트에는 들어가지 않아요</p>
-<h1>시안 4에서 깊어진 것</h1>
+<h1>시안 5에서 달라진 것</h1>
 <div class="vs" style="margin-top:20px">
+<div class="card"><b>상호 대표 이미지 (시안 5)</b><span>첫 화면을 다다철거 브랜드 화면으로 바꿨어요. 지금 홈페이지의 괄호 마크·주황색·"잘 비워야, 다음이 보입니다."를 살렸어요. 머리글·바닥글 로고, 견적서·현장 일지 머리글, 실제 현장 사진의 주황 괄호 테두리, 맨 아래 DADA 맺음 띠, 브랜드 설명 화면을 넣었어요.</span></div>
 <div class="card"><b>홈</b><span>단가 한눈에(가게·집·부분 탭), 견적서 읽는 법(줄을 누르면 설명), 다른 업체 견적 비교 5가지, 철거 전 준비물 체크리스트(체크가 저장됨), 사진 넘김 위치 표시, 첫 화면 전후 사진이 한 번 움직여 밀 수 있다는 걸 알려 줌.</span></div>
 <div class="card"><b>철거비 계산</b><span>고른 내용이 위에 칩으로 남고 눌러서 바로 수정. 항목마다 기준 설명(폭 30cm가 1자, 1.5평 기준 등). 결과에 줄별 설명, 들어간 것·안 들어간 것, 다음 할 일 3단계. 계산 중에도 아래에 예상 금액이 바로 보임.</span></div>
 <div class="card"><b>서비스</b><span>서비스마다 대상, 작업 범위, 단가표, 포함·따로·준비물, 서비스별 질문. 위에 바로가기 띠, 맨 아래 전체 단가표.</span></div>
@@ -466,7 +541,7 @@ ul.why{grid-template-columns:repeat(3,minmax(0,1fr))}
 <h1>사이트 구조</h1>
 <p class="lede">손님이 오는 이유 세 가지(가게, 집, 일부)에서 출발해 금액 → 믿음 → 상담 → 계약 뒤 관리로 이어져요.</p>
 <ul class="tree" style="margin-top:16px">
-<li><a href="#home">홈</a><small>세 가지 길 · 단가 한눈에 · 실제 현장 · 견적서 읽는 법 · 비교 5가지 · 이유 3가지 · 현장 일지 · 준비물 · 상담</small></li>
+<li><a href="#home">홈</a><small>브랜드 첫 화면 · 세 가지 길 · 단가 한눈에 · 실제 현장 · 견적서 읽는 법 · 비교 5가지 · 이유 3가지 · 현장 일지 · 준비물 · 상담</small></li>
 <li><a href="#calc">철거비 계산</a><small>질문 하나씩 · 고른 내용 수정 · 가게는 지원금까지 · 결과에서 줄별 설명과 카톡 상담</small></li>
 <li><a href="#support">폐업 지원금</a><small>지원 기준 · 예시 · 다다철거가 챙기는 서류</small></li>
 <li><a href="#cases">시공 사례</a><small>종류별 고르기 · 현장별 작업과 눈여겨볼 점</small></li>
@@ -478,7 +553,9 @@ ul.why{grid-template-columns:repeat(3,minmax(0,1fr))}
 </div></section></div>
 </main>
 
+<section class="signoff" aria-label="다다철거"><div class="wrap"><svg class="mk" viewBox="0 0 64 64" aria-hidden="true"><path d="M27 17H12v30h15M53 17H38v30h15" fill="none" stroke="currentColor" stroke-width="8"/></svg><div class="big">DADA</div><p>DEMOLITION &amp; RESTORATION<b>공간의 다음을 준비합니다.</b></p></div></section>
 <footer><div class="wrap">
+<div style="margin-bottom:20px"><a class="logo" href="#home" aria-label="다다철거 홈"><svg class="mk" viewBox="0 0 64 64" aria-hidden="true"><path d="M27 17H12v30h15M53 17H38v30h15" fill="none" stroke="currentColor" stroke-width="8"/></svg><span><b>다다철거</b><small>DADA DEMOLITION</small></span></a></div>
 <div class="fmap"><div><b>금액</b><a href="#calc">철거비 계산</a><a href="#support">폐업 지원금</a><a href="#services-prices">전체 단가표</a></div><div><b>서비스</b><a href="#svc-store">가게 원상복구</a><a href="#svc-home">집 전체 철거</a><a href="#svc-part">부분 철거</a></div><div><b>다다철거</b><a href="#cases">시공 사례</a><a href="#process">진행 방식</a><a href="#about">회사 소개</a></div><div><b>상담</b><a href="https://pf.kakao.com/_CIAmX/chat">카카오톡 ↗</a><a href="tel:010-5094-0961">010-5094-0961</a><a href="#contact">자주 묻는 질문</a></div></div>
 <p><b style="color:var(--ink)">다다철거</b> · 상호 다다워크 · 대표 권태우 · 사업자등록번호 505-26-66695</p><p>서울·경기 전 지역 · 그 외 지역 출장비 20만원 · 개인정보처리방침</p>
 </div></footer>
@@ -520,14 +597,15 @@ const PAPER=[['아파트·빌라 내부 전체 철거','25평 × 7만원',175000
 ['폐기물 2.5톤','2대 × 62만원',1240000,'철거하면서 나온 폐기물을 차에 실어 처리하는 비용이에요. 평수에 맞춰 대수를 먼저 잡고(16평당 1대꼴), 실제 양을 보고 확정해요.'],
 ['기본 진입비','현장 1곳',140000,'팀이 출동해서 준비하는 비용이에요. 현장마다 한 번만 들어가요.'],
 ['엘리베이터·복도 보양','공용부',140000,'반출 동선의 엘리베이터와 복도를 덮는 작업이에요. 빠지면 관리사무소나 이웃과 문제가 생길 수 있어요.']];
-function renderPaper(open){$('paper').innerHTML=`<div class="ph"><b>다다철거 견적서</b><small>예시 · 아파트 25평</small></div>`+PAPER.map((p,i)=>`<button type="button" class="qline" data-q="${i}" aria-expanded="${open===i}"><i>${i+1}</i><b>${p[0]}</b><strong>${won(p[2])}</strong><small>${p[1]}</small>${open===i?`<span class="ex">${p[3]}</span>`:''}</button>`).join('')+`<div class="qsum" style="color:#5b645a;font-weight:600"><span>공급가</span><span style="font-size:15px">${won(3270000)}</span></div><div class="qsum" style="color:#5b645a;font-weight:600;padding-top:4px"><span>부가세 10%</span><span style="font-size:15px">${won(327000)}</span></div><div class="qsum"><span>합계</span><span>${won(3597000)}</span></div><p style="font-size:12px;color:#5b645a;margin-top:10px">단가표 2026. 11. 25. 기준으로 만든 예시예요. 실제 견적은 현장에 따라 달라져요.</p>`}
+function renderPaper(open){$('paper').innerHTML=`<div class="ph"><b><svg class="mk" viewBox="0 0 64 64" aria-hidden="true"><path d="M27 17H12v30h15M53 17H38v30h15" fill="none" stroke="currentColor" stroke-width="8"/></svg>다다철거 견적서</b><small>예시 · 아파트 25평</small></div>`+PAPER.map((p,i)=>`<button type="button" class="qline" data-q="${i}" aria-expanded="${open===i}"><i>${i+1}</i><b>${p[0]}</b><strong>${won(p[2])}</strong><small>${p[1]}</small>${open===i?`<span class="ex">${p[3]}</span>`:''}</button>`).join('')+`<div class="qsum" style="color:#5b645a;font-weight:600"><span>공급가</span><span style="font-size:15px">${won(3270000)}</span></div><div class="qsum" style="color:#5b645a;font-weight:600;padding-top:4px"><span>부가세 10%</span><span style="font-size:15px">${won(327000)}</span></div><div class="qsum"><span>합계</span><span>${won(3597000)}</span></div><p style="font-size:12px;color:#5b645a;margin-top:10px">단가표 2026. 11. 25. 기준으로 만든 예시예요. 실제 견적은 현장에 따라 달라져요.</p>`}
 let paperOpen=0;renderPaper(0);$('paper').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(!b)return;const i=+b.dataset.q;paperOpen=paperOpen===i?-1:i;renderPaper(paperOpen)});
 
 /* 현장 일지 휴대폰 */
+const PHH=`<div class="phhead"><svg class="mk" viewBox="0 0 64 64" aria-hidden="true"><path d="M27 17H12v30h15M53 17H38v30h15" fill="none" stroke="currentColor" stroke-width="8"/></svg>다다철거 현장 일지<small>예시</small></div>`;
 const PH={prog:`<div class="st"><b>철거 진행 중</b><span>2일차 · 완료 예정 D-1</span></div><div class="prog"><i></i></div><div class="chips"><span class="d">보양</span><span class="d">거실 마루</span><span class="n">주방</span><span>폐기물 반출</span><span>정리</span></div><ul class="tl"><li><time>08:40</time>팀 도착 · 보양 시작</li><li><time>09:30</time>거실 마루 철거 시작</li><li><time>12:10</time>주방 철거 시작</li><li><time>15:20</time>거실 철거 완료 · 사진 2장</li></ul>`,
 photo:`<div class="st"><b>위치별 사진</b><span>거실</span></div><div class="mini"><img src="img/living-before.jpg" alt="거실 철거 전"><img src="img/living-after.jpg" alt="거실 철거 후"></div><div class="chips"><span class="d">거실</span><span>현관</span><span>욕실</span></div><p style="font-size:12px;color:#5b645a;margin:0">왼쪽 전 · 오른쪽 후</p>`,
 doc:`<div class="st"><b>서류</b><span>마무리 후</span></div><div class="cert"><h4>공사 완료 확인서</h4><dl><dt>공사</dt><dd>아파트 내부 전체 철거</dd><dt>범위</dt><dd>계약서 기준 전체</dd><dt>폐기물</dt><dd>반출·처리 완료</dd><dt>사진</dt><dd>위치별 전·후 6장</dd></dl></div><div class="chips"><span>서명한 계약서</span><span>견적서</span></div>`};
-function renderPhone(id,t){const s=$(id);s.innerHTML=`<div class="stabs" role="tablist" aria-label="현장 일지 보기">${[['prog','진행'],['photo','사진'],['doc','서류']].map(([k,l])=>`<button type="button" role="tab" data-ph="${k}" aria-selected="${k===t}">${l}</button>`).join('')}</div>`+PH[t]+`<p style="font-size:11px;color:#5b645a;margin:0">예시 화면</p>`}
+function renderPhone(id,t){const s=$(id);s.innerHTML=PHH+`<div class="stabs" role="tablist" aria-label="현장 일지 보기">${[['prog','진행'],['photo','사진'],['doc','서류']].map(([k,l])=>`<button type="button" role="tab" data-ph="${k}" aria-selected="${k===t}">${l}</button>`).join('')}</div>`+PH[t]+`<p style="font-size:11px;color:#5b645a;margin:0">예시 화면</p>`}
 ['phone-a','phone-b'].forEach(id=>{renderPhone(id,'prog');$(id).addEventListener('click',e=>{const b=e.target.closest('[data-ph]');if(b)renderPhone(id,b.dataset.ph)})});
 
 /* 준비물 체크 */

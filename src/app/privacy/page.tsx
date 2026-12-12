@@ -14,7 +14,7 @@ export default function PrivacyPage() {
     <div className="mx-auto max-w-[680px] px-4 py-10">
       <h1 className="text-[26px] font-bold text-brand-navy sm:text-[32px]">개인정보처리방침</h1>
       <p className="mt-2 text-sm leading-relaxed text-slate-600">
-        {SITE.name}은(는) 고객님의 개인정보를 소중히 다루며, 「개인정보 보호법」 등
+        {SITE.name}는 고객님의 개인정보를 소중히 다루며, 「개인정보 보호법」 등
         관계 법령을 준수합니다. 사업자정보 중 아직 확정되지 않은 항목은 값을 임의로
         기재하지 않고 &ldquo;확정 예정&rdquo;으로 표시합니다.
       </p>

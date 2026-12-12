@@ -203,7 +203,7 @@ body:has(.dada-home) .dada-mobile-contact .dada-calc-cta{display:flex;background
 .notice-fine{font-size:11px!important;color:#7a8076!important;line-height:1.6!important}
 .notice-foot{display:grid;grid-template-columns:1fr 1fr;margin:14px -24px 0;border-top:1px solid #d5d8ce}
 .notice-foot button{min-height:48px!important}
-@media(max-width:767px){.notice-dock{left:12px;right:12px;width:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 84px)}.notice{padding:20px 18px 0}.notice p:nth-of-type(3){display:none}.notice h2{font-size:19px}.notice-foot{margin:12px -18px 0}}
+@media(max-width:767px){.notice-dock{left:12px;right:12px;width:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 84px)}.notice{padding:20px 18px 0}.notice p:nth-of-type(2),.notice p:nth-of-type(3){display:none}.notice h2{margin-bottom:4px}.notice h2{font-size:19px}.notice-foot{margin:12px -18px 0}}
 .notice-foot button{min-height:52px;border:0;background:none;font-size:14px;color:#23392f}
 .notice-foot button:first-child{border-right:1px solid #d5d8ce;font-weight:600}
 

@@ -214,7 +214,7 @@ html[data-look=d] .opt[aria-pressed=true],html[data-look=d] .size[aria-pressed=t
 html[data-look=d] .tabs button[aria-selected=true]{background:var(--brand);color:#fff}
 html[data-look=d] .filters button[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff}
 html[data-look=d] .steps summary i,html[data-look=d] .nexts li::before{background:var(--brand);color:#fff}
-html[data-look=d] .page-h[data-en] .wrap::before{content:attr(data-en);display:block;font-size:clamp(60px,17vw,170px);font-weight:900;letter-spacing:-.06em;line-height:.82;color:transparent;-webkit-text-stroke:1.5px var(--brand);margin:6px 0 14px;white-space:nowrap;overflow:hidden}
+html[data-look=d] .page-h .wrap[data-en]::before{content:attr(data-en);display:block;font-size:clamp(60px,17vw,170px);font-weight:900;letter-spacing:-.06em;line-height:.82;color:transparent;-webkit-text-stroke:1.5px var(--brand);margin:6px 0 14px;white-space:nowrap;overflow:hidden}
 html[data-look=d] .page-h[data-en] h1{font-size:clamp(30px,7vw,52px)}
 html[data-look=d] .crumb{color:#8f8f8f}
 html[data-look=d] .case,html[data-look=d] .svc>img{border-color:var(--line)}
@@ -392,7 +392,7 @@ ul.why{grid-template-columns:repeat(3,minmax(0,1fr))}
 <!-- ================= 지원금 ================= -->
 <div class="view" id="v-support">
 <div class="wrap narrow"><nav class="crumb" aria-label="현재 위치"><a href="#home">홈</a><span aria-hidden="true">›</span><span>폐업 지원금</span></nav></div>
-<section class="page-h" data-en="SUPPORT"><div class="wrap narrow">
+<section class="page-h" data-en="SUPPORT"><div class="wrap narrow" data-en="SUPPORT">
 <p class="eyebrow">가게 폐업할 때</p>
 <h1>철거비, 최대 600만원까지<br>지원받을 수 있어요</h1>
 <p class="lede">소상공인시장진흥공단 「희망리턴패키지」의 점포철거비 지원이에요. 다다철거는 정산에 필요한 서류를 챙겨 드려요.</p>
@@ -410,7 +410,7 @@ ul.why{grid-template-columns:repeat(3,minmax(0,1fr))}
 <!-- ================= 사례 ================= -->
 <div class="view" id="v-cases">
 <div class="wrap"><nav class="crumb" aria-label="현재 위치"><a href="#home">홈</a><span aria-hidden="true">›</span><span>시공 사례</span></nav></div>
-<section class="page-h" data-en="CASES"><div class="wrap">
+<section class="page-h" data-en="CASES"><div class="wrap" data-en="CASES">
 <h1>시공 사례</h1><p class="lede">모두 다다철거가 작업한 실제 현장이에요. 꾸민 이미지는 쓰지 않았어요.</p>
 <div class="filters" role="group" aria-label="사례 고르기"><button type="button" data-f="all" aria-pressed="true">전체</button><button type="button" data-f="full" aria-pressed="false">집 전체·바닥</button><button type="button" data-f="bath" aria-pressed="false">욕실</button><button type="button" data-f="kitchen" aria-pressed="false">주방·수납</button></div>
 <div class="cases-grid" id="cases-list"></div>
@@ -419,7 +419,7 @@ ul.why{grid-template-columns:repeat(3,minmax(0,1fr))}
 <!-- ================= 서비스 ================= -->
 <div class="view" id="v-services">
 <div class="wrap"><nav class="crumb" aria-label="현재 위치"><a href="#home">홈</a><span aria-hidden="true">›</span><span>철거 서비스</span></nav></div>
-<section class="page-h" data-en="SERVICE" style="padding-bottom:0"><div class="wrap"><h1>철거 서비스</h1><p class="lede">무엇을, 어디까지 하는지 미리 보여드려요.</p></div></section>
+<section class="page-h" data-en="SERVICE" style="padding-bottom:0"><div class="wrap" data-en="SERVICE"><h1>철거 서비스</h1><p class="lede">무엇을, 어디까지 하는지 미리 보여드려요.</p></div></section>
 <nav class="subnav" aria-label="서비스 바로가기"><div class="wrap"><a href="#svc-store">가게 원상복구</a><a href="#svc-home">집 전체 철거</a><a href="#svc-part">부분 철거</a><a href="#services-prices">전체 단가표</a></div></nav>
 <section style="padding-top:8px"><div class="wrap">
 <article class="svc" id="svc-store"><img src="img/step-demo.jpg" alt="다다철거 현장에서 마감재를 걷어낸 모습" loading="lazy" decoding="async"><div style="display:grid;gap:16px">
@@ -460,7 +460,7 @@ ul.why{grid-template-columns:repeat(3,minmax(0,1fr))}
 <!-- ================= 진행 방식 ================= -->
 <div class="view" id="v-process">
 <div class="wrap narrow"><nav class="crumb" aria-label="현재 위치"><a href="#home">홈</a><span aria-hidden="true">›</span><span>진행 방식</span></nav></div>
-<section class="page-h" data-en="PROCESS"><div class="wrap narrow">
+<section class="page-h" data-en="PROCESS"><div class="wrap narrow" data-en="PROCESS">
 <h1>진행 방식</h1><p class="lede">단계마다 무엇을 하고, 무엇을 준비하고, 무엇을 받으시는지 적었어요. 눌러서 펼쳐 보세요.</p>
 <ol class="steps" id="steps"></ol>
 <a class="btn line" href="#fieldlog" style="margin-top:20px">현장 일지 예시 보기</a>
@@ -469,7 +469,7 @@ ul.why{grid-template-columns:repeat(3,minmax(0,1fr))}
 <!-- ================= 현장 일지 ================= -->
 <div class="view" id="v-fieldlog">
 <div class="wrap narrow"><nav class="crumb" aria-label="현재 위치"><a href="#home">홈</a><span aria-hidden="true">›</span><a href="#process">진행 방식</a><span aria-hidden="true">›</span><span>현장 일지</span></nav></div>
-<section class="page-h" data-en="FIELD LOG"><div class="wrap narrow">
+<section class="page-h" data-en="FIELD LOG"><div class="wrap narrow" data-en="FIELD LOG">
 <p class="eyebrow">예시 화면 · 실제 고객 정보가 아니에요</p>
 <h1>현장 일지</h1><p class="lede">계약하시면 고객님 전용 링크를 카톡으로 드려요. 아래 탭을 눌러 보세요.</p>
 <div class="phone" style="margin-top:24px"><div class="screen" id="phone-b"></div></div>
@@ -478,7 +478,7 @@ ul.why{grid-template-columns:repeat(3,minmax(0,1fr))}
 <!-- ================= 상담 ================= -->
 <div class="view" id="v-contact">
 <div class="wrap narrow"><nav class="crumb" aria-label="현재 위치"><a href="#home">홈</a><span aria-hidden="true">›</span><span>상담하기</span></nav></div>
-<section class="page-h" data-en="CONTACT"><div class="wrap narrow">
+<section class="page-h" data-en="CONTACT"><div class="wrap narrow" data-en="CONTACT">
 <h1>상담하기</h1><p class="lede">사진 몇 장과 지역, 희망 일정이면 충분해요.</p>
 <div style="display:grid;gap:10px;margin-top:20px"><a class="btn kakao" href="https://pf.kakao.com/_CIAmX/chat">카카오톡으로 사진 보내기</a><a class="btn line" href="tel:010-5094-0961">전화 010-5094-0961</a></div>
 <h2 class="h3" style="margin-top:36px">이런 사진이 있으면 빨라요</h2>
@@ -508,7 +508,7 @@ ul.why{grid-template-columns:repeat(3,minmax(0,1fr))}
 <!-- ================= 회사 소개 ================= -->
 <div class="view" id="v-about">
 <div class="wrap narrow"><nav class="crumb" aria-label="현재 위치"><a href="#home">홈</a><span aria-hidden="true">›</span><span>회사 소개</span></nav></div>
-<section class="page-h" data-en="ABOUT"><div class="wrap narrow">
+<section class="page-h" data-en="ABOUT"><div class="wrap narrow" data-en="ABOUT">
 <h1>비울 곳과 남길 곳,<br>그 경계까지 보는 철거</h1>
 <p class="lede">다다철거는 서울·경기에서 가게 원상복구와 집 철거를 합니다. 다음 공정이 바로 들어올 수 있게 비우고, 남길 마감과 설비는 지킵니다.</p>
 <h2 class="h3" style="margin-top:32px">일하는 기준</h2>

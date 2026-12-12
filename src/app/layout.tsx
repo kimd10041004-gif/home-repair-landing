@@ -71,7 +71,7 @@ export default function RootLayout({
     "@context": "https://schema.org",
     "@type": "HomeAndConstructionBusiness",
     "@id": `${SITE.url}/#business`,
-    name: businessInfoMap["상호"] ?? SITE.name,
+    name: SITE.name,
     legalName: businessInfoMap["상호"] ?? SITE.name,
     url: SITE.url,
     description: SITE_DESCRIPTION,

@@ -82,7 +82,7 @@ function workNote(log: FieldLog): string {
     "현장 소식",
     ...log.entries.map((e) => `- ${kstDayKey(e.at)} ${kstTime(e.at)} ${ENTRY_KIND_LABEL[e.kind]}${e.text ? `: ${e.text}` : ""}${e.photos.length ? ` (사진 ${e.photos.length}장)` : ""}`),
     "",
-    `시공: ${BUSINESS.상호} · ${SITE.phone}`,
+    `시공: ${SITE.name}(${BUSINESS.상호}) · ${SITE.phone}`,
   ];
   return lines.filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n");
 }
@@ -212,7 +212,7 @@ export default function FieldLogView({ log, sample = false, today }: { log: Fiel
             <dt>완료일</dt><dd>{prettyDate(log.completedAt || log.endDate)}</dd>
             <dt>기록</dt><dd>현장 소식 {log.entries.length}건 · 사진 {log.entries.reduce((n, e) => n + e.photos.length, 0)}장</dd>
           </dl>
-          <div className="fl-sign"><span>위와 같이 공사를 마쳤음을 확인합니다.</span><strong>{BUSINESS.상호}</strong></div>
+          <div className="fl-sign"><span>위와 같이 공사를 마쳤음을 확인합니다.</span><strong>{SITE.name}({BUSINESS.상호})</strong></div>
           <p style={{ fontSize: 12, color: "var(--muted)", marginTop: 8 }}>문의 {SITE.phone}</p>
           <PrintButton />
         </section>

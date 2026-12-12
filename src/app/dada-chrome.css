@@ -31,7 +31,7 @@ body .dada-mobile-contact{background:#f3f1eb;border-color:#d5d8ce;padding-top:10
 body .dada-mobile-contact>a{border-radius:0;font-size:14px;min-height:52px;padding:0 6px;gap:6px;background:#23392f;color:#f3f1eb}
 body .dada-mobile-contact>a svg{width:18px;height:18px}
 body .dada-mobile-contact>a:first-child{background:transparent;color:#23392f;border:1px solid #c5cbbe;flex:.8}
-body .dada-mobile-contact .dada-calc-cta{display:flex;background:#8b6343;border:1px solid #8b6343}
+html body .dada-mobile-contact>a.dada-calc-cta{display:flex;background:#8b6343;border:1px solid #8b6343;color:#faf9f5}
 
 /* 바닥글 */
 body>footer{background:#e9e9e0;border-color:#cfd4c8;color:#596052}

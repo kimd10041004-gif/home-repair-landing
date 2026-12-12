@@ -3,6 +3,7 @@ import Link from "next/link";
 import { TENANT_CARE } from "@/lib/constants";
 
 export const metadata: Metadata = {
+  robots: { index: false, follow: true },
   title: "A/S 및 보증 안내 | 세입자·주거 케어",
   alternates: { canonical: "/tenant-care/as" },
 };

@@ -1,0 +1,53 @@
+/*
+ * 사이트 공통 머리글·바닥글·하단 상담 바.
+ * 예전에는 홈·계산기·상담 안내에서만 새 디자인이 적용되고(회사 소개·개인정보처리방침 등은
+ * 옛 색상), 페이지마다 머리글 색이 달랐다. 이 파일이 모든 페이지에 같은 모양을 준다.
+ */
+body .dada-header{position:sticky;top:0;z-index:40;padding:0 6%;background:#f3f1ebf5;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#23392f;border-bottom:1px solid #d5d8ce}
+body .dada-header-row{min-height:88px;max-width:1600px;margin:auto}
+body .dada-brand{font-size:22px;font-weight:650;letter-spacing:-.04em}
+body .dada-brand small{font-size:12px;font-weight:400;letter-spacing:.02em;margin-top:7px;color:#6d756b}
+body .dada-mark{font-size:34px;color:#8b6343}
+body .dada-desktop{gap:26px;font-size:13px;font-weight:400}
+body .dada-desktop a{white-space:nowrap}
+body .dada-desktop>a:last-child{padding:12px 20px;background:#23392f;color:#f3f1eb;border:1px solid #23392f}
+body .dada-header a:hover{color:#8b6343}
+body .dada-desktop>a:last-child:hover{background:#3a5145;color:#fff}
+body .dada-header a:focus-visible,body .dada-menu-button:focus-visible{outline:2px solid #8b6343;outline-offset:4px}
+
+/* 모바일 메뉴: 손가락으로 누르기 쉬운 줄 높이, 맨 아래 상담 버튼 */
+body .dada-mobile-menu{background:#f3f1eb;color:#23392f;padding:4px 0 22px;border-top:1px solid #d5d8ce}
+body .dada-mobile-menu>a{display:flex;align-items:center;min-height:50px;padding:0 2px;font-size:16px;border-bottom:1px solid #e3e4dc}
+body .dada-menu-contact{display:grid;gap:8px;margin-top:16px}
+body .dada-menu-contact a{display:flex;align-items:center;justify-content:space-between;min-height:52px;padding:0 16px;font-size:15px}
+body .dada-menu-kakao{background:#23392f;color:#f3f1eb!important}
+body .dada-menu-phone{border:1px solid #c5cbbe}
+body .dada-menu-phone span{font-size:13px;color:#646b60}
+body .dada-menu-phone strong{font-size:17px;font-weight:600;letter-spacing:.01em}
+
+/* 하단 상담 바 */
+body .dada-floating-contact{display:none}
+body .dada-mobile-contact{background:#f3f1eb;border-color:#d5d8ce;padding-top:10px;padding-left:8px;padding-right:8px;gap:6px;box-shadow:0 -4px 24px #1a2b2110}
+body .dada-mobile-contact>a{border-radius:0;font-size:14px;min-height:52px;padding:0 6px;gap:6px;background:#23392f;color:#f3f1eb}
+body .dada-mobile-contact>a svg{width:18px;height:18px}
+body .dada-mobile-contact>a:first-child{background:transparent;color:#23392f;border:1px solid #c5cbbe;flex:.8}
+html body .dada-mobile-contact>a.dada-calc-cta{display:flex;background:#8b6343;border:1px solid #8b6343;color:#faf9f5}
+
+/* 바닥글 */
+body>footer{background:#e9e9e0;border-color:#cfd4c8;color:#596052}
+body>footer>div{max-width:1600px;padding:40px 6%;font-size:13px;line-height:1.9;color:#596052}
+body>footer a:hover{color:#23392f}
+
+@media(max-width:1180px){body .dada-desktop{display:none}body .dada-menu-button{display:block}body .dada-mobile-menu{display:flex;flex-direction:column}}
+@media(min-width:1181px){body .dada-mobile-menu{display:none}}
+@media(max-width:700px){
+ body .dada-header-row{min-height:74px}
+ body .dada-brand{font-size:20px}
+ body .dada-brand small{font-size:11px}
+ body .dada-mark{font-size:31px}
+ body .dada-menu-button{font-size:12px;border-color:#aeb9a7;padding:9px 13px}
+ body>footer>div{padding:32px 6% 105px}
+}
+body .dada-foot-brand{font-size:14px;font-weight:600;color:#23392f;margin-bottom:6px}
+body .dada-foot-biz{display:flex;flex-wrap:wrap;gap:0 14px;margin:0;padding:0;list-style:none}
+body .dada-foot-biz li{white-space:nowrap}

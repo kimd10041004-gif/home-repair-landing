@@ -13,6 +13,7 @@ function won(n: number) {
 }
 
 export const metadata: Metadata = {
+  robots: { index: false, follow: true },
   title: `${AIRBNB_SETUP.title} - ${AIRBNB_SETUP.subtitle} | ${BRAND.name}`,
   description: AIRBNB_SETUP.description,
   alternates: { canonical: "/airbnb-setup" },

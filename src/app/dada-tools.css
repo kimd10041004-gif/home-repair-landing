@@ -187,19 +187,23 @@ body:has(.dada-home) .dada-mobile-contact .dada-calc-cta{display:flex;background
 .dada-home .price-table td:last-child{font-family:inherit;color:var(--muted);font-size:13px;text-align:right;padding-right:0}
 .dada-home .price-foot{margin-top:16px;font-size:12px;color:var(--muted)}
 
-/* ── 지원금 공지 팝업 ───────────────────────────── */
-.notice-backdrop{position:fixed;inset:0;z-index:80;background:#121c17a8;display:flex;align-items:center;justify-content:center;padding:20px}
-.notice{position:relative;width:100%;max-width:400px;background:#faf9f5;color:#23392f;padding:34px 28px 0;border-top:6px solid #8b6343;font-family:var(--font-geist-sans),"Apple SD Gothic Neo",sans-serif;word-break:keep-all;max-height:calc(100vh - 40px);overflow:auto}
+/* ── 지원금 공지 카드(화면을 막지 않음) ───────────────────────────── */
+.notice-dock{position:fixed;right:24px;bottom:24px;z-index:35;width:min(380px,calc(100% - 24px));animation:notice-up .45s cubic-bezier(.22,1,.36,1)}
+@keyframes notice-up{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.notice-dock{animation:none}}
+.notice{position:relative;width:100%;background:#faf9f5;color:#23392f;padding:26px 24px 0;border-top:5px solid #8b6343;box-shadow:0 18px 50px #14201940;font-family:var(--font-geist-sans),"Apple SD Gothic Neo",sans-serif;word-break:keep-all;max-height:calc(100vh - 140px);overflow:auto}
 .notice-x{position:absolute;top:10px;right:12px;width:40px;height:40px;border:0;background:none;font-size:28px;font-weight:300;color:#646b60}
 .notice-tag{font-family:var(--font-geist-mono),monospace;font-size:11px;letter-spacing:.08em;color:#8b6343}
-.notice h2{font-size:25px;line-height:1.45;letter-spacing:-.05em;font-weight:600;margin:14px 0 16px}
+.notice h2{font-size:21px;line-height:1.45;letter-spacing:-.05em;font-weight:600;margin:10px 0 12px}
 .notice h2 span{font-family:var(--font-editorial-serif),Georgia,serif;font-weight:500;color:#8b6343}
 .notice p{font-size:14px;line-height:1.8;color:#3f4a42;margin:0 0 8px}
 .notice b{color:#23392f}
-.notice-go,.dada-home .notice-go{display:flex;justify-content:space-between;align-items:center;margin:20px 0 12px;padding:16px 18px;background:#23392f;color:#f3f1eb;font-size:15px;font-weight:500;text-decoration:none}
+.notice-go,.dada-home .notice-go{display:flex;justify-content:space-between;align-items:center;margin:16px 0 10px;padding:16px 18px;background:#23392f;color:#f3f1eb;font-size:15px;font-weight:500;text-decoration:none}
 .notice-go:hover,.dada-home .notice-go:hover{background:#3a5145}
 .notice-fine{font-size:11px!important;color:#7a8076!important;line-height:1.6!important}
-.notice-foot{display:grid;grid-template-columns:1fr 1fr;margin:18px -28px 0;border-top:1px solid #d5d8ce}
+.notice-foot{display:grid;grid-template-columns:1fr 1fr;margin:14px -24px 0;border-top:1px solid #d5d8ce}
+.notice-foot button{min-height:48px!important}
+@media(max-width:767px){.notice-dock{left:12px;right:12px;width:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 84px)}.notice{padding:20px 18px 0}.notice p:nth-of-type(2),.notice p:nth-of-type(3){display:none}.notice h2{margin-bottom:4px}.notice h2{font-size:19px}.notice-foot{margin:12px -18px 0}}
 .notice-foot button{min-height:52px;border:0;background:none;font-size:14px;color:#23392f}
 .notice-foot button:first-child{border-right:1px solid #d5d8ce;font-weight:600}
 

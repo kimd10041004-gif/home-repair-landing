@@ -8,7 +8,8 @@ function todayKST(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
 }
 
-// 첫 화면 지원금 공지. 하루 보지 않기를 누르면 그날(한국 시간)은 다시 뜨지 않는다.
+// 첫 화면 지원금 공지. 화면을 막지 않는 작은 카드로 아래에 띄운다(예전에는 화면 전체를 가리는 팝업이라
+// 집 철거 고객도 먼저 닫아야 했다). 하루 보지 않기를 누르면 그날(한국 시간)은 다시 뜨지 않는다.
 export default function SubsidyNotice() {
   const [open, setOpen] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -21,13 +22,12 @@ export default function SubsidyNotice() {
       /* 저장소가 막힌 브라우저는 매번 보여준다 */
     }
     if (hidden) return;
-    const t = setTimeout(() => setOpen(true), 1200);
+    const t = setTimeout(() => setOpen(true), 2500);
     return () => clearTimeout(t);
   }, []);
 
   useEffect(() => {
     if (!open) return;
-    dialogRef.current?.querySelector<HTMLElement>(".notice-go")?.focus();
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(false); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -45,8 +45,8 @@ export default function SubsidyNotice() {
 
   if (!open) return null;
   return (
-    <div className="notice-backdrop" onClick={(e) => { if (e.target === e.currentTarget) close(false); }}>
-      <div className="notice" role="dialog" aria-modal="true" aria-labelledby="notice-title" ref={dialogRef}>
+    <div className="notice-dock">
+      <div className="notice" role="region" aria-labelledby="notice-title" ref={dialogRef}>
         <button type="button" className="notice-x" aria-label="닫기" onClick={() => close(false)}>×</button>
         <p className="notice-tag">공지 · 2026 점포철거비</p>
         <h2 id="notice-title">폐업 지원금은<br /><span>가만히 있으면 안 나옵니다.</span></h2>

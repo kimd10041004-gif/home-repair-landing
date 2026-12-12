@@ -5,6 +5,7 @@ import { DEPOSIT_NOTICE_TEXT, GUIDE_EXTRA_FAQ } from "@/lib/constants";
 import { getSiteData } from "@/lib/siteData";
 
 export const metadata: Metadata = {
+  robots: { index: false, follow: true },
   title: "이용 안내",
   description: "반듯집수리의 상담부터 작업 완료까지 진행 절차와 계약금 정책을 안내합니다.",
   alternates: { canonical: "/guide" },

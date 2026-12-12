@@ -4,6 +4,7 @@ import WorkCasesTabs from "@/components/WorkCasesTabs";
 import { getSiteData } from "@/lib/siteData";
 
 export const metadata: Metadata = {
+  robots: { index: false, follow: true },
   title: "작업 예시",
   description:
     "생활 집수리, 세입자·주거 케어, 스마트홈 IoT 케어별 작업 예시를 실제 사례 여부와 함께 소개합니다.",

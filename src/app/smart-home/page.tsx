@@ -18,6 +18,7 @@ function won(n: number) {
 }
 
 export const metadata: Metadata = {
+  robots: { index: false, follow: true },
   title: `${SMART_HOME.title} - ${SMART_HOME.subtitle} | ${BRAND.name}`,
   description: SMART_HOME.description,
   alternates: { canonical: "/smart-home" },

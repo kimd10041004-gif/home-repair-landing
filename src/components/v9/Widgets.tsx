@@ -2,7 +2,7 @@
 
 import { useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
-import { P, type PriceKey, calcQuote, won, type QuoteInput } from "@/lib/pricing";
+import { P, type PriceKey, calcQuote, won, FIRST_DEAL_RATE, type QuoteInput } from "@/lib/pricing";
 import { fieldVideos } from "@/lib/field-videos";
 import Mark, { Check } from "./Mark";
 
@@ -85,6 +85,8 @@ const WHY: Record<string, string> = {
 export function PaperExample() {
   const input: QuoteInput = { kind: "home", storeType: "store", storePy: 0, storeAdds: {}, closing: false, closingWhen: "planned", homeType: "apartment", homePy: 25, homeAdds: {}, elevator: false };
   const r = calcQuote(input);
+  const rate10 = Math.round(r.gross * FIRST_DEAL_RATE);
+  const cut = r.discount - rate10;
   const [open, setOpen] = useState<number | null>(0);
   return (
     <div className="paper">
@@ -96,7 +98,8 @@ export function PaperExample() {
         </button>
       ))}
       <div className="qsum" style={{ color: "#5b645a", fontWeight: 600 }}><span>항목 합계</span><span style={{ fontSize: 15 }}>{won(r.gross)}</span></div>
-      <div className="qsum" style={{ color: "#2f6b4f", fontWeight: 600, paddingTop: 4 }}><span>첫 거래 특가 10% 할인</span><span style={{ fontSize: 15 }}>−{won(r.discount)}</span></div>
+      <div className="qsum" style={{ color: "#2f6b4f", fontWeight: 600, paddingTop: 4 }}><span>첫 거래 특가 10% 할인</span><span style={{ fontSize: 15 }}>−{won(rate10)}</span></div>
+      {cut > 0 && <div className="qsum" style={{ color: "#2f6b4f", fontWeight: 600, paddingTop: 4 }}><span>만원 미만 정리</span><span style={{ fontSize: 15 }}>−{won(cut)}</span></div>}
       <div className="qsum"><span>합계 (부가세 별도)</span><span>{won(r.supply)}</span></div>
       <div className="qsum" style={{ color: "#5b645a", fontWeight: 600, paddingTop: 4 }}><span>부가세 포함</span><span style={{ fontSize: 15 }}>{won(r.total)}</span></div>
       <p style={{ fontSize: 12, color: "#5b645a", marginTop: 10 }}>홈페이지 계산기와 같은 식으로 만든 예시예요. 실제 견적은 현장에 따라 달라져요.</p>

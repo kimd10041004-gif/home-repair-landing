@@ -10,6 +10,23 @@ export const LEAD_STATUS_LABEL: Record<LeadStatus, string> = {
   lost: "보류·취소",
 };
 
+/** 상담이 들어온 곳. 예전 신청(값 없음)은 홈페이지로 본다. */
+export type LeadSource = "web" | "sellinhae" | "daangn" | "phone" | "referral" | "partner" | "etc";
+export const LEAD_SOURCE_LABEL: Record<LeadSource, string> = {
+  web: "홈페이지",
+  sellinhae: "셀인해",
+  daangn: "당근",
+  phone: "전화·문자",
+  referral: "소개",
+  partner: "업체",
+  etc: "기타",
+};
+export const LEAD_SOURCES = Object.keys(LEAD_SOURCE_LABEL) as LeadSource[];
+export const leadSource = (l: { source?: LeadSource }): LeadSource => l.source ?? "web";
+
+/** 진행 중으로 보는 상태(접수함 '진행 중' 칸, 관리자 홈 흐름 막대) */
+export const OPEN_STATUSES: LeadStatus[] = ["new", "contacted", "visit", "quoted"];
+
 export type LeadQuote = {
   kind: "store" | "home";
   type: string; // 화면에 보이는 유형 이름
@@ -30,7 +47,8 @@ export type LeadSubmission = {
   memo: string;
   photos: string[];
   quote: LeadQuote | null;
-  consentAt: string;
+  consentAt: string; // 손님이 직접 낸 신청만. 사장님이 직접 넣은 상담은 ""
+  source?: LeadSource;
 };
 
 export type LeadState = { status: LeadStatus; note: string; siteId: string; updatedAt: string };

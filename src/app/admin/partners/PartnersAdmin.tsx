@@ -200,8 +200,8 @@ export default function PartnersAdmin() {
   }, [load]);
   const openJobs = jobs.filter((j) => j.status !== "done" && j.status !== "canceled");
   return (
-    <main className="mx-auto grid max-w-2xl gap-5 px-3 py-5">
-      <h1 className="text-xl font-bold">업체 관리</h1>
+    <main className="mx-auto grid max-w-2xl gap-5 px-4 py-6 pb-28">
+      <h1 className="text-2xl font-bold">업체</h1>
       {!loaded && <p className="text-slate-500">불러오는 중…</p>}
       {err && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{err}</p>}
       {needConnect && <ConnectCard onDone={() => void load()} />}

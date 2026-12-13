@@ -14,6 +14,7 @@ const NAV = [
   { href: "/site/sample", label: "현장 일지" },
   { href: "/demolition-support", label: "폐업 지원금" },
   { href: "/about", label: "회사 소개" },
+  { href: "/partners", label: "업체 전용" },
 ];
 
 export default function V9Header() {
@@ -54,6 +55,7 @@ export default function V9Header() {
           {go("/#contract", "전자 계약", <small>휴대폰 서명</small>)}
           {go("/site/sample", "현장 일지", <small>예시 화면</small>)}
           {go("/about", "회사 소개", <small />)}
+          {go("/partners", "업체 전용", <small>견적·계약·현장 관리</small>)}
           {go("/estimate", "상담하기", <small />)}
           <div className="sheet-cta">
             <a className="btn kakao" href={SITE.kakaoUrl} target="_blank" rel="noopener noreferrer">카카오톡으로 사진 보내기</a>

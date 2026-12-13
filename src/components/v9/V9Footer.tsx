@@ -15,7 +15,7 @@ export default function V9Footer() {
         <div className="fmap">
           <div><b>금액</b><Link href="/calculator">철거비 계산</Link><a href="/demolition-support">폐업 지원금</a><Link href="/calculator#prices">전체 단가표</Link></div>
           <div><b>진행</b><Link href="/#contract">전자 계약</Link><Link href="/site/sample">현장 일지</Link><Link href="/estimate">상담하기</Link></div>
-          <div><b>다다철거</b><Link href="/#cases">시공 사례</Link><Link href="/about">회사 소개</Link><Link href="/privacy">개인정보처리방침</Link></div>
+          <div><b>다다철거</b><Link href="/#cases">시공 사례</Link><Link href="/about">회사 소개</Link><Link href="/partners">업체 전용</Link><Link href="/privacy">개인정보처리방침</Link></div>
           <div><b>상담</b><a href={SITE.kakaoUrl} target="_blank" rel="noopener noreferrer">카카오톡 ↗</a><a href={`tel:${SITE.phone}`}>{SITE.phone}</a></div>
         </div>
         <p><b style={{ color: "var(--ink)" }}>{SITE.name}</b>{biz.map((f) => ` · ${f.label} ${f.value}`).join("")}</p>

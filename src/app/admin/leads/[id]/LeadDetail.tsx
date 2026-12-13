@@ -104,7 +104,7 @@ export default function LeadDetail({ initial }: { initial: Lead }) {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 pb-24 text-slate-900">
-      <Link href="/admin/leads" className="text-sm text-slate-500">← 접수함</Link>
+      <Link href="/admin/leads" className="text-sm text-slate-500">← 상담</Link>
       <div className="mt-3 flex items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">{lead.area}</h1>
@@ -155,7 +155,7 @@ export default function LeadDetail({ initial }: { initial: Lead }) {
       )}
       {lead.memo && (
         <section className="mt-4 rounded-xl bg-slate-50 p-4">
-          <h2 className="text-sm font-bold text-slate-500">손님 메모</h2>
+          <h2 className="text-sm font-bold text-slate-500">{leadSource(lead) === "web" ? "손님 메모" : "받은 내용"}</h2>
           <p className="mt-1 whitespace-pre-line text-sm">{lead.memo}</p>
         </section>
       )}

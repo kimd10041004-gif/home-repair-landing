@@ -36,14 +36,14 @@ export default function ScheduleView({ logs, today, failed }: { logs: FieldLogSu
         <p className="mt-3 rounded-lg bg-slate-100 p-3 text-sm">팀장이 정해지지 않은 현장 {noCrew.length}곳: {noCrew.map((l) => l.title).join(", ")}</p>
       )}
 
-      <ol className="mt-6 space-y-4">
+      <ol className="mt-6 space-y-2">
         {days.map((day) => {
           const rows: Row[] = logs.map((log) => ({ log, text: siteTextOn(day, log) })).filter((r): r is Row => Boolean(r.text));
           const isToday = day === today;
           return (
-            <li key={day} className={`rounded-xl border p-4 ${isToday ? "border-[#23392f] bg-white" : "border-slate-200 bg-white"}`}>
+            <li key={day} className={`rounded-xl border ${rows.length || isToday ? "p-4" : "px-4 py-2 opacity-70"} ${isToday ? "border-[#23392f] bg-white" : "border-slate-200 bg-white"}`}>
               <div className="flex items-baseline justify-between">
-                <h2 className={`font-bold ${isToday ? "text-[#23392f]" : ""}`}>{shortDate(day)}{isToday ? " · 오늘" : ""}</h2>
+                <h2 className={`${rows.length || isToday ? "font-bold" : "text-sm font-semibold"} ${isToday ? "text-[#23392f]" : ""}`}>{shortDate(day)}{isToday ? " · 오늘" : ""}</h2>
                 <span className="text-xs text-slate-500">{rows.length ? `현장 ${rows.length}곳` : "일정 없음"}</span>
               </div>
               {rows.length > 0 && (

@@ -28,6 +28,7 @@ export default function SitesList() {
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
   const t = TABS.find((x) => x.id === tab)!;
+  const todayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
   const shown = useMemo(() => (logs ?? []).filter((l) => t.match(l.status)).filter((l) => !q.trim() || [l.title, l.customer, l.crewName ?? "", l.contractNo ?? ""].some((v) => v.includes(q.trim()))), [logs, t, q]);
 
   useEffect(() => {
@@ -96,7 +97,7 @@ export default function SitesList() {
         <span className="sr-only">현장 찾기</span>
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="공사명·고객·팀장으로 찾기" className="min-h-12 w-full rounded-lg border border-slate-300 px-3 text-base" />
       </label>
-      <div className="-mx-4 mt-3 flex gap-1 overflow-x-auto px-4" role="tablist" aria-label="현장 단계">
+      <div className="-mx-4 mt-3 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="현장 단계">
         {TABS.map((x) => (
           <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} onClick={() => setTab(x.id)} className={`min-h-10 shrink-0 rounded-lg px-3 text-sm ${tab === x.id ? "bg-slate-900 text-white" : "bg-slate-100"}`}>
             {x.label} {logs ? logs.filter((l) => x.match(l.status)).length : ""}
@@ -113,7 +114,7 @@ export default function SitesList() {
             <Link href={`/admin/sites/${l.id}`} className="flex items-center justify-between gap-3 py-4">
               <span>
                 <b className="block">{l.title}</b>
-                <span className="text-xs text-slate-500">{l.customer || "고객 미입력"} · {l.startDate ? `${l.startDate.slice(5).replace("-", "/")}~${(l.endDate || l.startDate).slice(5).replace("-", "/")}` : "날짜 미정"} · 소식 {l.entryCount}개</span>
+                <span className="text-xs text-slate-500">{l.customer || "고객 미입력"} · {l.startDate ? `${l.startDate.slice(5).replace("-", "/")}~${(l.endDate || l.startDate).slice(5).replace("-", "/")}` : "날짜 미정"} · 소식 {l.entryCount}개{l.status !== "done" && l.endDate && l.endDate < todayKey ? <span className="font-semibold text-[#c2410c]"> · 예정일 지남</span> : null}</span>
                 <span className="block text-xs text-slate-500">{l.crewName ? `${l.crewName} 팀장 · ` : <span className="font-semibold text-[#c2410c]">팀장 미정 · </span>}공정 {(l.checklist ?? []).filter((c) => c.done).length}/{(l.checklist ?? []).length}</span>
               </span>
               <span className={`shrink-0 rounded px-2 py-1 text-xs font-semibold ${l.status === "done" ? "bg-slate-200" : l.status === "working" ? "bg-[#23392f] text-white" : "bg-amber-100"}`}>{STATUS[l.status]}</span>

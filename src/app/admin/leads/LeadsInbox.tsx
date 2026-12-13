@@ -168,7 +168,7 @@ export default function LeadsInbox({ base = "/admin" }: { base?: string }) {
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="지역·이름·전화번호·메모로 찾기" className={input} />
       </label>
 
-      <div className="-mx-4 mt-3 flex gap-1 overflow-x-auto px-4" role="tablist" aria-label="상담 단계">
+      <div className="-mx-4 mt-3 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="상담 단계">
         {TABS.map((x) => {
           const c = (leads ?? []).filter((l) => x.match(l.status)).length;
           return (

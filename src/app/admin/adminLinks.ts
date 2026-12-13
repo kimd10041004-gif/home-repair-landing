@@ -31,7 +31,11 @@ export const MORE_GROUPS: MoreGroup[] = [
   },
   {
     title: "업체",
-    links: [{ href: "/admin/partners", label: "업체 계정·일감", desc: "업체 로그인 계정, 업체가 넣은 현장" }],
+    note: "두 곳으로 나뉘어 있어요. 합치는 안을 따로 드려요.",
+    links: [
+      { href: "/admin/partners", label: "업체 계정·일감", desc: "업체 로그인 계정, 업체가 넣은 현장" },
+      { href: "https://dada-partner.vercel.app/ptn/", label: "업체 분류·가입·월 정산서", desc: "업체용 사이트: 사업자 확인, 약관 서명, 정산서 확인", external: true },
+    ],
   },
   {
     title: "인건비·정산",

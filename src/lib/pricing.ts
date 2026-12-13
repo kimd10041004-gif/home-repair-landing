@@ -3,11 +3,13 @@
 // 견적서·계약서와 같은 숫자를 쓴다. 단가를 바꾸면 계약서 앱 catalog.js와 이 파일을 함께 고친다.
 // 모든 금액은 원(₩), 부가세 별도.
 //
-// 계산 방식도 견적서 템플릿을 따른다.
-//   아파트 전체: 평당 7만 × 평 + 기본 진입비 + 폐기물 2.5톤(32평 2대 기준, 평수 비례) + 보양
-//   욕실만: 욕실 전체 철거(폐기물 포함) + 진입비 + 보양
-//   원룸: 1식 + 진입비 / 오피스텔: 1식 + 진입비 + 보양
-//   상가 원상복구: 평당 단가(폐기물 포함) × 전용평 + 진입비 + 보양
+// 계산 방식은 사장님이 실제로 보내는 견적서를 따른다(2026-12-12 용인 23평 견적 201만원과 같게 나온다).
+//   아파트 전체: 평당 7만 × 평 + 폐기물 1톤(17평당 1대꼴, 34평 실제 견적 2대) + 보양(엘리베이터 쓸 때만)
+//   욕실만: 욕실 전체 철거(폐기물 포함) + 보양(선택)
+//   원룸·오피스텔: 1식
+//   상가 원상복구: 평당 단가(폐기물 포함) × 전용평 + 출입구 보양
+//   기본 진입비 14만원: 항목 합계가 60만원 미만일 때만 (사장님 2026-12-12 "60만원 이상부터는 진입비 면제")
+//   항목 합계에서 첫 거래 특가 10% 할인 → 만원 미만 정리 (사장님 2026-12-12 "첫 거래 특가 할인 -10%", 2026-12-13 홈페이지에도 넣기로)
 //
 // 폐업 지원금 규칙 출처: 소상공인시장진흥공단 「희망리턴패키지」 점포철거비
 // (찾기쉬운 생활법령 정리, 2026-12 확인) — 전용 1평당 20만원 이내, 실제 철거비 한도,
@@ -56,7 +58,7 @@ export const P = {
   door: item("door", "도어 철거 (문틀 포함)", "set", 28_000),
   maru: item("maru", "바닥재 철거 (강마루)", "평", 28_000),
   baseboard: item("baseboard", "걸레받이 철거", "평", 1_800),
-  paper: item("paper", "도배·장판 철거", "평", 25_000),
+  paper: item("paper", "장판 철거", "평", 15_000, "실제 견적 기준"),
   entTile: item("entTile", "현관 타일 철거", "평", 45_000),
   // 확장
   expLiving: item("expLiving", "거실 확장", "식", 740_000, "1500×4000 미만"),
@@ -65,10 +67,15 @@ export const P = {
 
 export type PriceKey = keyof typeof P;
 
-/** 아파트 전체 철거 폐기물: 견적서 기본값(32평 → 2.5톤 2대)을 평수에 비례해 잡는다. 현장 확인 후 확정. */
+/** 아파트 전체 철거 폐기물: 1톤 차, 17평당 1대꼴(34평 실제 견적 1톤 2대). 현장 확인 후 확정. */
 export function aptWasteTrucks(pyeong: number): number {
-  return Math.max(1, Math.ceil(pyeong / 16));
+  return Math.max(1, Math.ceil(pyeong / 17));
 }
+
+/** 기본 진입비를 받지 않는 기준(항목 합계, 부가세·할인 전) */
+export const ENTRY_FREE_FROM = 600_000;
+/** 첫 거래 특가 할인율 */
+export const FIRST_DEAL_RATE = 0.1;
 
 export const VAT_RATE = 0.1;
 
@@ -96,7 +103,7 @@ export function subsidyCap(when: ClosingWhen): number {
 /** 지원 예상액 = min(전용평 × 20만원, 폐업일별 한도, 실제 철거 공급가액). 부가세 제외. */
 export function estimateSubsidy(pyeong: number, supply: number, when: ClosingWhen): number {
   const cap = subsidyCap(when);
-  if (cap <= 0 || pyeong <= 0) return 0;
+  if (cap <= 0 || !(pyeong > 0) || !(supply > 0)) return 0;
   return Math.max(0, Math.min(Math.round(pyeong * SUBSIDY.perPyeong), cap, supply));
 }
 
@@ -142,6 +149,11 @@ export type QuoteResult = {
   ready: boolean;
   lines: QuoteLine[];
   notes: string[];
+  /** 항목 합계(할인 전) */
+  gross: number;
+  /** 첫 거래 특가 10% 할인 + 만원 미만 정리 */
+  discount: number;
+  /** 공급가액(할인 후, 부가세 별도) */
   supply: number;
   vat: number;
   total: number;
@@ -177,10 +189,7 @@ export function calcQuote(q: QuoteInput): QuoteResult {
         if (n > 0) lines.push(line(P[k], n));
       }
       ready = lines.length > 0;
-      if (ready) {
-        lines.push(line(P.entry, 1));
-        lines.push(line(P.waste1, 1, "1톤 1대 · 양 보고 확정"));
-      }
+      if (ready) lines.push(line(P.waste1, 1, "1톤 1대 · 양 보고 확정"));
     } else {
       const base = q.storeType === "food" ? P.food : q.storeType === "office" ? P.office : P.storeFull;
       if (q.storePy > 0) {
@@ -190,10 +199,9 @@ export function calcQuote(q: QuoteInput): QuoteResult {
           const n = q.storeAdds[k] ?? 0;
           if (n > 0) lines.push(line(P[k], n));
         }
-        lines.push(line(P.entry, 1));
-        lines.push(line(P.guard, 1, "출입구·공용부"));
       }
     }
+    if (ready && q.elevator) lines.push(line(P.guard, 1, "출입구·공용부"));
     notes.push("원상복구 평당 단가에는 폐기물 반출·처리가 들어 있습니다.");
     notes.push("임대차 계약상 원상복구 범위 밖 시설, 도장·바닥재 같은 마감 공사는 빠져 있어요.");
     if (q.storeType === "food") notes.push("음식점은 평당 단가가 지원 기준(20만원)보다 높아, 차액은 직접 부담하게 됩니다.");
@@ -207,18 +215,15 @@ export function calcQuote(q: QuoteInput): QuoteResult {
         lines.push(line(P.aptFull, q.homePy));
         adds(["bath", "wp1", "wp2", "ptrap", "expLiving", "expRoom"]);
         const trucks = aptWasteTrucks(q.homePy);
-        lines.push(line(P.waste25, trucks, `2.5톤 ${trucks}대 예상 · 양 보고 확정`));
+        lines.push(line(P.waste1, trucks, `1톤 ${trucks}대 예상 · 17평당 1대꼴, 양 보고 확정`));
         wasteAdded = true;
-        lines.push(line(P.entry, 1));
       }
     } else if (q.homeType === "oneroom") {
       ready = true;
       lines.push(line(P.orFull, 1));
-      lines.push(line(P.entry, 1));
     } else if (q.homeType === "officetel") {
       ready = true;
       lines.push(line(P.otFull, 1));
-      lines.push(line(P.entry, 1));
     } else {
       adds(HOME_ADD_KEYS);
       ready = lines.length > 0;
@@ -228,28 +233,40 @@ export function calcQuote(q: QuoteInput): QuoteResult {
           lines.push(line(P.waste1, 1, "1톤 1대 · 양 보고 확정"));
           wasteAdded = true;
         }
-        lines.push(line(P.entry, 1));
       }
     }
     if (ready && q.elevator && q.homeType !== "oneroom") lines.push(line(P.guard, 1, "공용부"));
     if (wasteAdded) notes.push(`폐기물은 차량 단위 실비입니다. 1톤 ${manwon(P.waste1.price)} · 2.5톤 ${manwon(P.waste25.price)} · 5톤 ${manwon(P.waste5.price)}.`);
     notes.push("욕실 전체 철거와 원룸·오피스텔 1식에는 폐기물 처리가 들어 있습니다.");
-    notes.push("사다리차와 관리사무소 신고·입주민 동의서는 고객님이 준비해 주세요.");
+    notes.push("엘리베이터가 없으면 층수를 보고 사다리차를 다다철거가 불러요. 비용은 따로 말씀드려요.");
+    notes.push("관리사무소 신고·입주민 동의서는 고객님이 준비해 주세요.");
   }
   notes.push("석면 자재가 나오면 해체·처리비는 따로 협의합니다.");
 
-  const supply = lines.reduce((s, l) => s + l.amount, 0);
+  if (ready) {
+    const pre = lines.reduce((s, l) => s + l.amount, 0);
+    if (pre < ENTRY_FREE_FROM) lines.push(line(P.entry, 1, "견적 60만원 미만일 때만 받아요"));
+    else lines.push({ key: "entry", label: P.entry.name, detail: "견적 60만원 이상이라 면제 · 원래 14만원", amount: 0 });
+  }
+  const gross = lines.reduce((s, l) => s + l.amount, 0);
+  let discount = Math.round(gross * FIRST_DEAL_RATE);
+  const cut = (gross - discount) % 10_000;
+  discount += cut;
+  const supply = gross - discount;
   const vat = Math.round(supply * VAT_RATE);
   const total = supply + vat;
   const subsidy = q.kind === "store" && q.closing && q.storeType !== "partial" ? estimateSubsidy(q.storePy, supply, q.closingWhen) : 0;
-  return { ready, lines, notes, supply, vat, total, subsidy, pay: Math.max(0, total - subsidy) };
+  return { ready, lines, notes, gross, discount, supply, vat, total, subsidy, pay: Math.max(0, total - subsidy) };
 }
 
 /** 카톡·상담 신청에 붙이는 견적 요약 글 */
 export function quoteSummary(q: QuoteInput, r: QuoteResult): string {
   const head = q.kind === "store" ? "[다다철거 상가 철거 예상 견적]" : "[다다철거 집 철거 예상 견적]";
   const rows = r.lines.map((l) => `- ${l.label}${l.detail ? ` (${l.detail})` : ""}: ${won(l.amount)}`);
-  const tail = [`공급가 ${won(r.supply)} + 부가세 ${won(r.vat)} = ${won(r.total)}`];
+  const tail = [
+    `항목 합계 ${won(r.gross)} − 첫 거래 특가 10% 할인 ${won(r.discount)} (만원 미만 정리 포함)`,
+    `합계 ${won(r.supply)} (부가세 별도) · 부가세 포함 ${won(r.total)}`,
+  ];
   if (r.subsidy > 0) tail.push(`폐업 지원금 예상 −${won(r.subsidy)} → 실부담 예상 ${won(r.pay)}`);
   return [head, ...rows, ...tail].join("\n");
 }

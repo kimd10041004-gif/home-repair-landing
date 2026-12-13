@@ -1,7 +1,5 @@
-import DemolitionHome from "@/components/DemolitionHome";
+import V9Home from "@/components/v9/V9Home";
 import { SITE } from "@/lib/constants";
-import "./dada.css";
-import "./dada-tools.css";
 
 export default function HomePage() {
   const websiteJsonLd = {
@@ -17,6 +15,6 @@ export default function HomePage() {
 
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd).replace(/</g, "\\u003c") }} />
-    <DemolitionHome />
+    <V9Home />
   </>;
 }

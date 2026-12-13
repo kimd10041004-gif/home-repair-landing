@@ -3,6 +3,7 @@ import Link from "next/link";
 import { SITE } from "@/lib/constants";
 import { P } from "@/lib/pricing";
 import { PartnerBoard, PartnerApply } from "@/components/v9/Partners";
+import Merits from "@/components/v9/Merits";
 
 // 업체(고객사) 전용 안내 (2026-12-13). 업체 계정(/partners/login·app)은 계약서 DB의 partner_* 함수로 동작한다.
 // 화면 설명은 실제로 있는 기능만 적는다.
@@ -51,13 +52,23 @@ export default function PartnersPage() {
           <a className="btn line" href={SITE.kakaoUrl} target="_blank" rel="noopener noreferrer">카톡으로 먼저 문의 ↗</a>
         </div>
         <p className="p-login"><Link href="/partners/login">업체 로그인</Link> · <Link href="/partners/demo">업체 계정 화면 미리 보기</Link></p>
-        <ul className="p-facts">
-          <li><b>모든 현장 10% 할인</b><span>첫 현장만이 아니라 맡기시는 현장마다</span></li>
-          <li><b>{manwon(600000)} 이상 진입비 없음</b><span>원래 기본 진입비 {manwon(P.entry.price)}</span></li>
-          <li><b>공개 단가표 기준</b><span>부가세 별도 · 홈페이지와 같은 단가</span></li>
-          <li><b>보양·폐기물 직접</b><span>엘리베이터·복도 보양, 반출·처리까지</span></li>
-        </ul>
       </div></section>
+
+      <Merits
+        eyebrow="업체가 받는 것"
+        title={<>업체 계정으로 맡기면<br />현장마다 이렇게 달라요</>}
+        lede="업체 계정과 견적서에 그대로 들어가는 조건이에요."
+        items={[
+          { k: "10%", b: "모든 현장 할인", s: "첫 현장만이 아니라 매번" },
+          { k: "0원", b: "진입비", s: `60만원 이상이면 면제 (원래 ${manwon(P.entry.price)})` },
+          { k: "바로", b: "예상 금액", s: "주소·평수만 넣으면 계산돼요" },
+          { k: "직접", b: "보양·폐기물·사다리차", s: "업체는 현장만 알려 주세요" },
+          { k: "링크", b: "현장 일지 공유", s: "업체 고객에게 그대로 전달" },
+          { k: "5%", b: "소개 수수료", s: "공사금액(부가세 포함) 기준" },
+        ]}
+        exampleTitle="예시 · 아파트 32평 전체 철거 (업체)"
+        exampleNote="업체는 이 10%가 현장마다 · 추가 항목은 따로 더해져요"
+      />
 
       <section><div className="wrap">
         <p className="eyebrow">이런 업체가 함께해요</p>

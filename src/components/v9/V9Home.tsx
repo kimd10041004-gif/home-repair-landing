@@ -3,6 +3,7 @@ import { SITE } from "@/lib/constants";
 import { P, PRICE_SHEET_DATE, manwon } from "@/lib/pricing";
 import Mark, { Check, Chevron } from "./Mark";
 import { Compare, PaperExample, PhoneLog, Prep, PriceBoard, Rail, Videos } from "./Widgets";
+import Merits from "./Merits";
 
 const IMG = "/demolition-support/img";
 
@@ -52,6 +53,22 @@ export default function V9Home() {
         <Compare framed before={`${IMG}/living-before.jpg`} after={`${IMG}/living-after.jpg`} altBefore="다다철거가 작업하기 전 거실" altAfter="다다철거가 마루와 몰딩을 걷어낸 뒤 거실"
           caption={<>실제 다다철거 현장 · 거실 마루·걸레받이·몰딩 철거<br /><small style={{ fontWeight: 500, opacity: .85 }}>가운데를 밀어서 비교해 보세요</small></>} />
       </div></section>
+
+      <Merits
+        eyebrow="다다철거를 고르면"
+        title={<>견적서에서 바로 보이는<br />다다의 조건</>}
+        lede="견적서·계약서에 그대로 들어가는 조건이에요."
+        items={[
+          { k: "10%", b: "첫 거래 할인", s: "항목 합계에서 바로 빼요" },
+          { k: "0원", b: "진입비", s: `60만원 이상이면 면제 (원래 ${manwon(P.entry.price)})` },
+          { k: "공개", b: "단가표 그대로", s: "계약서에 적은 금액만 받아요" },
+          { k: "직접", b: "폐기물·보양", s: "반출·처리, 복도 보양까지 다다가" },
+          { k: "전자", b: "휴대폰 계약", s: "본인 확인 뒤 서명, 앱 설치 없이" },
+          { k: "링크", b: "현장 일지", s: "전후 사진·완료 확인서를 한 링크로" },
+        ]}
+        exampleTitle="예시 · 아파트 32평 전체 철거"
+        exampleNote="엘리베이터 있는 첫 거래 기준 · 추가 항목은 따로 더해져요"
+      />
 
       <section id="prices" style={{ paddingTop: 24 }}><div className="wrap split">
         <div><p className="eyebrow">단가 한눈에</p><h2 className="h2">숨은 비용 없이<br />단가부터 보여드려요</h2><p className="lede">견적서와 계약서에 쓰는 단가표 그대로예요. 폐기물이 들어 있는지도 같이 적었어요.</p><Link className="link" href="/calculator#prices">전체 단가표 보기 →</Link></div>

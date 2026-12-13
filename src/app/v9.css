@@ -672,3 +672,24 @@ body:has(.v9-calcbar) .v9-bottom{display:none}
 .v9 .plogin{max-width:420px;padding-top:24px}
 @media(max-width:420px){.v9 .pseg.four{grid-template-columns:1fr 1fr}}
 .v9 .p-login{margin:10px 0 0;font-size:14px;color:var(--muted)}.v9 .p-login a{text-decoration:underline}
+/* 다다 이점 한눈에(홈·업체 전용) */
+.v9 .merits .mgrid{display:grid;gap:14px;margin-top:22px}
+.v9 .merits .mlist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.v9 .merits .mlist li{padding:18px 16px;display:grid;gap:6px;align-content:start}
+.v9 .merits .mlist i{font-style:normal;font-weight:900;font-size:34px;line-height:1;letter-spacing:-.02em;color:var(--brand)}
+.v9 .merits .mlist b{font-size:16px}
+.v9 .merits .mlist span{color:var(--muted);font-size:13px;line-height:1.5}
+.v9 .merits .mex{padding:18px}
+.v9 .merits .mex-t{margin:0 0 10px;font-weight:700}
+.v9 .merits .mex dl{margin:0;display:grid;gap:6px;font-size:15px}
+.v9 .merits .mex dl div{display:flex;justify-content:space-between;gap:10px}
+.v9 .merits .mex dt{color:var(--muted)}
+.v9 .merits .mex dd{margin:0;text-align:right}
+.v9 .merits .mex dd small{display:block;color:var(--muted);font-size:12px}
+.v9 .merits .mex .minus dd{color:var(--accent);font-weight:700}
+.v9 .merits .mex .sub{padding-top:6px;border-top:1px dashed var(--line)}
+.v9 .merits .mex dt small{margin-left:4px;font-size:12px}
+.v9 .merits .mex .tot{margin-top:4px;padding-top:8px;border-top:1px solid var(--line);font-size:18px;font-weight:800}
+.v9 .merits .mex .tot dd{color:var(--brand)}
+.v9 .merits .mex-n{margin:10px 0 0;color:var(--muted);font-size:12px}
+@media(min-width:900px){.v9 .merits .mgrid{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start}.v9 .merits .mlist{grid-template-columns:repeat(3,minmax(0,1fr))}.v9 .merits .mex{position:sticky;top:96px}}

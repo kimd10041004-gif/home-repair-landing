@@ -333,5 +333,4 @@ grant execute on function
   public.pa_job_list(text), public.pa_job_update(text, text, jsonb)
   to anon;
 
-insert into public.partner_admin_keys(key_hash, label)
-values ('a55203f9d363b497b40db1bc195d0734bae7394c98ebef5785009c562a335028', 'homepage-server 2026-12-13');
+-- 관리 키 해시는 적용할 때 따로 넣는다(저장소에 두지 않음).

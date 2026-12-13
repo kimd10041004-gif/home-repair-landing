@@ -54,7 +54,7 @@ export default function V9Header() {
           {go("/#contract", "전자 계약", <small>휴대폰 서명</small>)}
           {go("/site/sample", "현장 일지", <small>예시 화면</small>)}
           {go("/about", "회사 소개", <small />)}
-          {go("/estimate", "상담 준비 안내", <small />)}
+          {go("/estimate", "상담하기", <small />)}
           <div className="sheet-cta">
             <a className="btn kakao" href={SITE.kakaoUrl} target="_blank" rel="noopener noreferrer">카카오톡으로 사진 보내기</a>
             <a className="btn line" href={`tel:${SITE.phone}`}>전화 {SITE.phone}</a>

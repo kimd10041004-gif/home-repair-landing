@@ -28,7 +28,7 @@ export default function V9Home() {
       <section className="dstats" aria-label="다다철거 한눈에"><div className="wrap">
         <div><b>{PRICE_SHEET_DATE.replace(/ /g, "").replace(/\.$/, "")}</b><span>공개한 단가표 기준일</span></div>
         <div><b>첫 거래 10%</b><span>특가 할인 적용</span></div>
-        <div><b>최대 600만원</b><span>폐업 지원금 같이 계산</span></div>
+        <div><b>최대 600만원</b><span>폐업 지원금 한도 · 2026년 접수 마감</span></div>
         <div><b>휴대폰 계약</b><span>본인 확인 뒤 서명</span></div>
       </div></section>
 

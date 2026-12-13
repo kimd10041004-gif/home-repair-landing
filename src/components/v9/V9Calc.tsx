@@ -10,13 +10,13 @@ import { priceText } from "./priceText";
 type Kind = "store" | "home" | "part";
 type When = ClosingWhen | "no";
 const TYPES: Record<Kind, [string, string, string][]> = {
-  store: [["store", "매장 · 카페 · 학원", `평당 ${manwon(P.storeFull.price)} · 폐기물 포함`], ["food", "음식점", `평당 ${manwon(P.food.price)} · 주방·덕트·후드 포함`], ["office", "사무실", `평당 ${manwon(P.office.price)} · 칸막이·천장·바닥재`]],
+  store: [["store", "매장 · 카페", `평당 ${manwon(P.storeFull.price)} · 폐기물 포함`], ["food", "음식점", `평당 ${manwon(P.food.price)} · 주방·덕트·후드 포함`], ["office", "사무실 · 학원", `평당 ${manwon(P.office.price)} · 칸막이·천장·바닥재`]],
   home: [["apartment", "아파트 · 빌라 전체", `평당 ${manwon(P.aptFull.price)} · 폐기물 따로`], ["oneroom", "원룸 전체", `8평 이하 · ${manwon(P.orFull.price)} · 폐기물 포함`], ["officetel", "오피스텔 전체", `10평 내외 · ${manwon(P.otFull.price)} · 폐기물 포함`]],
   part: [["homePart", "집 일부", "욕실·주방·수납·바닥·문·확장"], ["storePart", "가게 일부", "칸막이·천장·바닥·간판·덕트"]],
 };
 const KIND_LABEL: Record<Kind, string> = { store: "가게", home: "집 전체", part: "일부" };
 const SIZES: Record<"store" | "home", [number, string, string][]> = {
-  store: [[10, "10평 안팎", "작은 매장"], [20, "20평 안팎", "카페·학원"], [30, "30평 안팎", "음식점·사무실"], [50, "50평 이상", "큰 매장"]],
+  store: [[10, "10평 안팎", "작은 매장"], [20, "20평 안팎", "카페·작은 학원"], [30, "30평 안팎", "음식점·사무실"], [50, "50평 이상", "큰 매장"]],
   home: [[18, "18평 안팎", ""], [25, "25평 안팎", ""], [32, "32평 안팎", ""], [45, "45평 이상", ""]],
 };
 const ADDS: Record<string, PriceKey[]> = {
@@ -150,13 +150,13 @@ export default function V9Calc({ initial }: { initial?: Kind }) {
             </span>
           </div>))}
         </div>
-        {(type === "apartment" || type === "homePart") && <label className="toggle"><input type="checkbox" checked={ev} onChange={(e) => setEv(e.target.checked)} /> 엘리베이터·복도 보양이 필요해요 <small style={{ color: "var(--muted)", fontWeight: 500, marginLeft: "auto" }}>{manwon(P.guard.price)}</small></label>}
+        {type !== "oneroom" && type !== "officetel" && <label className="toggle"><input type="checkbox" checked={ev} onChange={(e) => setEv(e.target.checked)} /> {kind === "home" || type === "homePart" ? "엘리베이터·복도 보양이 필요해요" : "출입구·복도 등 공용부 보양이 필요해요"} <small style={{ color: "var(--muted)", fontWeight: 500, marginLeft: "auto" }}>{manwon(P.guard.price)}</small></label>}
         <button type="button" className="btn dark next" onClick={next} disabled={kind === "part" && !r.ready}>{kind === "part" && !r.ready ? "항목을 하나 골라 주세요" : "다음"}</button>
       </div>}
 
       {cur === "close" && <div>
         <h1 className="q">폐업하면서 철거하시나요?</h1>
-        <p className="q-sub">폐업이면 철거비 일부를 공단에서 지원받을 수 있어요. 지원금은 부가세를 뺀 철거비까지만 나와요.</p>
+        <p className="q-sub">폐업이면 철거비 일부를 공단에서 지원받을 수 있어요. 지원금은 부가세를 뺀 철거비까지만 나와요. 2026년 신규 접수는 10월 21일에 마감됐어요.</p>
         <div className="opts">{WHEN.map(([k, b, c]) => <button key={k} type="button" className="opt" aria-pressed={when === k} onClick={() => { setWhen(k); setStep(ix("close") + 1); }}><b>{b}</b><small>{c ? `지원 최대 ${manwon(c)} · 전용 1평당 20만원` : k === "old" ? "이 지원 대상이 아니에요" : "지원금 없이 계산해요"}</small><Arrow /></button>)}</div>
         <a className="link" href="/demolition-support">지원 기준 자세히 →</a>
       </div>}
@@ -168,7 +168,7 @@ export default function V9Calc({ initial }: { initial?: Kind }) {
           <small>{r.subsidy ? "지원금 빼고 실제 부담 예상 (부가세 포함)" : "예상 합계 (부가세 별도)"}</small>
           <div className="n">{won(r.subsidy ? r.pay : r.supply)}</div>
           {r.subsidy
-            ? <><div className="res-sub"><div><small>철거비 합계 (부가세 포함)</small><b>{won(r.total)}</b></div><div><small>폐업 지원금 예상</small><b>−{won(r.subsidy)}</b></div></div><p>지원금은 {+py.toFixed(1)}평 × 20만원{py * 2e5 > cap ? ", 한도 적용" : ""} 기준이에요. 실제 지급액은 공단 심사로 정해져요.</p></>
+            ? <><div className="res-sub"><div><small>철거비 합계 (부가세 포함)</small><b>{won(r.total)}</b></div><div><small>폐업 지원금 예상</small><b>−{won(r.subsidy)}</b></div></div><p>지원금은 {+py.toFixed(1)}평 × 20만원{r.subsidy < Math.min(py * 2e5, cap) ? "이지만 부가세를 뺀 철거비까지만 나와서" : py * 2e5 > cap ? "이지만 한도가 있어서" : " 기준으로"} {won(r.subsidy)}이에요. 실제 지급액은 공단 심사로 정해져요.</p><p className="sub-note">철거비는 먼저 내시고, 공사 뒤 공사내역서·세금계산서·이체 증빙·전후 사진으로 정산하면 지원금이 나와요. 2026년 신규 접수는 10월 21일에 마감돼서, 새로 신청하시려면 다음 공고를 확인해야 해요.</p></>
             : <p>첫 거래 특가 10% 할인 적용 · 부가세 포함하면 {won(r.total)}</p>}
         </div>
         <div className="paper rq">

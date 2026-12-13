@@ -504,3 +504,34 @@ body:has(.v9-calcbar) .v9-bottom{display:none}
 .v9 .legacy-v9>summary{font-weight:700;cursor:pointer;min-height:48px;display:flex;align-items:center;color:var(--muted)}
 .v9 .legacy-v9 .dada-legacy-chat{margin-top:12px;color:#0f172a}
 .v9 .wiz-top,.v9 #calc-top{scroll-margin-top:76px}
+/* 현장 일지(고객용·예시)를 새 디자인 색으로 */
+.dada-home.field-log-page{--paper:#0d0d0d;--white:#171717;--ink:#f4f1ea;--muted:#a8a8a8;--line:#2b2b2b;--accent:#ff7d4a;--orange:#ff7d4a;font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color-scheme:dark}
+.dada-home.field-log-page .fl-sample{background:#e85c2c;color:#fff;font-weight:600}
+.dada-home.field-log-page .fl-head h1{font-weight:800;letter-spacing:-.035em}
+.dada-home.field-log-page .fl-status{background:#171717;color:#f4f1ea;border:1px solid #2b2b2b;border-radius:16px}
+.dada-home.field-log-page .fl-status span,.dada-home.field-log-page .fl-steps{color:#a8a8a8}
+.dada-home.field-log-page .fl-steps span.on{color:#f4f1ea}
+.dada-home.field-log-page .fl-bar{background:#2b2b2b;border-radius:4px;overflow:hidden}
+.dada-home.field-log-page .fl-bar i{background:#e85c2c}
+.dada-home.field-log-page .fl-section>h2,.dada-home.field-log-page .fl-cert h2{font-weight:800;letter-spacing:-.03em}
+.dada-home.field-log-page .fl-check i{border-color:#555;color:#fff;border-radius:6px}
+.dada-home.field-log-page .fl-check li.is-done i{background:#e85c2c;border-color:#e85c2c}
+.dada-home.field-log-page .fl-plan em{border-color:#3a3a3a;border-radius:999px}
+.dada-home.field-log-page .fl-plan li.is-done em{background:#1f1f1f;border-color:#3a3a3a}
+.dada-home.field-log-page .fl-plan li.is-today em{background:#e85c2c;color:#fff;border-color:#e85c2c}
+.dada-home.field-log-page .fl-photos a{background:#222;border-radius:10px}
+.dada-home.field-log-page .fl-photos small{background:#000c;color:#fff}
+.dada-home.field-log-page .fl-cert{border:1px solid #3a3a3a;border-radius:16px;background:#171717}
+.dada-home.field-log-page .fl-cert .fl-sign{border-top-color:#3a3a3a}
+.dada-home.field-log-page .fl-newcount{background:#2a1a12;border-left-color:#e85c2c}
+.dada-home.field-log-page .fl-entry.is-new b::after{background:#e85c2c}
+.dada-home.field-log-page .primary-button{background:#e85c2c;border-color:#e85c2c;color:#fff;border-radius:14px}
+.dada-home.field-log-page .text-link{border-bottom-color:#3a3a3a}
+.fl-bottom{background:#0d0d0d!important;border-top-color:#2b2b2b!important}
+.fl-bottom a{color:#f4f1ea!important;border-color:#3a3a3a!important;border-radius:14px}
+.fl-bottom a:last-child{background:#fee500!important;color:#191600!important;border-color:#fee500!important}
+@media print{.dada-home.field-log-page{--paper:#fff;--white:#fff;--ink:#000;--muted:#333;--line:#999;background:#fff;color:#000}.dada-home.field-log-page .fl-cert{background:#fff;border-color:#000}}
+.v9 .res-big .sub-note{border-top:1px solid #333;padding-top:10px;margin-top:12px;font-size:13px}
+/* 휴대폰 메뉴: 화면 전체를 덮고 뒤 화면은 스크롤 막기 */
+.v9 .sheet{min-height:calc(100dvh - 61px);max-height:calc(100dvh - 61px);background:var(--bg)}
+@media(max-width:899px){html:has(.v9-head .sheet:not([hidden])),body:has(.v9-head .sheet:not([hidden])){overflow:hidden}}

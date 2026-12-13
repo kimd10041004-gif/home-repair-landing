@@ -103,7 +103,7 @@ export function subsidyCap(when: ClosingWhen): number {
 /** 지원 예상액 = min(전용평 × 20만원, 폐업일별 한도, 실제 철거 공급가액). 부가세 제외. */
 export function estimateSubsidy(pyeong: number, supply: number, when: ClosingWhen): number {
   const cap = subsidyCap(when);
-  if (cap <= 0 || pyeong <= 0) return 0;
+  if (cap <= 0 || !(pyeong > 0) || !(supply > 0)) return 0;
   return Math.max(0, Math.min(Math.round(pyeong * SUBSIDY.perPyeong), cap, supply));
 }
 
@@ -199,9 +199,9 @@ export function calcQuote(q: QuoteInput): QuoteResult {
           const n = q.storeAdds[k] ?? 0;
           if (n > 0) lines.push(line(P[k], n));
         }
-        lines.push(line(P.guard, 1, "출입구·공용부"));
       }
     }
+    if (ready && q.elevator) lines.push(line(P.guard, 1, "출입구·공용부"));
     notes.push("원상복구 평당 단가에는 폐기물 반출·처리가 들어 있습니다.");
     notes.push("임대차 계약상 원상복구 범위 밖 시설, 도장·바닥재 같은 마감 공사는 빠져 있어요.");
     if (q.storeType === "food") notes.push("음식점은 평당 단가가 지원 기준(20만원)보다 높아, 차액은 직접 부담하게 됩니다.");

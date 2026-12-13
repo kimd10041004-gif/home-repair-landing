@@ -52,7 +52,7 @@ export default async function CalculatorPage({ searchParams }: { searchParams: P
       <section id="check" style={{ paddingTop: 8 }}><div className="wrap narrow">
         <p className="eyebrow">폐업 지원금</p>
         <h2 className="h2">지원금 대상인지 1분 확인</h2>
-        <p className="lede">점포철거비는 신청한 사람만 받아요. 평당 20만원, 2025년 7월 11일 이후 폐업이면 최대 600만원까지. 부가세는 지원에서 빠져요.</p>
+        <p className="lede">점포철거비는 신청한 사람만 받아요. 평당 20만원, 2025년 7월 11일 이후 폐업이면 최대 600만원까지. 부가세는 지원에서 빠져요. 2026년 신규 접수는 10월 21일에 마감됐어요.</p>
         <div className="dada-home" style={{ marginTop: 18, borderRadius: 16, overflow: "hidden" }}><SubsidyCheck /></div>
         <a className="link" href="/demolition-support">지원 제도 자세히 보기 →</a>
       </div></section>

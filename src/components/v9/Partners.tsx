@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import Mark from "./Mark";
 
-/* 업체 계정 첫 화면 예시 (시안). 실제 업체 데이터가 아니라 화면 설명용 예시. */
+/* 업체 계정 첫 화면 예시. 실제 업체 데이터가 아니라 화면 설명용 예시. */
 type Row = { name: string; kind: string; state: string; tone: "wait" | "go" | "done"; next: string; amount: string };
 const ROWS: Record<"now" | "wait" | "done", Row[]> = {
   now: [
@@ -11,11 +11,11 @@ const ROWS: Record<"now" | "wait" | "done", Row[]> = {
     { name: "예시 · ○○동 카페 18평", kind: "매장 원상복구", state: "내일 착수", tone: "go", next: "공용부 보양 포함", amount: "계약 완료" },
   ],
   wait: [
-    { name: "예시 · ○○빌라 욕실 1칸", kind: "부분 철거", state: "견적 승인 대기", tone: "wait", next: "담당자 승인 필요", amount: "견적서 도착" },
+    { name: "예시 · ○○빌라 욕실 1칸", kind: "부분 철거", state: "견적 도착", tone: "wait", next: "견적 금액 확인", amount: "견적 보냄" },
     { name: "예시 · ○○오피스텔 원룸", kind: "집 전체 철거", state: "서명 대기", tone: "wait", next: "업체 대표 서명 필요", amount: "계약서 도착" },
   ],
   done: [
-    { name: "예시 · ○○상가 1층 40평", kind: "매장 원상복구", state: "완료", tone: "done", next: "완료 확인서·전후 사진", amount: "입금 확인" },
+    { name: "예시 · ○○상가 1층 40평", kind: "매장 원상복구", state: "완료", tone: "done", next: "완료 확인서·전후 사진", amount: "완료" },
   ],
 };
 const TABS = [["now", "진행 중"], ["wait", "내 차례"], ["done", "끝난 현장"]] as const;
@@ -40,7 +40,7 @@ export function PartnerBoard() {
             <p>{r.kind} · {r.next}</p>
             <div className="pb-act">
               <span>{r.amount}</span>
-              {r.tone === "wait" && <span className="pb-btn">{r.state === "서명 대기" ? "계약서 열기" : "견적 승인하기"}</span>}
+              {r.tone === "wait" && <span className="pb-btn">{r.state === "서명 대기" ? "계약서 열기" : "견적 보기"}</span>}
               {r.tone === "go" && <span className="pb-link">현장 일지 보기 →</span>}
               {r.tone === "done" && <span className="pb-link">서류 받기 →</span>}
             </div>

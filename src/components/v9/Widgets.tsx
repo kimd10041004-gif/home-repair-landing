@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useSyncExternalStore } from "react";
-import { P, type PriceKey, calcQuote, manwon, won, type QuoteInput } from "@/lib/pricing";
+import { P, type PriceKey, calcQuote, won, type QuoteInput } from "@/lib/pricing";
 import { fieldVideos } from "@/lib/field-videos";
 import Mark, { Check } from "./Mark";
 
@@ -23,8 +23,7 @@ export function Compare({ before, after, altBefore, altAfter, caption, framed = 
   );
 }
 
-const UNIT: Record<string, string> = { 평: "평당", 칸: "칸당", m: "m당", 자: "자당", set: "개당", 개: "개당", 대: "대당", 식: "", 현장: "" };
-export const priceText = (k: PriceKey) => `${UNIT[P[k].unit] ? UNIT[P[k].unit] + " " : ""}${manwon(P[k].price)}`;
+import { priceText } from "./priceText";
 
 /* 단가 한눈에 */
 const BOARD: Record<string, [PriceKey, string][]> = {

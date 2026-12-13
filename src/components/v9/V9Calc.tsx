@@ -5,7 +5,7 @@ import { SITE } from "@/lib/constants";
 import { P, type PriceKey, type QuoteInput, type ClosingWhen, calcQuote, quoteSummary, manwon, won, PRICE_SHEET_DATE } from "@/lib/pricing";
 import LeadForm from "@/components/LeadForm";
 import Mark from "./Mark";
-import { priceText } from "./Widgets";
+import { priceText } from "./priceText";
 
 type Kind = "store" | "home" | "part";
 type When = ClosingWhen | "no";

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import V9Calc from "@/components/v9/V9Calc";
 import SubsidyCheck from "@/components/SubsidyCheck";
 import { P, PRICE_SHEET_DATE, type PriceKey } from "@/lib/pricing";
-import { priceText } from "@/components/v9/Widgets";
+import { priceText } from "@/components/v9/priceText";
 import "../dada.css";
 import "../dada-tools.css";
 

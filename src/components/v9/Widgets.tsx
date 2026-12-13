@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useSyncExternalStore } from "react";
+import Image from "next/image";
 import { P, type PriceKey, calcQuote, won, type QuoteInput } from "@/lib/pricing";
 import { fieldVideos } from "@/lib/field-videos";
 import Mark, { Check } from "./Mark";
@@ -163,25 +164,32 @@ export function Prep() {
   );
 }
 
-/* 현장 영상 (다다철거 YouTube 채널에서 실제 현장만 골라 둔 목록) */
+/* 현장 영상 (다다철거 YouTube 채널에서 실제 현장만 골라 둔 목록)
+   - 영상은 모두 세로(쇼츠)라 세로 칸으로 보여 준다.
+   - 미리보기 그림은 next/image(/_next/image, 같은 출처)로 받아 CSP img-src 'self'에 막히지 않게 한다.
+     YouTube 쇼츠 hqdefault는 4:3 그림 가운데에 세로 화면이 있어, 세로 칸에 꽉 채우면 실제 화면만 남는다.
+   - 누르면 그 자리에서 개인정보 보호 강화 모드(youtube-nocookie)로 재생하고, 안 되면 YouTube 앱/사이트로 연다. */
 export function Videos() {
   const [play, setPlay] = useState<string | null>(null);
   return (
-    <div className="cases-grid">
+    <div className="vgrid" role="list">
       {fieldVideos.map((v, i) => (
-        <article className="card case" key={v.id}>
-          <div className="vid" style={{ padding: 0, position: "relative" }}>
+        <article className="vcard" key={v.id} role="listitem">
+          <div className="vbox">
             {play === v.id
-              ? <iframe src={`https://www.youtube-nocookie.com/embed/${v.id}?autoplay=1&playsinline=1&rel=0&hl=ko`} title={`다다철거 — ${v.title}`} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0 }} />
-              : <button type="button" onClick={() => setPlay(v.id)} aria-label={`${v.title} 영상 재생`} style={{ position: "absolute", inset: 0, border: 0, padding: 0, background: `#111 url(https://i.ytimg.com/vi/${v.id}/hqdefault.jpg) center/cover`, display: "grid", placeItems: "center" }}>
-                  <span style={{ width: 64, height: 64, borderRadius: "50%", background: "var(--brand)", color: "#fff", display: "grid", placeItems: "center", fontSize: 22 }} aria-hidden="true">▶</span>
+              ? <iframe src={`https://www.youtube-nocookie.com/embed/${v.id}?autoplay=1&playsinline=1&rel=0&hl=ko`} title={`다다철거 — ${v.title}`} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+              : <button type="button" className="vposter" onClick={() => setPlay(v.id)} aria-label={`${v.title} 영상 재생`}>
+                  <Image src={`https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`} alt="" fill sizes="(min-width: 900px) 260px, 62vw" style={{ objectFit: "cover" }} />
+                  <span className="vshade" aria-hidden="true" />
+                  <span className="vplay" aria-hidden="true">▶</span>
+                  <span className="vtag" aria-hidden="true">현장 {String(i + 1).padStart(2, "0")}</span>
                 </button>}
           </div>
-          <div className="cb">
+          <div className="vtxt">
             <p className="cnum"><b>{String(i + 1).padStart(2, "0")}</b>{v.category}</p>
             <h3>{v.title}</h3>
-            <p style={{ color: "var(--muted)", fontSize: 14 }}>{v.description}</p>
-            <a className="link" href={`https://www.youtube.com/watch?v=${v.id}`} target="_blank" rel="noopener noreferrer">YouTube에서 보기 ↗</a>
+            <p className="vdesc">{v.description}</p>
+            <a className="link" href={`https://www.youtube.com/shorts/${v.id}`} target="_blank" rel="noopener noreferrer">YouTube에서 보기 ↗</a>
           </div>
         </article>
       ))}

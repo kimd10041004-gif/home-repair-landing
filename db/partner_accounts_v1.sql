@@ -114,14 +114,14 @@ declare lg text := lower(btrim(coalesce(p_login, ''))); u public.partner_users; 
 begin
   select * into u from public.partner_users where login = lg for update;
   if not found or not u.active then perform pg_sleep(0.4); return jsonb_build_object('error', 'BAD_PASS'); end if;
-  select * into o from public.partner_orgs where id = u.org_id;
-  if o.status <> 'active' then return jsonb_build_object('error', 'PAUSED'); end if;
   if u.locked_until is not null and u.locked_until > now() then return jsonb_build_object('error', 'LOCKED'); end if;
   if extensions.crypt(coalesce(p_pass, ''), u.pass_hash) <> u.pass_hash then
     if u.fail_count + 1 >= 10 then update public.partner_users set fail_count = 0, locked_until = now() + interval '15 minutes' where id = u.id;
     else update public.partner_users set fail_count = fail_count + 1 where id = u.id; end if;
     return jsonb_build_object('error', 'BAD_PASS');
   end if;
+  select * into o from public.partner_orgs where id = u.org_id;
+  if o.status <> 'active' then return jsonb_build_object('error', 'PAUSED'); end if;
   update public.partner_users set fail_count = 0, locked_until = null, last_login = now() where id = u.id;
   delete from public.partner_sessions where expires_at < now();
   tok := 'P.' || translate(encode(extensions.gen_random_bytes(32), 'base64'), '+/=', '-_');

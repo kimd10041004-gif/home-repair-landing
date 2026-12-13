@@ -1,6 +1,7 @@
 // 예시 화면(/admin-demo) 전용 가짜 데이터. 실제 손님·업체 정보가 아니다. 날짜는 오늘 기준으로 만든다.
 import type { Lead } from "@/lib/leadShared";
 import type { FieldCheckItem, FieldLog } from "@/lib/fieldLog";
+import type { PtnList, PtnPartner, PtnKind, Settle } from "@/lib/ptnShared";
 
 // fieldLog.ts는 서버 저장소 코드를 같이 불러오므로 체크리스트 기본값만 여기 둔다(같은 이름).
 const defaultChecklist = (): FieldCheckItem[] => ["엘리베이터·복도 보양", "철거 작업", "폐기물 반출", "현장 청소·정리", "철거 후 사진"].map((label, i) => ({ id: `c${i + 1}`, label, done: false }));
@@ -42,4 +43,41 @@ export function demoSites(): FieldLog[] {
     site("예시 정자동 욕실 철거", { startDate: ymd(2), endDate: ymd(2) }),
     site("예시 영통 원룸 철거", { startDate: ymd(-8), endDate: ymd(-7), status: "done", completedAt: ymd(-7), crewName: "예시팀장", checklist: defaultChecklist().map((c) => ({ ...c, done: true })) }),
   ];
+}
+
+// ── 업체 명부 예시 (가짜 업체) ──────────────────────────────────────────────
+
+const SETTLE: Record<PtnKind, Settle> = {
+  jobgiver: { mode: "fee", rate: 10, base: "공사금액(부가세 별도)", vat: "excl", close: "매월 말일", stmt: "다음 달 5일까지 정산서 발송", pay: "다음 달 20일, 주말·공휴일이면 다음 영업일 (공사대금은 현장마다 받고, 한 달 치 수수료를 모아 지급)", objectDays: 7 },
+  client: { mode: "discount", rate: 10, base: "견적 금액", vat: "excl", close: "매월 말일", stmt: "다음 달 5일까지 정산서 발송", pay: "다음 달 20일, 주말·공휴일이면 다음 영업일 (한 달 치 공사대금을 모아 다다에 입금)", objectDays: 7 },
+  subcon: { mode: "unit", rate: 0, base: "건별 합의 단가", vat: "excl", close: "매월 말일", stmt: "다음 달 5일까지 정산서 발송", pay: "다음 달 20일, 주말·공휴일이면 다음 영업일 (한 달 치 대금을 모아 다다가 지급)", objectDays: 7 },
+  referrer: { mode: "referral", rate: 5, base: "철거 공사금액(부가세 포함)", vat: "incl", close: "작업 착수일 기준", stmt: "지급 전 정산서 발송", pay: "착수일 1~10일은 다음 달 25일, 11일 이후는 다다음 달 25일", objectDays: 7 },
+};
+export const demoKinds = SETTLE;
+
+export function demoPartners(): PtnList {
+  const now = Date.now();
+  const iso = (d: number) => new Date(now - d * 864e5).toISOString();
+  const base = (id: string, kind: PtnKind, name: string, extra: Partial<PtnPartner>): PtnPartner => ({
+    id, kind, kindLabel: "", name, aliases: [], bizno: null, rep: null, phone: null, email: null, settle: SETTLE[kind], status: "invited",
+    joined_at: null, test: false, memo: null, join: null, jobs: 0, jobs_amount: 0, portal: kind === "jobgiver" || kind === "client", users: [], open_jobs: 0,
+    stmts: { count: 0, waiting: 0, objected: 0, last_month: null }, ...extra,
+  });
+  return {
+    idv_live: false,
+    kinds: SETTLE,
+    found: [{ co: "예시 새벽인테리어", jobs: 1, amount: 500000 }],
+    data: [
+      base("pDemoJob01", "jobgiver", "예시 일감업체 가", { aliases: ["예시가", "가 컴퍼니"], jobs: 3, jobs_amount: 1000000, memo: "일정 기록에 이름이 세 가지로 적혀 있음" }),
+      base("pDemoJob02", "jobgiver", "예시 디자인 나", { jobs: 1, jobs_amount: 340000 }),
+      base("pDemoJob03", "jobgiver", "예시 시험 일감업체", { test: true, status: "active", joined_at: iso(1),
+        join: { token: "demo", status: "signed", signed_at: iso(1), expires_at: iso(-13), views: 2, idv: true, biz: "계속사업자" },
+        users: [{ id: "u1", login: "demojob", name: "예시 담당", active: true, last_login: iso(0), locked: false }], open_jobs: 1,
+        stmts: { count: 1, waiting: 1, objected: 0, last_month: "2026-12" } }),
+      base("pDemoCli01", "client", "예시 상가관리 다", { phone: "010-0000-0001", users: [{ id: "u2", login: "democli", name: "예시 실장", active: true, last_login: null, locked: false }],
+        join: { token: "demo2", status: "pending", signed_at: null, expires_at: iso(-12), views: 0, idv: false, biz: null } }),
+      base("pDemoSub01", "subcon", "예시 설비 라", { status: "review" }),
+      base("pDemoRef01", "referrer", "예시 부동산 마", {}),
+    ],
+  };
 }

@@ -1,14 +1,41 @@
 import { NextRequest, NextResponse } from "next/server";
 import { partnerAdminRpc } from "@/lib/partnerApi";
+import { PTN_KINDS, type PtnKind } from "@/lib/ptnShared";
 
 // 인증은 middleware.ts가 처리한다(/api/admin/*). 사장님만 들어온다.
+// 업체 명부는 계약서 DB의 ptn_partners 하나다(업체용 사이트와 같은 명부).
+
 export async function GET() {
-  const [orgs, jobs] = await Promise.all([partnerAdminRpc("pa_org_list", {}), partnerAdminRpc("pa_job_list", {})]);
-  if (!orgs.ok || !jobs.ok) return NextResponse.json({ error: orgs.error ?? jobs.error ?? "UNAVAILABLE" }, { status: 503 });
-  return NextResponse.json({ orgs: orgs.data, jobs: jobs.data }, { headers: { "Cache-Control": "no-store" } });
+  const [list, jobs] = await Promise.all([partnerAdminRpc("pa_org_list", {}), partnerAdminRpc("pa_job_list", {})]);
+  if (!list.ok || !jobs.ok) return NextResponse.json({ error: list.error ?? jobs.error ?? "UNAVAILABLE" }, { status: 503 });
+  return NextResponse.json(
+    { list: { data: list.data, found: list.found, kinds: list.kinds, idv_live: list.idv_live }, jobs: jobs.data },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }
 
-/** 업체 등록·수정 */
+const s = (v: unknown, n: number) => (typeof v === "string" ? v.trim().slice(0, n) : undefined);
+const STATUS = ["invited", "applied", "review", "active", "stopped"];
+const MODES = ["fee", "discount", "unit", "referral"];
+
+function settleOf(v: unknown): Record<string, unknown> | undefined {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
+  const o = v as Record<string, unknown>;
+  const rate = Number(o.rate);
+  const od = Number(o.objectDays);
+  return {
+    mode: MODES.includes(String(o.mode)) ? o.mode : "fee",
+    rate: Number.isFinite(rate) ? Math.min(100, Math.max(0, Math.round(rate * 10) / 10)) : 0,
+    base: s(o.base, 80) ?? "",
+    vat: o.vat === "incl" ? "incl" : "excl",
+    close: s(o.close, 80) ?? "",
+    stmt: s(o.stmt, 80) ?? "",
+    pay: s(o.pay, 200) ?? "",
+    objectDays: Number.isFinite(od) ? Math.min(30, Math.max(3, Math.round(od))) : 7,
+  };
+}
+
+/** 업체 등록·수정 (종류, 이름, 다른 이름, 연락처, 메모, 상태, 정산 조건) */
 export async function POST(req: NextRequest) {
   let b: Record<string, unknown>;
   try {
@@ -16,21 +43,20 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: "BAD_INPUT" }, { status: 400 });
   }
-  const s = (v: unknown, n: number) => (typeof v === "string" ? v.trim().slice(0, n) : "");
-  const r = await partnerAdminRpc("pa_org_save", {
-    p_org: {
-      id: s(b.id, 40),
-      name: s(b.name, 40),
-      biz_no: s(b.biz_no, 14),
-      kind: s(b.kind, 30),
-      contact_name: s(b.contact_name, 20),
-      contact_phone: s(b.contact_phone, 14),
-      status: b.status === "paused" ? "paused" : "active",
-      discount_pct: typeof b.discount_pct === "number" ? String(Math.trunc(b.discount_pct)) : "10",
-      is_test: b.is_test === true,
-      note: s(b.note, 500),
-    },
-  });
+  const p: Record<string, unknown> = {};
+  const id = s(b.id, 40);
+  if (id) p.id = id;
+  if (typeof b.kind === "string" && PTN_KINDS.includes(b.kind as PtnKind)) p.kind = b.kind;
+  else if (!id) return NextResponse.json({ error: "BAD_KIND" }, { status: 400 });
+  if (b.name !== undefined) p.name = s(b.name, 60) ?? "";
+  if (Array.isArray(b.aliases)) p.aliases = b.aliases.filter((x): x is string => typeof x === "string").map((x) => x.trim().slice(0, 60)).filter(Boolean).slice(0, 10);
+  if (b.phone !== undefined) p.phone = s(b.phone, 20) ?? "";
+  if (b.memo !== undefined) p.memo = s(b.memo, 500) ?? "";
+  if (typeof b.status === "string" && STATUS.includes(b.status)) p.status = b.status;
+  const st = settleOf(b.settle);
+  if (st) p.settle = st;
+  if (!id && b.test === true) p.test = true;
+  const r = await partnerAdminRpc("pa_org_save", { p_org: p });
   if (!r.ok) return NextResponse.json({ error: r.error }, { status: 400 });
-  return NextResponse.json({ ok: true, id: r.data });
+  return NextResponse.json({ ok: true, id: r.id ?? r.data });
 }

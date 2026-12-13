@@ -37,10 +37,32 @@ export async function partnerRpc(fn: string, args: Record<string, unknown>): Pro
   }
 }
 
-/** 사장님 관리 함수 호출. 관리 키가 없으면(아직 설정 전) 호출하지 않는다. */
+/**
+ * 사장님 관리 키. 서버가 이미 가진 SESSION_SECRET으로 스스로 만든다(HMAC).
+ * 키 원본은 서버 밖으로 나가지 않고, DB에는 사장님 비밀번호 확인 뒤 지문(sha256)만 등록된다.
+ */
+async function adminKey(): Promise<string | null> {
+  const explicit = process.env.DADA_PARTNER_ADMIN_KEY ?? "";
+  if (explicit.length >= 32) return explicit;
+  const secret = process.env.SESSION_SECRET ?? "";
+  if (secret.length < 16) return null;
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", k, new TextEncoder().encode("dada-partner-admin-v1"));
+  return Buffer.from(sig).toString("hex");
+}
+
+/** 관리 키의 지문(sha256 hex). DB 등록용. */
+export async function adminKeyHash(): Promise<string | null> {
+  const key = await adminKey();
+  if (!key) return null;
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
+  return Buffer.from(d).toString("hex");
+}
+
+/** 사장님 관리 함수 호출. 관리 키를 만들 수 없으면(설정 전) 호출하지 않는다. */
 export async function partnerAdminRpc(fn: `pa_${string}`, args: Record<string, unknown>): Promise<RpcResult> {
-  const key = process.env.DADA_PARTNER_ADMIN_KEY ?? "";
-  if (key.length < 32) return { error: "NOT_CONFIGURED" };
+  const key = await adminKey();
+  if (!key) return { error: "NOT_CONFIGURED" };
   return partnerRpc(fn, { p_key: key, ...args });
 }
 

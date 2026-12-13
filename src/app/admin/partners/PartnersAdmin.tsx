@@ -14,7 +14,10 @@ type Job = {
 };
 
 const ERR: Record<string, string> = {
-  NOT_CONFIGURED: "업체 기능이 아직 계약서 DB에 연결되지 않았어요.",
+  NOT_CONFIGURED: "이 서버에는 관리 설정이 없어 업체 기능을 연결할 수 없어요.",
+  FORBIDDEN: "업체 기능이 아직 계약서 DB에 연결되지 않았어요.",
+  BAD_PASS: "계약서 앱 비밀번호가 맞지 않아요.",
+  LOCKED: "비밀번호를 여러 번 틀려서 잠시 잠겼어요. 15분 뒤 다시 해 주세요.",
   BAD_INPUT: "입력한 내용을 다시 확인해 주세요.",
   BAD_LOGIN: "아이디는 영문 소문자·숫자 3~20자로 정해 주세요.",
   WEAK_PASS: "비밀번호는 8자 이상으로 정해 주세요.",
@@ -157,16 +160,38 @@ function OrgForm({ onSaved }: { onSaved: () => void }) {
   );
 }
 
+function ConnectCard({ onDone }: { onDone: () => void }) {
+  const [pass, setPass] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  async function connect(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true); setMsg("");
+    try { await call("/api/admin/partners/connect", "POST", { pass }); setPass(""); onDone(); }
+    catch (e2) { setMsg(e2 instanceof Error ? e2.message : ""); } finally { setBusy(false); }
+  }
+  return (
+    <form onSubmit={connect} className="grid gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4">
+      <p className="font-bold">업체 기능 연결</p>
+      <p className="text-sm text-slate-700">처음 한 번만 해요. 계약서 앱(관리자 사이트) 비밀번호를 넣으면 이 홈페이지가 계약서 DB의 업체 기능에 연결돼요. 비밀번호는 확인에만 쓰고 저장하지 않아요.</p>
+      <input className={input} type="password" autoComplete="current-password" placeholder="계약서 앱 비밀번호" value={pass} onChange={(e) => setPass(e.target.value)} required />
+      <button type="submit" className={btn} disabled={busy}>{busy ? "연결 중…" : "업체 기능 연결"}</button>
+      {msg && <p className="text-sm text-amber-900">{msg}</p>}
+    </form>
+  );
+}
+
 export default function PartnersAdmin() {
   const [orgs, setOrgs] = useState<Org[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [err, setErr] = useState("");
+  const [needConnect, setNeedConnect] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const load = useCallback(async () => {
     const res = await fetch("/api/admin/partners", { cache: "no-store" });
     const b = (await res.json().catch(() => ({}))) as { orgs?: Org[]; jobs?: Job[]; error?: string };
     setLoaded(true);
-    if (!res.ok) return setErr(msgOf(b.error));
+    setNeedConnect(b.error === "FORBIDDEN");
+    if (!res.ok) return setErr(b.error === "FORBIDDEN" ? "" : msgOf(b.error));
     setErr(""); setOrgs(b.orgs ?? []); setJobs(b.jobs ?? []);
   }, []);
   useEffect(() => {
@@ -179,6 +204,7 @@ export default function PartnersAdmin() {
       <h1 className="text-xl font-bold">업체 관리</h1>
       {!loaded && <p className="text-slate-500">불러오는 중…</p>}
       {err && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{err}</p>}
+      {needConnect && <ConnectCard onDone={() => void load()} />}
       <section className="grid gap-2">
         <h2 className="font-bold">업체 현장 요청 {openJobs.length ? `(${openJobs.length})` : ""}</h2>
         {openJobs.length ? <ul className="grid gap-2">{openJobs.map((j) => <JobRow key={j.id} j={j} onSaved={() => void load()} />)}</ul> : <p className="text-sm text-slate-500">진행 중인 업체 현장이 없어요.</p>}

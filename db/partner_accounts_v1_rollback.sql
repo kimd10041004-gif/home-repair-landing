@@ -4,3 +4,4 @@ drop function if exists public.pa_job_update(text, text, jsonb), public.pa_job_l
   public.partner_job_cancel(text, text), public.partner_job_save(text, jsonb), public.partner_home(text),
   public.partner_signout(text), public.partner_signin(text, text, text), public._pwho(text), public._pid(text), public._pa_ok(text);
 drop table if exists public.partner_jobs, public.partner_sessions, public.partner_users, public.partner_orgs, public.partner_admin_keys;
+drop function if exists public.pa_register_key(text, text);

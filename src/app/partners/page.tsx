@@ -43,7 +43,7 @@ const STEPS = [
 export default function PartnersPage() {
   return (
     <div className="v9 v9-page partners">
-      <div className="mock-note" role="note">시안이에요 · 업체 계정 화면은 만드는 중이고, 신청은 상담 접수함으로 들어가요</div>
+      <div className="mock-note" role="note">시안이에요 · 신청은 상담 접수함으로 들어가요</div>
 
       <section className="page-h" data-en="PARTNERS"><div className="wrap" data-en="PARTNERS">
         <p className="eyebrow">업체 전용 · 다다 시스템</p>
@@ -53,6 +53,7 @@ export default function PartnersPage() {
           <a className="btn brand" href="#apply">업체 계정 신청</a>
           <a className="btn line" href={SITE.kakaoUrl} target="_blank" rel="noopener noreferrer">카톡으로 먼저 문의 ↗</a>
         </div>
+        <p className="p-login"><Link href="/partners/login">업체 로그인</Link> · <Link href="/partners/demo">업체 계정 화면 미리 보기</Link></p>
         <ul className="p-facts">
           <li><b>모든 현장 10% 할인</b><span>첫 현장만이 아니라 맡기시는 현장마다</span></li>
           <li><b>{manwon(600000)} 이상 진입비 없음</b><span>원래 기본 진입비 {manwon(P.entry.price)}</span></li>

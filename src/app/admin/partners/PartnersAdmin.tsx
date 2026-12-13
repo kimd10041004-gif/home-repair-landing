@@ -60,6 +60,7 @@ function JobRow({ j, onSaved }: { j: Job; onSaved: () => void }) {
   const [note, setNote] = useState(j.owner_note ?? "");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [open, setOpen] = useState(false);
   const d = j.data;
   async function save() {
     setBusy(true); setMsg("");
@@ -81,6 +82,8 @@ function JobRow({ j, onSaved }: { j: Job; onSaved: () => void }) {
         </div>
         <span className="shrink-0 rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold">{JOB_STATUS_TEXT[j.status]}</span>
       </div>
+      {open ? (
+        <>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         <label className="text-sm">상태<select className={input} value={st} onChange={(e) => setSt(e.target.value as JobStatus)}>{(Object.keys(JOB_STATUS_TEXT) as JobStatus[]).map((s) => <option key={s} value={s}>{JOB_STATUS_TEXT[s]}</option>)}</select></label>
         <label className="text-sm">다다 견적(부가세 포함, 원)<input className={input} inputMode="numeric" value={total} onChange={(e) => setTotal(e.target.value.replace(/\D/g, "").slice(0, 10))} /></label>
@@ -88,7 +91,15 @@ function JobRow({ j, onSaved }: { j: Job; onSaved: () => void }) {
         <label className="text-sm">현장 일지 id<input className={input} value={fl} onChange={(e) => setFl(e.target.value.trim())} placeholder="현장 일지 주소 /site/ 뒤 글자" /></label>
         <label className="text-sm sm:col-span-2">업체에 보일 메모<input className={input} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} /></label>
       </div>
-      <div className="mt-2 flex items-center gap-3"><button type="button" className={btn} disabled={busy} onClick={save}>저장</button>{msg && <span className="text-sm text-slate-600">{msg}</span>}</div>
+      <div className="mt-2 flex items-center gap-3"><button type="button" className={btn} disabled={busy} onClick={save}>저장</button><button type="button" className={ghost} onClick={() => setOpen(false)}>접기</button>{msg && <span className="text-sm text-slate-600">{msg}</span>}</div>
+            </>
+      ) : (
+        <div className="mt-3 flex items-center gap-3">
+          <button type="button" className={btn} onClick={() => setOpen(true)}>처리하기</button>
+          <span className="text-sm text-slate-500">{j.quote_total != null ? `다다 견적 ${j.quote_total.toLocaleString("ko-KR")}원` : "견적 금액·계약서·현장 일지 연결"}</span>
+          {msg && <span className="text-sm text-slate-600">{msg}</span>}
+        </div>
+      )}
     </li>
   );
 }

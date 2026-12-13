@@ -15,6 +15,7 @@ export default function LeadDetail({ initial }: { initial: Lead }) {
   const [note, setNote] = useState(initial.note);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [link, setLink] = useState("");
 
   async function save(patch: Record<string, unknown>, ok: string) {
     setBusy(true);
@@ -43,6 +44,32 @@ export default function LeadDetail({ initial }: { initial: Lead }) {
     } catch (e) {
       setMsg(e instanceof Error && e.message ? e.message : "현장 일지를 만들지 못했습니다.");
       setBusy(false);
+    }
+  }
+
+  // 서명 끝난 계약서 링크로 이 상담을 계약서와 잇고 현장 일지를 만든다.
+  async function connectContract() {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await fetch(`/api/admin/leads/${lead.id}/contract`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ link }) });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error);
+      router.push(`/admin/sites/${d.siteId}`);
+    } catch (e) {
+      setMsg(e instanceof Error && e.message ? e.message : "계약서를 연결하지 못했습니다.");
+      setBusy(false);
+    }
+  }
+
+  // 계약서 앱 견적서 도구에 옮겨 적을 내용(손님 정보 + 계산 내용)
+  async function copyForContract() {
+    const text = [`고객: ${lead.name || "(성함 없음)"} · ${lead.phone}`, `현장: ${lead.area}${lead.wantDate ? ` · 희망 ${lead.wantDate}` : ""}`, lead.quote?.summary ?? "", lead.memo ? `손님 메모: ${lead.memo}` : ""].filter(Boolean).join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      setMsg("견적서에 옮길 내용을 복사했습니다. 계약서 앱 견적서 도구에 붙여 넣으세요.");
+    } catch {
+      setMsg(text);
     }
   }
 
@@ -126,6 +153,22 @@ export default function LeadDetail({ initial }: { initial: Lead }) {
         <button type="button" disabled={busy || note === lead.note} onClick={() => save({ note }, "메모를 저장했습니다.")} className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 font-semibold disabled:opacity-40">메모 저장</button>
       </section>
 
+      <section className="mt-6 rounded-xl border border-[#e85c2c] bg-[#fff7f3] p-4">
+        <h2 className="font-bold">전자 계약서</h2>
+        <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-slate-700">
+          <li>계약서 앱 견적서 도구에서 견적서를 만들고 &lsquo;이 견적으로 계약서 만들기&rsquo;로 계약서를 보냅니다.</li>
+          <li>손님이 본인 확인 뒤 서명하면, 손님께 보낸 서명 링크를 아래에 붙여 넣으세요.</li>
+          <li>계약서 내용으로 현장 일지가 만들어지고 이 상담은 &lsquo;계약&rsquo;이 됩니다.</li>
+        </ol>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <a href="https://admin.bandeutjipsuri.co.kr/quote/" target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center justify-center rounded-lg bg-[#e85c2c] px-2 text-center text-sm font-semibold text-white">견적서 도구 열기 ↗</a>
+          <button type="button" onClick={copyForContract} className="min-h-12 rounded-lg border border-[#e85c2c] bg-white px-2 text-sm font-semibold">옮길 내용 복사</button>
+        </div>
+        <label className="mt-4 block text-sm font-semibold" htmlFor="lead-contract-link">서명 끝난 계약서 링크</label>
+        <input id="lead-contract-link" value={link} onChange={(e) => setLink(e.target.value)} inputMode="url" placeholder="https://sign.bandeutjipsuri.co.kr/s/?t=…" className="mt-1 min-h-12 w-full rounded-lg border border-slate-300 px-3 text-base" />
+        <button type="button" disabled={busy || !link.trim()} onClick={connectContract} className="mt-2 min-h-12 w-full rounded-lg bg-[#23392f] font-semibold text-white disabled:opacity-40">계약서 연결 → 현장 일지</button>
+      </section>
+
       <section className="mt-6 rounded-xl border border-[#23392f] p-4">
         {lead.siteId ? (
           <>
@@ -134,7 +177,7 @@ export default function LeadDetail({ initial }: { initial: Lead }) {
           </>
         ) : (
           <>
-            <p className="font-semibold">계약하셨나요?</p>
+            <p className="font-semibold">계약서 링크 없이 계약하셨나요?</p>
             <p className="mt-1 text-sm text-slate-600">현장 일지를 만들면 상태가 &lsquo;계약&rsquo;으로 바뀌고, 지역·작업 범위·희망 날짜가 자동으로 채워집니다.</p>
             <button type="button" disabled={busy} onClick={convert} className="mt-3 min-h-12 w-full rounded-lg bg-[#23392f] font-semibold text-white disabled:opacity-50">계약 → 현장 일지 만들기</button>
           </>

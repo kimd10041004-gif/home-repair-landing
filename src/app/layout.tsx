@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Noto_Serif_KR } from "next/font/google";
 import "./globals.css";
-import "./dada-chrome.css";
+import "./v9.css";
 import LegacyServiceNotice from "@/components/LegacyServiceNotice";
-import Nav from "@/components/Nav";
-import MobileBottomBar from "@/components/MobileBottomBar";
-import DesktopFloatingCta from "@/components/DesktopFloatingCta";
-import Footer from "@/components/Footer";
+import V9Header from "@/components/v9/V9Header";
+import V9Footer from "@/components/v9/V9Footer";
+import V9Bottom from "@/components/v9/V9Bottom";
 import { SITE, getVisibleBusinessFields } from "@/lib/constants";
 
 const editorialSerif = Noto_Serif_KR({
@@ -88,6 +87,10 @@ export default function RootLayout({
       lang="ko"
       className={`${geistSans.variable} ${geistMono.variable} ${editorialSerif.variable} h-full antialiased`}
     >
+      <head>
+        {/* 시안 9 글꼴 */}
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css" />
+      </head>
       <body className="flex min-h-full flex-col bg-white text-slate-900">
         <script
           type="application/ld+json"
@@ -101,15 +104,14 @@ export default function RootLayout({
         >
           본문 바로가기
         </a>
-        <Nav />
+        <V9Header />
         {/* 모바일 하단 고정바(안전영역 포함, 버튼 확대로 최대 약 112px)에 본문이 가려지지 않도록 여백 확보 */}
         <main id="main-content" className="flex-1 pb-28 md:pb-0">
           <LegacyServiceNotice />
           {children}
         </main>
-        <Footer />
-        <MobileBottomBar />
-        <DesktopFloatingCta />
+        <V9Footer />
+        <V9Bottom />
       </body>
     </html>
   );

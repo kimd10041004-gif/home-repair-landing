@@ -7,6 +7,7 @@ const LINKS = [
   { href: "/admin/leads", label: "상담 접수함" },
   { href: "/admin/schedule", label: "일정" },
   { href: "/admin/sites", label: "현장 일지" },
+  { href: "/admin/partners", label: "업체" },
   { href: "/admin", label: "사이트 관리" },
 ];
 

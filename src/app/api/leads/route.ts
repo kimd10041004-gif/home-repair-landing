@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
   const l = parsed.lead;
   after(() =>
     notifyOwner({
-      title: "새 상담 신청",
+      title: l.memo.startsWith("[업체 신청]") ? "새 업체 계정 신청" : "새 상담 신청",
       body: [l.area, l.quote?.type, l.quote ? `예상 ${manwon(l.quote.total)}` : "", l.photos.length ? `사진 ${l.photos.length}장` : ""].filter(Boolean).join(" · "),
       url: `/admin/leads/${l.id}`,
       tag: `lead-${l.id}`,

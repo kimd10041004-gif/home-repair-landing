@@ -124,6 +124,13 @@ export default function V9Home() {
         <Prep />
       </div></section>
 
+      <section style={{ paddingTop: 0 }}><div className="wrap">
+        <div className="home-partner">
+          <div><p className="eyebrow">인테리어·리모델링 업체이신가요?</p><b>철거는 다다에 맡기고, 현장은 링크 하나로 보세요</b><p>업체는 모든 현장 10% 할인. 업체 계정에서 현장 등록, 견적 확인, 전자 계약, 현장 일지, 완료 서류까지 한 번에 처리해요.</p></div>
+          <Link className="btn brand" href="/partners">업체 전용 안내 →</Link>
+        </div>
+      </div></section>
+
       <section className="end" style={{ paddingTop: 24 }}><div className="wrap">
         <h2 className="h2">사진 몇 장이면<br />상담을 시작할 수 있어요</h2>
         <p className="lede">현장 사진, 지역, 희망 일정만 보내 주세요.</p>

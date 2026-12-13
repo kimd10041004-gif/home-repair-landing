@@ -1,0 +1,102 @@
+// 관리자 홈 '오늘' 화면: 서버(api/admin/today)와 화면이 함께 쓰는 타입과 계산.
+// 상담(홈페이지 접수함) → 현장(현장 일지) → 업체 일감을 한 흐름으로 묶어 '지금 할 일'을 고른다.
+
+import type { LeadSource, LeadStatus } from "./leadShared";
+import type { FieldPlanItem, FieldStatus } from "./fieldLog";
+
+export type TodayLead = {
+  id: string;
+  area: string;
+  name: string;
+  phone: string;
+  status: LeadStatus;
+  source: LeadSource;
+  createdAt: string;
+  updatedAt: string;
+  wantDate: string;
+  total: number;
+  type: string;
+  siteId: string;
+};
+export type TodaySite = {
+  id: string;
+  title: string;
+  customer: string;
+  status: FieldStatus;
+  startDate: string;
+  endDate: string;
+  completedAt: string;
+  crewName: string;
+  done: number;
+  total: number;
+  plan: FieldPlanItem[];
+};
+export type TodayJob = { id: string; org: string; status: string; title: string; addr: string; createdAt: string };
+export type TodayData = { today: string; leads: TodayLead[]; sites: TodaySite[]; jobs: TodayJob[]; errors: string[] };
+
+export type StageKey = "new" | "talk" | "quoted" | "ready" | "working" | "done";
+export type Stage = { key: StageKey; label: string; count: number; href: string; hint: string };
+
+const DAY = 24 * 3600 * 1000;
+export const daysSince = (iso: string, now = Date.now()) => Math.floor((now - Date.parse(iso)) / DAY);
+
+/** 현장 한 건의 단계: 상담 → 견적 → 계약(착수 전) → 공사 중 → 완료 */
+export function stages(d: TodayData): Stage[] {
+  const month = d.today.slice(0, 7);
+  const c = (f: (l: TodayLead) => boolean) => d.leads.filter(f).length;
+  return [
+    { key: "new", label: "새 문의", count: c((l) => l.status === "new"), href: "/admin/leads?tab=new", hint: "연락 전" },
+    { key: "talk", label: "상담 중", count: c((l) => l.status === "contacted" || l.status === "visit"), href: "/admin/leads?tab=talk", hint: "연락·방문" },
+    { key: "quoted", label: "견적 보냄", count: c((l) => l.status === "quoted"), href: "/admin/leads?tab=quoted", hint: "답 기다림" },
+    { key: "ready", label: "착수 전", count: d.sites.filter((s) => s.status === "scheduled").length, href: "/admin/sites?tab=scheduled", hint: "계약·일정" },
+    { key: "working", label: "공사 중", count: d.sites.filter((s) => s.status === "working").length, href: "/admin/sites?tab=working", hint: "현장 진행" },
+    { key: "done", label: "이번 달 완료", count: d.sites.filter((s) => s.status === "done" && (s.completedAt || s.endDate).startsWith(month)).length, href: "/admin/sites?tab=done", hint: "완료 확인" },
+  ];
+}
+
+export type Todo = { id: string; tone: "urgent" | "normal" | "info"; title: string; detail: string; href: string; action?: { label: string; href: string } };
+
+/** 그날 현장이 할 일: 공사 계획에 그 날짜가 있으면 그 내용, 없으면 시작~완료 예정일 사이면 '공사 중' */
+export function siteTextOn(day: string, s: Pick<TodaySite, "status" | "startDate" | "endDate"> & { plan?: FieldPlanItem[] }): string | null {
+  if (s.status === "done") return null;
+  const planned = (s.plan ?? []).filter((p) => p.date === day);
+  if (planned.length) return planned.map((p) => p.text).join(" · ");
+  if (!(s.plan ?? []).length && s.startDate && s.startDate <= day && day <= (s.endDate || s.startDate)) return s.startDate === day ? "공사 시작" : "공사 중";
+  return null;
+}
+
+const telHref = (phone: string) => (phone ? `tel:${phone.replace(/[^0-9]/g, "")}` : "");
+
+/** '지금 할 일' 목록. 급한 것(손님이 기다림·날짜 지남)부터. */
+export function todos(d: TodayData, now = Date.now()): Todo[] {
+  const out: Todo[] = [];
+  const who = (l: TodayLead) => [l.name, l.type].filter(Boolean).join(" · ");
+  for (const l of d.leads.filter((x) => x.status === "new").sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
+    const h = Math.floor((now - Date.parse(l.createdAt)) / 3600000);
+    out.push({
+      id: `lead-${l.id}`,
+      tone: h >= 3 ? "urgent" : "normal",
+      title: `${l.area} 새 문의`,
+      detail: [h < 1 ? "방금 접수" : h < 24 ? `${h}시간 전 접수` : `${Math.floor(h / 24)}일 전 접수`, who(l), l.wantDate ? `희망 ${l.wantDate.slice(5).replace("-", "/")}` : ""].filter(Boolean).join(" · "),
+      href: `/admin/leads/${l.id}`,
+      action: l.phone ? { label: "전화", href: telHref(l.phone) } : undefined,
+    });
+  }
+  for (const l of d.leads.filter((x) => x.status === "quoted" && daysSince(x.updatedAt, now) >= 3)) {
+    out.push({ id: `quoted-${l.id}`, tone: "normal", title: `${l.area} 견적 답 확인`, detail: `견적 보낸 지 ${daysSince(l.updatedAt, now)}일 · ${who(l) || "손님"}`, href: `/admin/leads/${l.id}`, action: l.phone ? { label: "전화", href: telHref(l.phone) } : undefined });
+  }
+  for (const l of d.leads.filter((x) => (x.status === "contacted" || x.status === "visit") && daysSince(x.updatedAt, now) >= 5)) {
+    out.push({ id: `stale-${l.id}`, tone: "info", title: `${l.area} 상담이 멈춰 있어요`, detail: `마지막 변경 ${daysSince(l.updatedAt, now)}일 전 · 견적 보내기 또는 보류`, href: `/admin/leads/${l.id}` });
+  }
+  for (const s of d.sites.filter((x) => x.status !== "done" && x.endDate && x.endDate < d.today)) {
+    out.push({ id: `late-${s.id}`, tone: "urgent", title: `${s.title} 완료 처리`, detail: `완료 예정 ${s.endDate.slice(5).replace("-", "/")} 지남 · 공정 ${s.done}/${s.total}`, href: `/admin/sites/${s.id}` });
+  }
+  for (const s of d.sites.filter((x) => x.status !== "done" && !x.crewName && x.startDate && daysSince(`${x.startDate}T00:00:00+09:00`, now) >= -3)) {
+    out.push({ id: `crew-${s.id}`, tone: "normal", title: `${s.title} 팀장 정하기`, detail: s.startDate >= d.today ? `${s.startDate.slice(5).replace("-", "/")} 시작 예정` : "진행 중인데 팀장 미정", href: `/admin/sites/${s.id}` });
+  }
+  for (const j of d.jobs.filter((x) => x.status === "requested")) {
+    out.push({ id: `job-${j.id}`, tone: "normal", title: `${j.org} 견적 요청`, detail: [j.title, j.addr].filter(Boolean).join(" · "), href: "/admin/partners" });
+  }
+  const rank = { urgent: 0, normal: 1, info: 2 } as const;
+  return out.sort((a, b) => rank[a.tone] - rank[b.tone]);
+}

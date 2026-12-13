@@ -10,7 +10,7 @@
 
 import { del, list, put } from "@vercel/blob";
 
-import { LEAD_STATUS_LABEL, type Lead, type LeadQuote, type LeadState, type LeadStatus, type LeadSubmission } from "./leadShared";
+import { LEAD_SOURCES, LEAD_STATUS_LABEL, type Lead, type LeadQuote, type LeadSource, type LeadState, type LeadStatus, type LeadSubmission } from "./leadShared";
 export { LEAD_STATUS_LABEL, type Lead, type LeadQuote, type LeadState, type LeadStatus, type LeadSubmission };
 
 const STATUSES = Object.keys(LEAD_STATUS_LABEL) as LeadStatus[];
@@ -61,6 +61,25 @@ export function sanitizeSubmission(input: unknown, id: string): { ok: true; lead
     : null;
   const now = new Date().toISOString();
   return { ok: true, lead: { id, createdAt: now, name: s(r.name, 30), phone, area, wantDate, memo: s(r.memo, 1000), photos, quote, consentAt: now } };
+}
+
+/**
+ * 사장님이 관리자 화면에서 직접 넣는 상담(셀인해·당근·전화·소개·업체 문의).
+ * 손님이 홈페이지에서 낸 신청이 아니므로 동의 시각(consentAt)은 비워 둔다. 보관 규칙(1년)은 같다.
+ */
+export function sanitizeManual(input: unknown): { ok: true; lead: LeadSubmission } | { ok: false; error: string } {
+  const r = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const source = LEAD_SOURCES.includes(r.source as LeadSource) && r.source !== "web" ? (r.source as LeadSource) : null;
+  if (!source) return { ok: false, error: "어디서 온 문의인지 골라 주세요." };
+  const rawPhone = s(r.phone, 20);
+  const phone = rawPhone ? normalizePhone(rawPhone) : "";
+  if (phone === null) return { ok: false, error: "전화번호를 확인해 주세요. 모르면 비워 두셔도 돼요." };
+  const area = s(r.area, 60);
+  if (area.length < 2) return { ok: false, error: "현장 지역(시·구·동)을 적어 주세요." };
+  const wantDate = /^\d{4}-\d{2}-\d{2}$/.test(s(r.wantDate, 10)) ? s(r.wantDate, 10) : "";
+  const id = newLeadId();
+  const now = new Date().toISOString();
+  return { ok: true, lead: { id, createdAt: now, name: s(r.name, 30), phone, area, wantDate, memo: s(r.memo, 1000), photos: [], quote: null, consentAt: "", source } };
 }
 
 // ── 저장소 ───────────────────────────────────────────────────────────────

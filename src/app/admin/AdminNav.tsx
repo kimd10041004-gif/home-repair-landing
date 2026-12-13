@@ -2,26 +2,57 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { activeTab, MAIN_TABS } from "./adminLinks";
 
-const LINKS = [
-  { href: "/admin/leads", label: "상담 접수함" },
-  { href: "/admin/schedule", label: "일정" },
-  { href: "/admin/sites", label: "현장 일지" },
-  { href: "/admin/partners", label: "업체" },
-  { href: "/admin", label: "사이트 관리" },
-];
-
-export default function AdminNav() {
-  const path = usePathname() ?? "";
-  if (path.startsWith("/admin/login")) return null;
-  const active = (href: string) => (href === "/admin" ? path === "/admin" : path.startsWith(href));
+function Icon({ name, on }: { name: string; on: boolean }) {
+  const p = { fill: "none", stroke: "currentColor", strokeWidth: on ? 2.4 : 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   return (
-    <nav className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur" aria-label="관리자 메뉴">
-      <div className="mx-auto flex max-w-2xl gap-1 overflow-x-auto px-3 py-2">
-        {LINKS.map((l) => (
-          <Link key={l.href} href={l.href} className={`flex min-h-11 shrink-0 items-center rounded-lg px-4 text-sm font-semibold ${active(l.href) ? "bg-[#23392f] text-white" : "text-slate-600"}`}>{l.label}</Link>
-        ))}
-      </div>
-    </nav>
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+      {name === "today" && (<><rect x="3.5" y="5" width="17" height="15" rx="2.5" {...p} /><path d="M3.5 9.5h17M8 3v4M16 3v4M8 14l2.5 2.5L16 12" {...p} /></>)}
+      {name === "leads" && (<><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 3.5V17A2.5 2.5 0 0 1 4 14.5z" {...p} /><path d="M8.5 9h7M8.5 12.5h4.5" {...p} /></>)}
+      {name === "sites" && (<><path d="M4 20V9.5L12 4l8 5.5V20" {...p} /><path d="M9.5 20v-6h5v6" {...p} /></>)}
+      {name === "schedule" && (<><rect x="3.5" y="5" width="17" height="15" rx="2.5" {...p} /><path d="M3.5 9.5h17M8 3v4M16 3v4M7.5 13h2M11 13h2M14.5 13h2M7.5 16.5h2M11 16.5h2" {...p} /></>)}
+      {name === "more" && (<><circle cx="6" cy="12" r="1.4" {...p} /><circle cx="12" cy="12" r="1.4" {...p} /><circle cx="18" cy="12" r="1.4" {...p} /></>)}
+    </svg>
+  );
+}
+
+/** 관리자 메뉴. 휴대폰은 아래 탭, PC는 위 메뉴. 순서가 현장 흐름(오늘 → 상담 → 현장 → 일정)과 같다. */
+export default function AdminNav({ path: pathProp }: { path?: string }) {
+  const routePath = usePathname() ?? "";
+  const path = pathProp ?? routePath;
+  if (path.startsWith("/admin/login")) return null;
+  const on = activeTab(path);
+  return (
+    <>
+      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-2xl items-center gap-2 px-4 py-2 md:max-w-4xl">
+          <Link href="/admin" className="mr-2 flex min-h-11 items-center gap-2 font-extrabold tracking-tight text-[#23392f]">
+            <span className="grid h-7 w-7 place-items-center rounded-md bg-[#23392f] text-[11px] font-black text-white">DA</span>
+            다다 관리
+          </Link>
+          <nav aria-label="관리자 메뉴" className="ml-auto hidden gap-1 md:flex">
+            {MAIN_TABS.map((t) => (
+              <Link key={t.href} href={t.href} aria-current={on === t.href ? "page" : undefined} className={`flex min-h-11 items-center rounded-lg px-4 text-sm font-semibold ${on === t.href ? "bg-[#23392f] text-white" : "text-slate-600 hover:bg-slate-100"}`}>{t.label}</Link>
+            ))}
+          </nav>
+        </div>
+      </header>
+      <nav aria-label="관리자 메뉴" className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+        <ul className="mx-auto grid max-w-2xl grid-cols-5">
+          {MAIN_TABS.map((t) => {
+            const active = on === t.href;
+            return (
+              <li key={t.href}>
+                <Link href={t.href} aria-current={active ? "page" : undefined} className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${active ? "text-[#23392f]" : "text-slate-400"}`}>
+                  <Icon name={t.icon} on={active} />
+                  {t.label}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    </>
   );
 }

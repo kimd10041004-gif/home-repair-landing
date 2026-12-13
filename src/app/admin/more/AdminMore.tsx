@@ -1,0 +1,52 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import PushToggle from "../PushToggle";
+import { MORE_GROUPS } from "../adminLinks";
+
+export default function AdminMore() {
+  const router = useRouter();
+  async function logout() {
+    await fetch("/api/admin/logout", { method: "POST" });
+    router.push("/admin/login");
+    router.refresh();
+  }
+  return (
+    <div className="mx-auto max-w-2xl px-4 py-6 pb-28 text-slate-900">
+      <h1 className="text-2xl font-bold">더보기</h1>
+      {MORE_GROUPS.map((g) => (
+        <section key={g.title} className="mt-6">
+          <h2 className="text-sm font-bold text-slate-500">{g.title}{g.note ? <span className="ml-2 font-normal text-slate-400">{g.note}</span> : null}</h2>
+          <ul className="mt-2 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
+            {g.links.map((l) => {
+              const inner = (
+                <>
+                  <span className="min-w-0 flex-1">
+                    <b className="block">{l.label}</b>
+                    <span className="block truncate text-xs text-slate-500">{l.desc}</span>
+                  </span>
+                  <span className="shrink-0 text-slate-400" aria-hidden="true">{l.external ? "↗" : "›"}</span>
+                </>
+              );
+              return (
+                <li key={l.label}>
+                  {l.external ? (
+                    <a href={l.href} target="_blank" rel="noopener noreferrer" className="flex min-h-14 items-center gap-3 px-4 py-3">{inner}<span className="sr-only">(새 창)</span></a>
+                  ) : (
+                    <Link href={l.href} className="flex min-h-14 items-center gap-3 px-4 py-3">{inner}</Link>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+      <section className="mt-6">
+        <h2 className="text-sm font-bold text-slate-500">이 휴대폰</h2>
+        <PushToggle />
+      </section>
+      <button type="button" onClick={() => void logout()} className="mt-8 min-h-12 w-full rounded-xl border border-slate-300 bg-white font-semibold text-slate-700">로그아웃</button>
+    </div>
+  );
+}

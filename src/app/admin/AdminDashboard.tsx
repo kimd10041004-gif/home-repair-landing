@@ -1,8 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import type {
   SiteData,
   RepairCategoryData,
@@ -33,7 +31,6 @@ function nextId(prefix: string) {
 }
 
 export default function AdminDashboard({ initialData }: { initialData: SiteData }) {
-  const router = useRouter();
   const [data, setData] = useState<SiteData>(initialData);
   const [tab, setTab] = useState<Tab>("photos");
   const [saving, setSaving] = useState(false);
@@ -70,25 +67,10 @@ export default function AdminDashboard({ initialData }: { initialData: SiteData 
     }
   }
 
-  async function handleLogout() {
-    await fetch("/api/admin/logout", { method: "POST" });
-    router.push("/admin/login");
-    router.refresh();
-  }
-
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 pb-32">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-brand-navy">다다철거 관리자</h1>
-        <Link href="/admin/sites" className="ml-auto mr-2 min-h-11 rounded-lg bg-brand-navy px-4 py-3 text-sm font-semibold text-white">현장 일지 관리 →</Link>
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="min-h-11 rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-600 hover:bg-slate-50"
-        >
-          로그아웃
-        </button>
-      </div>
+    <div className="mx-auto max-w-4xl px-4 py-6 pb-32">
+      <h1 className="text-2xl font-bold text-brand-navy">홈페이지 내용</h1>
+      <p className="mt-1 text-sm text-slate-500">홈페이지에 보이는 사진·가격·문구·자주 묻는 질문을 고쳐요. 저장하면 곧 반영돼요.</p>
 
       <div className="mt-6 flex gap-2 border-b border-slate-200">
         <button

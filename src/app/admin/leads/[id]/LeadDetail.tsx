@@ -3,11 +3,21 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LEAD_STATUS_LABEL, type Lead, type LeadStatus } from "@/lib/leadShared";
+import { LEAD_SOURCE_LABEL, LEAD_STATUS_LABEL, leadSource, type Lead, type LeadStatus } from "@/lib/leadShared";
 import { manwon } from "@/lib/pricing";
 import { ago } from "../LeadsInbox";
 
 const FLOW: LeadStatus[] = ["new", "contacted", "visit", "quoted", "won", "lost"];
+
+/** 지금 상태에서 다음에 할 일 한 줄 */
+const NEXT: Record<LeadStatus, string> = {
+  new: "손님께 전화나 문자로 먼저 연락하고 '연락함'으로 바꿔 주세요.",
+  contacted: "방문 날짜를 잡거나, 사진으로 충분하면 견적서를 만들어 보내세요.",
+  visit: "방문 뒤 견적서를 만들어 보내고 '견적 보냄'으로 바꿔 주세요.",
+  quoted: "손님 답을 기다리는 중이에요. 3일이 지나면 한 번 더 연락해 보세요.",
+  won: "계약했어요. 현장 일지에서 날짜와 팀장을 정해 주세요.",
+  lost: "보류·취소된 상담이에요. 다시 연락이 오면 상태를 바꾸면 돼요.",
+};
 
 export default function LeadDetail({ initial }: { initial: Lead }) {
   const router = useRouter();
@@ -90,24 +100,33 @@ export default function LeadDetail({ initial }: { initial: Lead }) {
   }
 
   const digits = lead.phone.replace(/[^0-9]/g, "");
-  const smsBody = encodeURIComponent(`안녕하세요, 다다철거입니다. 홈페이지로 남겨주신 ${lead.area} 철거 상담 건으로 연락드렸습니다.`);
+  const smsBody = encodeURIComponent(`안녕하세요, 다다철거입니다. ${leadSource(lead) === "web" ? "홈페이지로 남겨주신" : "문의 주신"} ${lead.area} 철거 상담 건으로 연락드렸습니다.`);
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 pb-24 text-slate-900">
-      <Link href="/admin/leads" className="text-sm text-slate-500">← 접수함</Link>
+      <Link href="/admin/leads" className="text-sm text-slate-500">← 상담</Link>
       <div className="mt-3 flex items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">{lead.area}</h1>
-          <p className="mt-1 text-sm text-slate-500">{lead.name ? `${lead.name} · ` : ""}{ago(lead.createdAt)} 접수{lead.wantDate ? ` · 희망 ${lead.wantDate}` : ""}</p>
+          <p className="mt-1 text-sm text-slate-500">
+            <span className="mr-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600">{LEAD_SOURCE_LABEL[leadSource(lead)]}</span>
+            {lead.name ? `${lead.name} · ` : ""}{ago(lead.createdAt)} 접수{lead.wantDate ? ` · 희망 ${lead.wantDate}` : ""}
+          </p>
         </div>
         <span className="shrink-0 rounded bg-slate-100 px-2 py-1 text-xs font-semibold">{LEAD_STATUS_LABEL[lead.status]}</span>
       </div>
 
-      <div className="mt-4 grid grid-cols-3 gap-2">
-        <a href={`tel:${digits}`} className="flex min-h-12 items-center justify-center rounded-lg bg-[#23392f] font-semibold text-white">전화</a>
-        <a href={`sms:${digits}?&body=${smsBody}`} className="flex min-h-12 items-center justify-center rounded-lg border border-[#23392f] font-semibold">문자</a>
-        <button type="button" onClick={copyPhone} className="min-h-12 rounded-lg border border-slate-300 text-sm">{lead.phone}</button>
-      </div>
+      {digits ? (
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          <a href={`tel:${digits}`} className="flex min-h-12 items-center justify-center rounded-lg bg-[#23392f] font-semibold text-white">전화</a>
+          <a href={`sms:${digits}?&body=${smsBody}`} className="flex min-h-12 items-center justify-center rounded-lg border border-[#23392f] font-semibold">문자</a>
+          <button type="button" onClick={copyPhone} className="min-h-12 rounded-lg border border-slate-300 text-sm">{lead.phone}</button>
+        </div>
+      ) : (
+        <p className="mt-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-600">전화번호 없이 넣은 문의예요. {LEAD_SOURCE_LABEL[leadSource(lead)]} 채팅으로 연락해 주세요.</p>
+      )}
+
+      <p className="mt-4 rounded-xl border border-slate-200 bg-white p-3 text-sm"><b className="mr-1 text-[#23392f]">다음 할 일</b>{NEXT[lead.status]}</p>
 
       {msg && <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm" role="status">{msg}</p>}
 
@@ -136,7 +155,7 @@ export default function LeadDetail({ initial }: { initial: Lead }) {
       )}
       {lead.memo && (
         <section className="mt-4 rounded-xl bg-slate-50 p-4">
-          <h2 className="text-sm font-bold text-slate-500">손님 메모</h2>
+          <h2 className="text-sm font-bold text-slate-500">{leadSource(lead) === "web" ? "손님 메모" : "받은 내용"}</h2>
           <p className="mt-1 whitespace-pre-line text-sm">{lead.memo}</p>
         </section>
       )}

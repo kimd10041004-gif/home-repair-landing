@@ -11,7 +11,7 @@ export const viewport: Viewport = { themeColor: "#23392f" };
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="admin-page">
+    <div className="admin-page min-h-screen bg-[#f3f1eb]">
       <AdminNav />
       {children}
     </div>

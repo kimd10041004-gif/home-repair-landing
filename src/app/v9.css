@@ -687,6 +687,8 @@ body:has(.v9-calcbar) .v9-bottom{display:none}
 .v9 .merits .mex dd{margin:0;text-align:right}
 .v9 .merits .mex dd small{display:block;color:var(--muted);font-size:12px}
 .v9 .merits .mex .minus dd{color:var(--accent);font-weight:700}
+.v9 .merits .mex .sub{padding-top:6px;border-top:1px dashed var(--line)}
+.v9 .merits .mex dt small{margin-left:4px;font-size:12px}
 .v9 .merits .mex .tot{margin-top:4px;padding-top:8px;border-top:1px solid var(--line);font-size:18px;font-weight:800}
 .v9 .merits .mex .tot dd{color:var(--brand)}
 .v9 .merits .mex-n{margin:10px 0 0;color:var(--muted);font-size:12px}

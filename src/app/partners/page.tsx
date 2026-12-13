@@ -24,7 +24,7 @@ const WHO = [
 ] as const;
 
 const FEATURES = [
-  ["현장 등록", "주소·평수·사진·희망일만 넣으면 다다 공개 단가표로 항목별 견적서가 만들어져요."],
+  ["현장 등록", "주소·평수·사진·희망일만 넣으면 다다 공개 단가표에 업체 10% 할인을 넣은 항목별 견적서가 만들어져요."],
   ["견적 승인", "업체 담당자가 견적서를 보고 승인 버튼을 눌러요. 다다 대표가 승인한 견적서에만 서명이 들어가요."],
   ["전자 계약", "견적 그대로 계약서가 만들어지고, 업체 대표가 휴대폰 간편인증 뒤 서명해요. 종이·팩스 없어요."],
   ["현장 일지", "팀 도착, 위치별 전후 사진, 폐기물 반출까지 실시간으로 올라와요. 업체 고객에게 링크를 그대로 공유할 수 있어요."],
@@ -54,10 +54,10 @@ export default function PartnersPage() {
           <a className="btn line" href={SITE.kakaoUrl} target="_blank" rel="noopener noreferrer">카톡으로 먼저 문의 ↗</a>
         </div>
         <ul className="p-facts">
-          <li><b>공개 단가표 그대로</b><span>부가세 별도 · 홈페이지와 같은 단가</span></li>
+          <li><b>모든 현장 10% 할인</b><span>첫 현장만이 아니라 맡기시는 현장마다</span></li>
           <li><b>{manwon(600000)} 이상 진입비 없음</b><span>원래 기본 진입비 {manwon(P.entry.price)}</span></li>
+          <li><b>공개 단가표 기준</b><span>부가세 별도 · 홈페이지와 같은 단가</span></li>
           <li><b>보양·폐기물 직접</b><span>엘리베이터·복도 보양, 반출·처리까지</span></li>
-          <li><b>서울·경기</b><span>그 외 지역은 출장비 20만원</span></li>
         </ul>
       </div></section>
 
@@ -80,6 +80,21 @@ export default function PartnersPage() {
         <p className="eyebrow">업체 계정으로 하는 일</p>
         <h2 className="h2">의뢰에서 완료 서류까지,<br />다다 시스템 안에서</h2>
         <ol className="p-feat">{FEATURES.map(([b, s], i) => <li className="card" key={b}><i>{String(i + 1).padStart(2, "0")}</i><b>{b}</b><span>{s}</span></li>)}</ol>
+      </div></section>
+
+      <section style={{ paddingTop: 0 }}><div className="wrap p-split top">
+        <div>
+          <p className="eyebrow">업체 조건</p>
+          <h2 className="h2">업체는 현장마다<br />10% 빠져요</h2>
+          <p className="lede">손님은 첫 거래만 10% 할인이지만, 업체 계정으로 맡기시는 현장은 매번 10%를 빼 드려요. 견적서에 할인 줄이 따로 적혀요.</p>
+        </div>
+        <dl className="card p-fee">
+          <div><dt>업체 할인</dt><dd>모든 현장 항목 합계에서 10%, 만원 미만 정리</dd></div>
+          <div><dt>기본 진입비</dt><dd>견적 {manwon(600000)} 이상이면 없음 (원래 {manwon(P.entry.price)})</dd></div>
+          <div><dt>부가세</dt><dd>별도</dd></div>
+          <div><dt>작업 지역</dt><dd>서울·경기 (그 외 출장비 20만원)</dd></div>
+          <div><dt>사다리차</dt><dd>엘리베이터 없으면 층수 보고 다다가 불러요</dd></div>
+        </dl>
       </div></section>
 
       <section style={{ paddingTop: 0 }}><div className="wrap p-split top">
@@ -114,7 +129,7 @@ export default function PartnersPage() {
 
       <section className="end" style={{ paddingTop: 24 }}><div className="wrap">
         <h2 className="h2">먼저 금액부터<br />보고 싶으세요?</h2>
-        <p className="lede">업체 계정에서도 홈페이지 계산기와 같은 단가표를 써요.</p>
+        <p className="lede">홈페이지 계산기는 첫 거래 10% 할인을 넣어 계산해요. 업체는 같은 금액이 현장마다 적용돼요.</p>
         <div className="btns"><Link className="btn line" href="/calculator">철거비 계산</Link><Link className="btn line" href="/calculator#prices">전체 단가표</Link></div>
       </div></section>
     </div>

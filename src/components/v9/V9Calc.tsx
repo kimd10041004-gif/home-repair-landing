@@ -8,7 +8,7 @@ import Mark from "./Mark";
 import { priceText } from "./priceText";
 
 type Kind = "store" | "home" | "part";
-type When = ClosingWhen | "no";
+type When = ClosingWhen | "no" | "notyet";
 const TYPES: Record<Kind, [string, string, string][]> = {
   store: [["store", "매장 · 카페", `평당 ${manwon(P.storeFull.price)} · 폐기물 포함`], ["food", "음식점", `평당 ${manwon(P.food.price)} · 주방·덕트·후드 포함`], ["office", "사무실 · 학원", `평당 ${manwon(P.office.price)} · 칸막이·천장·바닥재`]],
   home: [["apartment", "아파트 · 빌라 전체", `평당 ${manwon(P.aptFull.price)} · 폐기물 따로`], ["oneroom", "원룸 전체", `8평 이하 · ${manwon(P.orFull.price)} · 폐기물 포함`], ["officetel", "오피스텔 전체", `10평 내외 · ${manwon(P.otFull.price)} · 폐기물 포함`]],
@@ -23,7 +23,12 @@ const ADDS: Record<string, PriceKey[]> = {
   store: ["sign", "duct"], food: ["sign"], office: ["sign", "duct"], apartment: ["bath", "wp1", "expLiving", "expRoom"],
   homePart: ["bath", "wp1", "sink", "closet", "shoe", "midDoor", "door", "maru", "paper", "entTile", "expLiving", "expRoom"], storePart: ["partition", "tex", "deco", "sign", "duct"],
 };
-const WHEN: [When, string, number][] = [["planned", "폐업 예정이에요", 6e6], ["after", "2025년 7월 11일 이후 폐업", 6e6], ["before", "2023년 1월 ~ 2025년 7월 10일 폐업", 4e6], ["old", "2022년 이전 폐업", 0], ["no", "폐업이 아니라 이전이에요", 0]];
+const WHEN: [When, string, number, string][] = [
+  ["notyet", "폐업해요 (지원금 아직 신청 안 함)", 0, "2026년 접수는 마감됐어요. 다음 공고는 상담 때 알려 드려요"],
+  ["after", "2026년에 이미 신청했어요 · 2025년 7월 11일 이후 폐업", 6e6, "정산 예상 최대 600만원 · 전용 1평당 20만원"],
+  ["before", "2026년에 이미 신청했어요 · 2023년 1월 ~ 2025년 7월 10일 폐업", 4e6, "정산 예상 최대 400만원 · 전용 1평당 20만원"],
+  ["no", "폐업이 아니라 이전이에요", 0, "지원금 없이 계산해요"],
+];
 
 const Arrow = () => <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>;
 
@@ -36,7 +41,7 @@ export default function V9Calc({ initial }: { initial?: Kind }) {
   const [q, setQ] = useState<Partial<Record<PriceKey, number>>>({});
   const [ev, setEv] = useState(false);
   const [noLift, setNoLift] = useState(false);
-  const [when, setWhen] = useState<When>("planned");
+  const [when, setWhen] = useState<When>("notyet");
   const [step, setStep] = useState(initial ? 1 : 0);
   const [lead, setLead] = useState(false);
   const [toast, setToast] = useState("");
@@ -61,8 +66,8 @@ export default function V9Calc({ initial }: { initial?: Kind }) {
       storeType: storePartial ? "partial" : kind === "store" ? (type as "store" | "food" | "office") : "store",
       storePy: kind === "store" ? py : 0,
       storeAdds: isStore ? q : {},
-      closing: kind === "store" && when !== "no" && when !== "old",
-      closingWhen: when === "no" ? "old" : when,
+      closing: kind === "store" && (when === "after" || when === "before" || when === "planned"),
+      closingWhen: when === "no" || when === "notyet" ? "old" : when,
       homeType: type === "homePart" ? "partial" : kind === "home" ? (type as "apartment" | "oneroom" | "officetel") : "apartment",
       homePy: kind === "home" ? py : 0,
       homeAdds: isStore ? {} : q,
@@ -85,7 +90,7 @@ export default function V9Calc({ initial }: { initial?: Kind }) {
   const ix = (n: string) => flow.indexOf(n);
   if (ix("size") >= 0 && step > ix("size")) chips.push([`${+py.toFixed(1)}평`, ix("size")]);
   if (ix("adds") >= 0 && step > ix("adds")) { const n = Object.values(q).filter((v) => (v ?? 0) > 0).length; chips.push([n ? `추가 ${n}개` : "추가 없음", ix("adds")]); }
-  if (ix("close") >= 0 && step > ix("close")) chips.push([(WHEN.find((w) => w[0] === when) ?? ["", ""])[1] as string, ix("close")]);
+  if (ix("close") >= 0 && step > ix("close")) chips.push([((WHEN.find((w) => w[0] === when) ?? ["", ""])[1] as string).split(" · ")[0].replace(" (지원금 아직 신청 안 함)", ""), ix("close")]);
   const showTotal = cur !== "kind" && cur !== "type" && r.ready;
   const cap = (WHEN.find((w) => w[0] === when) ?? [0, 0, 0])[2] as number;
   const hasGuard = r.lines.some((l) => l.key === "guard");
@@ -109,7 +114,7 @@ export default function V9Calc({ initial }: { initial?: Kind }) {
       {cur === "kind" && <div>
         <h1 className="q">어떤 철거가 필요하세요?</h1><p className="q-sub">고르면 바로 다음으로 넘어가요. 연락처는 묻지 않아요.</p>
         <div className="opts">
-          {([["store", "가게를 비워요", "폐업·이전 원상복구 · 지원금 같이 계산"], ["home", "집을 비워요", "인테리어 전 전체 철거"], ["part", "일부만 뜯어요", "욕실·주방·바닥·칸막이 등"]] as const).map(([k, b, s]) =>
+          {([["store", "가게를 비워요", "폐업·이전 원상복구"], ["home", "집을 비워요", "인테리어 전 전체 철거"], ["part", "일부만 뜯어요", "욕실·주방·바닥·칸막이 등"]] as const).map(([k, b, s]) =>
             <button key={k} type="button" className="opt" aria-pressed={kind === k} onClick={() => { setKind(k); setStep(1); }}><b>{b}</b><small>{s}</small><Arrow /></button>)}
         </div>
       </div>}
@@ -159,8 +164,8 @@ export default function V9Calc({ initial }: { initial?: Kind }) {
 
       {cur === "close" && <div>
         <h1 className="q">폐업하면서 철거하시나요?</h1>
-        <p className="q-sub">폐업이면 철거비 일부를 공단에서 지원받을 수 있어요. 지원금은 부가세를 뺀 철거비까지만 나와요. 2026년 신규 접수는 10월 21일에 마감됐어요.</p>
-        <div className="opts">{WHEN.map(([k, b, c]) => <button key={k} type="button" className="opt" aria-pressed={when === k} onClick={() => { setWhen(k); setStep(ix("close") + 1); }}><b>{b}</b><small>{c ? `지원 최대 ${manwon(c)} · 전용 1평당 20만원` : k === "old" ? "이 지원 대상이 아니에요" : "지원금 없이 계산해요"}</small><Arrow /></button>)}</div>
+        <p className="q-sub">2026년 점포철거비 지원 신규 접수는 10월 21일에 마감됐어요. 이미 신청하신 분만 정산 금액을 같이 계산해 드려요.</p>
+        <div className="opts">{WHEN.map(([k, b, , d]) => <button key={k} type="button" className="opt" aria-pressed={when === k} onClick={() => { setWhen(k); setStep(ix("close") + 1); }}><b>{b}</b><small>{d}</small><Arrow /></button>)}</div>
         <a className="link" href="/demolition-support">지원 기준 자세히 →</a>
       </div>}
 
@@ -171,8 +176,8 @@ export default function V9Calc({ initial }: { initial?: Kind }) {
           <small>{r.subsidy ? "지원금 빼고 실제 부담 예상 (부가세 포함)" : "예상 합계 (부가세 별도)"}</small>
           <div className="n">{won(r.subsidy ? r.pay : r.supply)}</div>
           {r.subsidy
-            ? <><div className="res-sub"><div><small>철거비 합계 (부가세 포함)</small><b>{won(r.total)}</b></div><div><small>폐업 지원금 예상</small><b>−{won(r.subsidy)}</b></div></div><p>지원금은 {+py.toFixed(1)}평 × 20만원{r.subsidy < Math.min(py * 2e5, cap) ? "이지만 부가세를 뺀 철거비까지만 나와서" : py * 2e5 > cap ? "이지만 한도가 있어서" : " 기준으로"} {won(r.subsidy)}이에요. 실제 지급액은 공단 심사로 정해져요.</p><p className="sub-note">철거비는 먼저 내시고, 공사 뒤 공사내역서·세금계산서·이체 증빙·전후 사진으로 정산하면 지원금이 나와요. 2026년 신규 접수는 10월 21일에 마감돼서, 새로 신청하시려면 다음 공고를 확인해야 해요.</p></>
-            : <p>첫 거래 특가 10% 할인 적용 · 부가세 포함하면 {won(r.total)}</p>}
+            ? <><div className="res-sub"><div><small>철거비 합계 (부가세 포함)</small><b>{won(r.total)}</b></div><div><small>폐업 지원금 예상</small><b>−{won(r.subsidy)}</b></div></div><p>지원금은 {+py.toFixed(1)}평 × 20만원{r.subsidy < Math.min(py * 2e5, cap) ? "이지만 부가세를 뺀 철거비까지만 나와서" : py * 2e5 > cap ? "이지만 한도가 있어서" : " 기준으로"} {won(r.subsidy)}이에요. 실제 지급액은 공단 심사로 정해져요.</p><p className="sub-note">철거비는 먼저 내시고, 공사 뒤 공사내역서·세금계산서·이체 증빙·전후 사진으로 정산하면 지원금이 나와요. 이미 신청하신 분 기준이에요.</p></>
+            : <><p>첫 거래 특가 10% 할인 적용 · 부가세 포함하면 {won(r.total)}</p>{kind === "store" && when === "notyet" && <p className="sub-note">2026년 점포철거비 지원 신규 접수는 10월 21일에 마감돼서 지원금은 빼고 계산했어요. 다음 공고가 나오면 상담 때 알려 드려요.</p>}</>}
         </div>
         <div className="paper rq">
           <div className="ph"><b><Mark />다다철거 예상 견적서</b><small>{new Date().toLocaleDateString("ko-KR")}</small></div>

@@ -28,7 +28,7 @@ export default function V9Home() {
       <section className="dstats" aria-label="다다철거 한눈에"><div className="wrap">
         <div><b>{PRICE_SHEET_DATE.replace(/ /g, "").replace(/\.$/, "")}</b><span>공개한 단가표 기준일</span></div>
         <div><b>첫 거래 10%</b><span>특가 할인 적용</span></div>
-        <div><b>최대 600만원</b><span>폐업 지원금 한도 · 2026년 접수 마감</span></div>
+        <div><b>60만원 이상</b><span>기본 진입비 면제</span></div>
         <div><b>휴대폰 계약</b><span>본인 확인 뒤 서명</span></div>
       </div></section>
 
@@ -38,7 +38,7 @@ export default function V9Home() {
           <h2 className="h1x">철거비,<br /><em>먼저 알고</em> 시작하세요.</h2>
           <p className="sub">서울·경기 가게 원상복구와 집 철거.<br />공개한 단가표 그대로, 계약서에 적은 금액만 받습니다.</p>
           <div className="picks">
-            <Link className="pick" href="/calculator?type=store"><b>가게를 비워요</b><span>폐업·이전 원상복구</span><strong>평당 {manwon(P.storeFull.price)} · 지원금 같이 계산</strong><Chevron /></Link>
+            <Link className="pick" href="/calculator?type=store"><b>가게를 비워요</b><span>폐업·이전 원상복구</span><strong>평당 {manwon(P.storeFull.price)} · 폐기물 포함</strong><Chevron /></Link>
             <Link className="pick" href="/calculator?type=home"><b>집을 비워요</b><span>인테리어 전 전체 철거</span><strong>아파트 평당 {manwon(P.aptFull.price)}부터</strong><Chevron /></Link>
             <Link className="pick" href="/calculator?type=part"><b>일부만 뜯어요</b><span>욕실·주방·바닥·확장</span><strong>욕실 1칸 {manwon(P.bath.price)}, 폐기물 포함</strong><Chevron /></Link>
           </div>

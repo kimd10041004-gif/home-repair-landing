@@ -48,7 +48,7 @@ export default function V9Header() {
         <div className="wrap">
           <p className="grp">금액 알아보기</p>
           {go("/calculator", "철거비 계산", <small>1분</small>)}
-          {go("/demolition-support", "폐업 지원금", <small>최대 600만원</small>)}
+          {go("/demolition-support", "폐업 지원금", <small>2026년 접수 마감</small>)}
           <p className="grp">다다철거 알아보기</p>
           {go("/#cases", "시공 사례", <small>실제 현장</small>)}
           {go("/#contract", "전자 계약", <small>휴대폰 서명</small>)}

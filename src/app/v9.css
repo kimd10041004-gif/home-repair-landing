@@ -499,3 +499,8 @@ body:has(.field-log-page) .v9-bottom{display:none!important}
 
 body:has(.v9-calcbar) .v9-bottom{display:none}
 .v9 .calc-wrap{max-width:660px;margin:0 auto}
+/* contact legacy block + wizard scroll offset */
+.v9 .legacy-v9{border-top:1px solid var(--line);padding-top:14px}
+.v9 .legacy-v9>summary{font-weight:700;cursor:pointer;min-height:48px;display:flex;align-items:center;color:var(--muted)}
+.v9 .legacy-v9 .dada-legacy-chat{margin-top:12px;color:#0f172a}
+.v9 .wiz-top,.v9 #calc-top{scroll-margin-top:76px}

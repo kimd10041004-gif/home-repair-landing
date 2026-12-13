@@ -88,7 +88,9 @@ export default function V9Calc({ initial }: { initial?: Kind }) {
   if (ix("close") >= 0 && step > ix("close")) chips.push([(WHEN.find((w) => w[0] === when) ?? ["", ""])[1] as string, ix("close")]);
   const showTotal = cur !== "kind" && cur !== "type" && r.ready;
   const cap = (WHEN.find((w) => w[0] === when) ?? [0, 0, 0])[2] as number;
-  const inc = kind === "store" ? ["집기·칸막이·천장·바닥 철거", "폐기물 반출·처리", "출입구·공용부 보양"] : type === "apartment" ? ["집 안 마감 철거", `폐기물 1톤 ${Math.max(1, Math.ceil(py / 17))}대 (양 보고 확정)`, ev ? "엘리베이터·복도 보양" : "보양 제외"] : ["고르신 항목 철거", "폐기물 처리"];
+  const hasGuard = r.lines.some((l) => l.key === "guard");
+  const guardText = hasGuard ? (kind === "home" || type === "homePart" ? "엘리베이터·복도 보양" : "출입구·공용부 보양") : type === "oneroom" ? "" : `공용부 보양은 빠져 있어요 (필요하면 ${manwon(P.guard.price)})`;
+  const inc = [...(kind === "store" ? ["집기·칸막이·천장·바닥 철거", "폐기물 반출·처리"] : type === "apartment" ? ["집 안 마감 철거", `폐기물 1톤 ${Math.max(1, Math.ceil(py / 17))}대 (양 보고 확정)`] : ["고르신 항목 철거", "폐기물 처리"]), guardText].filter(Boolean);
 
   async function copy() {
     try { await navigator.clipboard.writeText(`${summary}\n(홈페이지 계산기 · 단가표 ${PRICE_SHEET_DATE} 기준)`); setToast("견적 내용을 복사했어요. 카톡 대화창에 붙여 넣으세요."); }

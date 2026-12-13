@@ -607,3 +607,5 @@ body:has(.v9-calcbar) .v9-bottom{display:none}
 .v9 .pboard .stabs button{color:var(--muted)}
 .v9 .pboard .stabs button[aria-selected=true]{background:var(--card);color:var(--ink)}
 @media(min-width:900px){.v9 .band .wrap.p-split{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.v9 .pb-head .mk{width:20px;flex:none;color:var(--brand)}
+.v9 .pb-head b{white-space:nowrap}

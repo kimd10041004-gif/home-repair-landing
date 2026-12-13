@@ -35,12 +35,13 @@ export default function V9Calc({ initial }: { initial?: Kind }) {
   const [unit, setUnit] = useState<"py" | "m2">("py");
   const [q, setQ] = useState<Partial<Record<PriceKey, number>>>({});
   const [ev, setEv] = useState(false);
+  const [noLift, setNoLift] = useState(false);
   const [when, setWhen] = useState<When>("planned");
   const [step, setStep] = useState(initial ? 1 : 0);
   const [lead, setLead] = useState(false);
   const [toast, setToast] = useState("");
 
-  const setKind = (k: Kind) => { setKindRaw(k); setType(TYPES[k][0][0]); setQ({}); const v = k === "store" ? 20 : 25; setPy(v); setPyText(String(v)); setUnit("py"); setLead(false); };
+  const setKind = (k: Kind) => { setKindRaw(k); setNoLift(false); setType(TYPES[k][0][0]); setQ({}); const v = k === "store" ? 20 : 25; setPy(v); setPyText(String(v)); setUnit("py"); setLead(false); };
   const addKeys = kind === "home" ? (type === "apartment" ? ADDS.apartment : []) : ADDS[type] ?? [];
   const flow = useMemo(() => {
     const f = ["kind", "type"];
@@ -69,7 +70,7 @@ export default function V9Calc({ initial }: { initial?: Kind }) {
     };
   }, [kind, type, py, q, when, ev]);
   const r = useMemo(() => calcQuote(input), [input]);
-  const summary = r.ready ? quoteSummary(input, r) : "";
+  const summary = r.ready ? quoteSummary(input, r) + (noLift ? "\n- 엘리베이터 없는 2층 이상 · 사다리차 필요 여부 확인 요청" : "") : "";
 
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(""), 2400); return () => clearTimeout(t); }, [toast]);
   const first = useRef(true);
@@ -182,6 +183,8 @@ export default function V9Calc({ initial }: { initial?: Kind }) {
           {r.subsidy > 0 && <><div className="qsum sub"><span>폐업 지원금 예상</span><span style={{ fontSize: 16 }}>−{won(r.subsidy)}</span></div><div className="qsum"><span>실제 부담 예상</span><span>{won(r.pay)}</span></div></>}
           <div className="stamp"><span>단가표 {PRICE_SHEET_DATE} 기준 예상 금액</span><span>확정 견적서는 현장 확인 뒤</span></div>
         </div>
+        <label className="toggle" style={{ marginTop: 16 }}><input type="checkbox" checked={noLift} onChange={(e) => setNoLift(e.target.checked)} /> 엘리베이터 없는 2층 이상이에요</label>
+        {noLift && <p className="hint">사다리차가 필요하면 다다철거가 불러요. 필요한지와 비용은 층수를 보고 견적서에서 알려 드려요.</p>}
         <div className="inout">
           <div className="card"><h3>이 금액에 들어간 것</h3><ul>{inc.map((x) => <li key={x}>{x}</li>)}</ul></div>
           <div className="card"><h3>따로 협의·준비</h3><ul>{r.notes.filter((n) => !n.includes("들어 있")).map((n) => <li key={n}>{n}</li>)}</ul></div>

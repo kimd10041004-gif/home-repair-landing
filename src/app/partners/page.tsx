@@ -34,7 +34,7 @@ const FEATURES = [
 
 const STEPS = [
   ["가입 신청", "상호·사업자등록번호·담당자 연락처를 남겨요."],
-  ["계정 받기", "다다가 사업자 상태를 확인하고 업체 계정을 카톡으로 보내 드려요."],
+  ["확인 연락", "다다가 사업자 상태를 확인하고 담당자 휴대폰으로 연락드려요. 업체 계정도 이때 열어 드려요."],
   ["첫 현장 등록", "사진과 평수를 올리면 견적서가 나와요. 애매한 곳은 다다가 현장을 보고 맞춰요."],
   ["승인·서명", "견적 승인, 계약서 서명이 끝나면 일정이 잡혀요."],
   ["진행·마무리", "현장 일지로 진행을 보고, 끝나면 완료 서류를 받아요."],
@@ -43,7 +43,7 @@ const STEPS = [
 export default function PartnersPage() {
   return (
     <div className="v9 v9-page partners">
-      <div className="mock-note" role="note">시안이에요 · 업체 계정과 신청 접수는 아직 열지 않았어요</div>
+      <div className="mock-note" role="note">시안이에요 · 업체 계정 화면은 만드는 중이고, 신청은 상담 접수함으로 들어가요</div>
 
       <section className="page-h" data-en="PARTNERS"><div className="wrap" data-en="PARTNERS">
         <p className="eyebrow">업체 전용 · 다다 시스템</p>

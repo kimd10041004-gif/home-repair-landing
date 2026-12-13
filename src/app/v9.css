@@ -609,3 +609,9 @@ body:has(.v9-calcbar) .v9-bottom{display:none}
 @media(min-width:900px){.v9 .band .wrap.p-split{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 .v9 .pb-head .mk{width:20px;flex:none;color:var(--brand)}
 .v9 .pb-head b{white-space:nowrap}
+.v9 .papply small{font-weight:600;color:var(--muted);font-size:12px}
+.v9 .papply .pconsent{display:flex;align-items:center;gap:8px;font-weight:700}
+.v9 .papply .pconsent input{width:22px;height:22px;min-height:0;accent-color:var(--brand);flex:none}
+.v9 .pterms-btn{justify-self:start;border:0;background:none;color:var(--accent);font-weight:700;font-size:13px;padding:0}
+.v9 .papply-note p{margin:0 0 4px}
+.v9 .papply-err{margin:0;color:#ff8a7a;font-weight:700;font-size:14px}

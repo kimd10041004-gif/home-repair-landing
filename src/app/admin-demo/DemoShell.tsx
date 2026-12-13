@@ -16,10 +16,11 @@ import AdminMore from "../admin/more/AdminMore";
 import PartnersAdmin from "../admin/partners/PartnersAdmin";
 import { LEAD_SOURCES, type Lead, type LeadSource } from "@/lib/leadShared";
 import type { FieldLog } from "@/lib/fieldLog";
-import { demoLeads, demoSites } from "./fixtures";
+import { demoKinds, demoLeads, demoPartners, demoSites } from "./fixtures";
+import { KIND_LABEL, PARTNER_SITE, type PtnKind, type PtnList } from "@/lib/ptnShared";
 
 const BASE = "/admin-demo";
-type Db = { leads: Lead[]; sites: FieldLog[] };
+type Db = { leads: Lead[]; sites: FieldLog[]; ptn: PtnList; log: Record<string, { at: string; ev: string }[]> };
 let db: Db | null = null;
 
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json" } });
@@ -63,18 +64,84 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
       return json(s);
     }
   }
-  if (parts[0] === "partners" && method === "GET")
-    return json({
-      orgs: [{ id: "O1", name: "예시 인테리어", biz_no: null, kind: "인테리어", contact_name: "예시 실장", contact_phone: "010-0000-0009", status: "active", discount_pct: 10, is_test: true, note: null, users: [], open_jobs: 1 }],
-      jobs: [{ id: "J1", org_id: "O1", org_name: "예시 인테리어", org_is_test: true, status: "requested", data: { title: "예시 상가 원상복구", addr: "예시 강남구", kind: "store", type: "store", py: 20 }, contract_id: null, fieldlog_id: null, owner_note: null, quote_total: null, created_at: new Date().toISOString(), contract: null }],
-    });
+  if (parts[0] === "partners") return partners(parts, method, b, u);
   if (parts[0] === "push" && method === "GET") return json({ publicKey: null, devices: 0 });
+  return json({ error: "예시 화면이라 저장되지 않아요." }, 400);
+}
+
+// 업체 명부 예시: 메모리에서만 바뀌고, 새로 고치면 처음으로 돌아간다.
+function partners(parts: string[], method: string, b: Record<string, unknown>, u: URL): Response {
+  const d = db!;
+  const now = new Date().toISOString();
+  const log = (id: string, ev: string) => (d.log[id] = [...(d.log[id] ?? []), { at: now, ev }]);
+  const find = (id: unknown) => d.ptn.data.find((p) => p.id === id);
+  if (!parts[1] && method === "GET")
+    return json({ list: d.ptn, jobs: [{ id: "jDemo00001", org_id: "pDemoJob03", org_name: "예시 시험 일감업체", org_is_test: true, org_kind: "jobgiver", status: "requested", data: { title: "예시 상가 원상복구", addr: "예시 강남구", kind: "store", type: "store", py: 20 }, contract_id: null, fieldlog_id: null, owner_note: null, quote_total: null, created_at: now, contract: null }] });
+  if (!parts[1] && method === "POST") {
+    const p = b.id ? find(b.id) : null;
+    if (b.id && !p) return json({ error: "NOT_FOUND" }, 400);
+    if (!p) {
+      const kind = b.kind as PtnKind;
+      if (!KIND_LABEL[kind]) return json({ error: "BAD_KIND" }, 400);
+      if (!String(b.name ?? "").trim()) return json({ error: "BAD_NAME" }, 400);
+      const id = `pDemo${Date.now()}`;
+      d.ptn.data.push({ id, kind, kindLabel: KIND_LABEL[kind], name: String(b.name).trim(), aliases: [], bizno: null, rep: null, phone: String(b.phone ?? "") || null, email: null, settle: demoKinds[kind], status: "invited", joined_at: null, test: b.test === true, memo: null, join: null, jobs: 0, jobs_amount: 0, users: [], open_jobs: 0, stmts: null });
+      d.ptn.found = d.ptn.found.filter((f) => f.co !== String(b.name).trim());
+      log(id, "partner.create");
+      return json({ ok: true, id });
+    }
+    Object.assign(p, Object.fromEntries(Object.entries(b).filter(([k]) => ["kind", "name", "aliases", "phone", "memo", "status", "settle"].includes(k))));
+    log(p.id, "partner.update");
+    return json({ ok: true, id: p.id });
+  }
+  if (parts[1] === "invite") {
+    const p = find(b.id);
+    if (!p) return json({ error: "NOT_FOUND" }, 400);
+    if (!p.test && !d.ptn.idv_live) return json({ error: "IDV_TEST_MODE" }, 400);
+    p.join = { token: "demo", status: "pending", signed_at: null, expires_at: now, views: 0, idv: false, biz: null };
+    log(p.id, "join.invite");
+    return json({ ok: true, url: `${PARTNER_SITE}/pj/?t=DEMO-예시라-열리지-않아요` });
+  }
+  if (parts[1] === "statement") {
+    const p = find(b.id);
+    if (!p) return json({ error: "NOT_FOUND" }, 400);
+    if (p.join?.status !== "signed") return json({ error: "NOT_JOINED" }, 400);
+    const lines = (Array.isArray(b.lines) ? b.lines : []) as { amount: number }[];
+    const amount = lines.reduce((a, x) => a + x.amount, 0);
+    p.stmts = { count: (p.stmts?.count ?? 0) + 1, waiting: 1, objected: 0, last_month: String(b.month) };
+    log(p.id, "stmt.make");
+    return json({ ok: true, url: `${PARTNER_SITE}/ps/?t=DEMO-예시라-열리지-않아요`, totals: { count: lines.length, amount, calc: Math.round((amount * (p.settle.rate ?? 0)) / 100) }, objectDays: p.settle.objectDays ?? 7 });
+  }
+  if (parts[1] === "evidence") {
+    const p = find(u.searchParams.get("id"));
+    if (!p) return json({ error: "NOT_FOUND" }, 400);
+    const signed = p.join?.status === "signed";
+    return json({
+      ok: true, partner: p,
+      joins: signed ? [{ status: "signed", signer: "예시 대표", signed_at: p.join!.signed_at, doc_hash: "예시-문서-고유값", snapshot: { settle: p.settle }, consents: { terms_ver: "ptn-1.0", bizchk: { b_no: "000-00-00000", status: "계속사업자", at: p.join!.signed_at }, idv: { name: "예시 대표", at: p.join!.signed_at, test: true } } }] : [],
+      statements: p.stmts?.count ? [{ month: p.stmts.last_month, status: "sent", due_at: now, deemed: false, answer: null, totals: { amount: 1567000, calc: 156700 } }] : [],
+      log: [{ at: p.joined_at ?? now, ev: "partner.create" }, ...(d.log[p.id] ?? [])],
+      users: (p.users ?? []).map((x) => ({ login: x.login, name: x.name, active: x.active, created_at: now })),
+    });
+  }
+  if (parts[1] === "jobs" && method === "PATCH") return json({ ok: true });
+  if (parts[1] === "users" && method === "POST") {
+    const p = find(b.org_id);
+    if (!p) return json({ error: "NOT_FOUND" }, 400);
+    if (p.kind !== "jobgiver" && p.kind !== "client") return json({ error: "NO_PORTAL" }, 400);
+    if (b.id) { const x = p.users?.find((y) => y.id === b.id); if (x) x.active = b.active !== false; return json({ ok: true }); }
+    if (!/^[a-z0-9][a-z0-9_.-]{2,19}$/.test(String(b.login ?? ""))) return json({ error: "BAD_LOGIN" }, 400);
+    if (String(b.pass ?? "").length < 8) return json({ error: "WEAK_PASS" }, 400);
+    p.users = [...(p.users ?? []), { id: `u${Date.now()}`, login: String(b.login), name: String(b.name ?? ""), active: true, last_login: null, locked: false }];
+    log(p.id, "account.create");
+    return json({ ok: true });
+  }
   return json({ error: "예시 화면이라 저장되지 않아요." }, 400);
 }
 
 function install() {
   if (db || typeof window === "undefined") return;
-  db = { leads: demoLeads(), sites: demoSites() };
+  db = { leads: demoLeads(), sites: demoSites(), ptn: demoPartners(), log: {} };
   const orig = window.fetch.bind(window);
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;

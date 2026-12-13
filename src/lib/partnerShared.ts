@@ -47,6 +47,11 @@ export type PartnerMe = {
   org_name: string;
   discount_pct: number;
   is_test: boolean;
+  /** 업체 명부(ptn_partners) 종류: 일감 주는 업체·직접 신청 고객사 */
+  kind?: string;
+  kind_label?: string;
+  /** 가입 서명(약관·정산 조건) 끝남 */
+  joined?: boolean;
 };
 
 export type PartnerHome = { me: PartnerMe; jobs: PartnerJob[] };

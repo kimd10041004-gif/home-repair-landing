@@ -7,7 +7,8 @@
 // - 공개(anon) 키는 계약서 앱 화면에도 들어 있는 키다. 비밀 키가 아니다.
 // ─────────────────────────────────────────────────────────────────────────
 
-const SUPABASE_URL = "https://hhuwvspryrzdoiaqvrxk.supabase.co";
+// 로컬 시험 DB에 붙일 때만 DADA_SUPABASE_URL로 바꾼다(운영·미리보기에는 넣지 않음).
+const SUPABASE_URL = process.env.DADA_SUPABASE_URL || "https://hhuwvspryrzdoiaqvrxk.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_BhvP_a8wHtFxBC7OM_QfFw_qO01hpgP";
 
 export const PARTNER_COOKIE = "dada_partner";

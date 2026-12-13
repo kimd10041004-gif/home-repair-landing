@@ -182,7 +182,7 @@ export default function PartnerDashboard({ home, demo = false, onReload }: { hom
         <div>
           <small>업체 계정</small>
           <h1>{me.org_name}</h1>
-          <p>{me.name} 님 · 모든 현장 {me.discount_pct}% 할인</p>
+          <p>{me.name} 님{me.discount_pct > 0 ? ` · 모든 현장 ${me.discount_pct}% 할인` : me.kind_label ? ` · ${me.kind_label}` : ""}</p>
         </div>
         {!demo && <button type="button" className="pj-btn ghost" onClick={logout}>로그아웃</button>}
       </header>

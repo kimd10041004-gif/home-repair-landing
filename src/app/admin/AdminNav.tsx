@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { activeTab, MAIN_TABS } from "./adminLinks";
@@ -16,8 +16,14 @@ export default function AdminNav({ path: pathProp, tabs, staffName, menus }: { p
   const routePath = usePathname() ?? "";
   const path = pathProp ?? routePath;
   const [searching, setSearching] = useState(false);
+  // 전체 화면의 찾기 칸 등 다른 곳에서도 찾기를 연다
+  useEffect(() => {
+    const open = () => setSearching(true);
+    window.addEventListener("admin:search", open);
+    return () => window.removeEventListener("admin:search", open);
+  }, []);
   if (path.startsWith("/admin/login") || path.startsWith("/admin/setup")) return null;
-  // 탭 목록이 없으면(예시 화면) 사장님처럼: 영업은 더보기에
+  // 탭 목록이 없으면(예시 화면) 사장님처럼: 영업은 '전체'에
   const shown = MAIN_TABS.filter((t) => (tabs ? tabs.includes(t.href) : t.href !== "/admin/sales"));
   const at = activeTab(path);
   const on = shown.some((t) => t.href === at) ? at : "/admin/more";

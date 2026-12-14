@@ -276,7 +276,7 @@ export default function PartnersAdmin({ base = "/admin" }: { base?: string }) {
 
   return (
     <div className="mx-auto grid max-w-2xl gap-5 px-4 pb-32 pt-5">
-      <PageHead section="partners" title="업체" sub={list ? `할 일 ${todoCount}건 · 업체 ${real.length}곳` : undefined} />
+      <PageHead section="partners" badge back={{ href: `${base}/more`, label: "전체" }} title="업체" sub={list ? `할 일 ${todoCount}건 · 업체 ${real.length}곳` : undefined} />
       {err && <p className="rounded-2xl bg-[#fff4e0] p-4 text-[15px] text-[#a35c00]">{err}</p>}
       {needConnect && <ConnectCard onDone={reload} />}
       <div className="sticky top-[57px] z-10 -mx-4 bg-[#f2f4f6]/95 px-4 py-2 backdrop-blur">

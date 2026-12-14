@@ -48,7 +48,7 @@ export const textarea = "mt-1.5 block w-full rounded-xl border border-[#e5e8eb] 
 export const label = "block text-[13px] font-medium text-[#4e5968]";
 
 // ── 아이콘(선 24px) ────────────────────────────────────────────────────────
-export type IconName = "inbox" | "ext" | "grid" | "won" | "today" | "leads" | "sales" | "sites" | "schedule" | "partners" | "approvals" | "staff" | "globe" | "menu" | "close" | "phone" | "sms" | "copy" | "plus" | "search" | "refresh" | "more" | "chev" | "check" | "clock" | "user" | "pin" | "alert" | "back" | "doc" | "lock" | "bell";
+export type IconName = "pen" | "price" | "logout" | "inbox" | "ext" | "grid" | "won" | "today" | "leads" | "sales" | "sites" | "schedule" | "partners" | "approvals" | "staff" | "globe" | "menu" | "close" | "phone" | "sms" | "copy" | "plus" | "search" | "refresh" | "more" | "chev" | "check" | "clock" | "user" | "pin" | "alert" | "back" | "doc" | "lock" | "bell";
 export function Icon({ name, size = 20, className = "" }: { name: IconName; size?: number; className?: string }) {
   const p = { fill: "none", stroke: "currentColor", strokeWidth: 1.9, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   return (
@@ -66,6 +66,9 @@ export function Icon({ name, size = 20, className = "" }: { name: IconName; size
       {name === "ext" && <path d="M14 4h6v6M20 4l-9 9M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10" {...p} />}
       {name === "grid" && <><rect x="4" y="4" width="6.5" height="6.5" rx="1.5" {...p} /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" {...p} /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" {...p} /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" {...p} /></>}
       {name === "won" && <><circle cx="12" cy="12" r="8.5" {...p} /><path d="M7.5 8.5l2 7 2.5-6 2.5 6 2-7M7 11.5h10" {...p} /></>}
+      {name === "pen" && <><path d="M4 20h4L19 9l-4-4L4 16z" {...p} /><path d="m13.5 6.5 4 4" {...p} /></>}
+      {name === "price" && <><path d="M4 12.5V5a1 1 0 0 1 1-1h7.5l7.5 7.5-8.5 8.5z" {...p} /><circle cx="8.5" cy="8.5" r="1.4" {...p} /></>}
+      {name === "logout" && <path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14M10 16l-4-4 4-4M6 12h10" {...p} />}
       {name === "menu" && <path d="M4 7h16M4 12h16M4 17h16" {...p} />}
       {name === "close" && <path d="M6 6l12 12M18 6 6 18" {...p} />}
       {name === "phone" && <path d="M5 4.5h3l1.5 4-2 1.3a11 11 0 0 0 5.7 5.7l1.3-2 4 1.5v3a2 2 0 0 1-2 2A15.5 15.5 0 0 1 3 6.5a2 2 0 0 1 2-2z" {...p} />}
@@ -102,7 +105,7 @@ export const SECTIONS: Record<SectionKey, { label: string; icon: IconName; color
   staff: { label: "직원·권한", icon: "staff", color: "#5c677d", tint: "#eef0f4" },
   site: { label: "홈페이지", icon: "globe", color: "#1098ad", tint: "#e3f8fb" },
   account: { label: "내 계정", icon: "user", color: "#5c677d", tint: "#eef0f4" },
-  more: { label: "더보기", icon: "menu", color: "#4e5968", tint: "#eef0f4" },
+  more: { label: "전체", icon: "grid", color: "#4e5968", tint: "#eef0f4" },
   contract: { label: "계약서 앱", icon: "doc", color: "#8b6343", tint: "#f6efe6" },
 };
 export function sectionOf(path: string): SectionKey {

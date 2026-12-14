@@ -4,7 +4,7 @@ import { currentActor } from "@/lib/actor";
 import { allowed, routePerm, ROOT_ACTOR } from "@/lib/orgShared";
 import { MORE_GROUPS } from "../adminLinks";
 
-export const metadata: Metadata = { title: "더보기", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "전체", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 export default async function AdminMorePage() {

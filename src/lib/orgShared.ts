@@ -143,9 +143,9 @@ export function allowed(actor: Actor, perm: string): boolean {
 
 /** 주 메뉴 중 이 사람이 열 수 있는 것 */
 export function allowedTabs(actor: Actor): string[] {
-  // 영업 칸은 영업이 주 업무인 직원(현장 권한 없음)에게만 아래 탭으로. 사장님·실장은 오늘 화면과 더보기에서 연다(탭 6개는 휴대폰에서 좁다)
+  // 영업 칸은 영업이 주 업무인 직원(현장 권한 없음)에게만 아래 탭(오늘 다음)으로. 사장님·실장은 오늘 화면과 '전체'에서 연다
   const salesTab = !actor.root && !hasAny(actor, "site.view");
-  const tabs = ["/admin", "/admin/leads", ...(salesTab ? ["/admin/sales"] : []), "/admin/sites", "/admin/schedule", "/admin/more"];
+  const tabs = ["/admin", ...(salesTab ? ["/admin/sales"] : []), "/admin/leads", "/admin/sites", "/admin/schedule", "/admin/more"];
   return tabs.filter((h) => allowed(actor, routePerm(h)));
 }
 

@@ -71,7 +71,7 @@ export default function AdminDashboard({ initialData }: { initialData: SiteData 
 
   return (
     <div className="mx-auto grid max-w-2xl gap-6 px-4 pb-52 pt-5 text-[#191f28] md:max-w-4xl md:pb-32 [&>*]:min-w-0">
-      <PageHead section="site" title="홈페이지 내용" sub="홈페이지에 보이는 사진·가격·문구·자주 묻는 질문을 고쳐요. 저장하면 곧 반영돼요." />
+      <PageHead section="site" badge back={{ href: "/admin/more", label: "전체" }} title="홈페이지 내용" sub="홈페이지에 보이는 사진·가격·문구·자주 묻는 질문을 고쳐요. 저장하면 곧 반영돼요." />
       <div className="sticky top-[57px] z-30 -mx-4 bg-[#f2f4f6]/95 px-4 py-2 backdrop-blur">
         <Segmented label="편집할 내용" value={tab} onChange={setTab} items={[{ key: "photos", label: "사진" }, { key: "pricing", label: "서비스·가격" }, { key: "copy", label: "문구" }, { key: "faq", label: "질문" }]} />
       </div>

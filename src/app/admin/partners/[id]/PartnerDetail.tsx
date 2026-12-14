@@ -28,6 +28,8 @@ function Steps({ p }: { p: PtnPartner }) {
   );
 }
 
+const myJobs0 = (jobs: { org_id: string; status: string }[], id: string) => jobs.filter((j) => j.org_id === id);
+
 export default function PartnerDetail({ id, base = "/admin" }: { id: string; base?: string }) {
   const { list, jobs, err, load } = usePartners();
   const sp = useSearchParams();
@@ -56,7 +58,12 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
     </main>
   );
 
-  const a = nextAction(p, !!list.idv_live);
+  const a0 = nextAction(p, !!list.idv_live);
+  const reqJobs = myJobs0(jobs, p.id).filter((j) => j.status === "requested").length;
+  // 업체가 맡긴 견적 요청이 있으면 그게 먼저다
+  const a = reqJobs && (a0.kind === "none" || a0.kind === "wait_stmt" || a0.kind === "account")
+    ? ({ kind: "jobs", text: `업체가 맡긴 견적 요청 ${reqJobs}건이 와 있어요. 견적 금액을 넣어 주세요.` } as const)
+    : a0;
   const portal = PORTAL_KINDS.includes(p.kind);
   const signed = p.join?.status === "signed";
   const myJobs = jobs.filter((j) => j.org_id === p.id);
@@ -75,6 +82,7 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
   else if ((a.kind === "invite" || a.kind === "reinvite") && !a.locked) primary = <button type="button" className={btn} onClick={() => { setInviting(true); go("join"); }}>가입 링크 만들기</button>;
   else if (a.kind === "account") primary = <button type="button" className={btn} onClick={() => go("accounts")}>업체 계정 만들기</button>;
   else if (a.kind === "statement") primary = <button type="button" className={btn} onClick={() => { setStmtOpen(a.month); go("settle-month"); }}>{monthLabel(a.month)} 정산서 만들기</button>;
+  else if (a.kind === "jobs") primary = <button type="button" className={btn} onClick={() => go("jobs")}>견적 요청 보기</button>;
   else if (a.kind === "objection") primary = <button type="button" className={btn} onClick={() => go("settle-month")}>이의 내용 보기</button>;
 
   return (
@@ -93,7 +101,7 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
         <Steps p={p} />
       </header>
 
-      <div className={`grid gap-2 rounded-xl p-4 ${a.kind === "none" || a.kind === "wait_sign" ? "bg-white" : "bg-[#fff4ee]"} border border-slate-200`}>
+      <div className={`grid gap-2 rounded-xl p-4 ${a.kind === "none" || a.kind === "wait_sign" || a.kind === "wait_stmt" ? "bg-white" : "bg-[#fff4ee]"} border border-slate-200`}>
         <p className="text-xs font-semibold text-slate-500">다음 할 일</p>
         <p className="font-semibold">{a.text}</p>
         {primary && <div>{primary}</div>}
@@ -159,7 +167,7 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
       )}
 
       {portal && (
-        <Section title={`맡긴 현장${myJobs.length ? ` ${myJobs.length}건` : ""}`}>
+        <Section id="jobs" title={`맡긴 현장${myJobs.length ? ` ${myJobs.length}건` : ""}`}>
           {myJobs.length ? <ul className="grid gap-2">{myJobs.map((j) => <JobRow key={j.id} j={j} onSaved={reload} />)}</ul> : <p className="text-sm text-slate-500">업체 계정으로 맡긴 현장이 아직 없어요.</p>}
         </Section>
       )}

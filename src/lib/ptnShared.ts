@@ -195,6 +195,7 @@ export type NextAction =
   | { kind: "invite"; text: string; locked: boolean }
   | { kind: "reinvite"; text: string; locked: boolean }
   | { kind: "wait_sign"; text: string }
+  | { kind: "wait_stmt"; text: string; month: string }
   | { kind: "account"; text: string }
   | { kind: "statement"; text: string; month: string }
   | { kind: "objection"; text: string; month: string }
@@ -218,6 +219,8 @@ export function nextAction(p: PtnPartner, idvLive: boolean, now = new Date()): N
   const last = addMonth(seoulMonth(now), -1);
   const lastJobs = (p.months ?? []).find((m) => m.month === last);
   if (lastJobs && lastJobs.count > 0 && !(p.stmt_months ?? {})[last]) return { kind: "statement", text: `${monthLabel(last)} 일감 ${lastJobs.count}건 정산서를 만들어 보내 주세요.`, month: last };
+  const wait = Object.entries(p.stmt_months ?? {}).filter(([, s]) => s.status === "sent" && !s.deemed).sort(([a], [b]) => b.localeCompare(a))[0];
+  if (wait) return { kind: "wait_stmt", text: `${monthLabel(wait[0])} 정산서를 보냈고, 업체 답을 기다리고 있어요.`, month: wait[0] };
   return { kind: "none", text: "지금 할 일이 없어요." };
 }
 
@@ -230,7 +233,7 @@ export function ptnTodos(list: PtnList, jobs: { id: string; status: string; org_
     out.push({ id: `job-${j.id}`, tone: "urgent", title: `${j.org_name} 견적 요청`, detail: j.data?.title ?? "", action: "job" });
   for (const p of list.data.filter((x) => !x.test)) {
     const a = nextAction(p, !!list.idv_live, now);
-    if (a.kind === "none" || a.kind === "stopped" || a.kind === "wait_sign") continue;
+    if (a.kind === "none" || a.kind === "stopped" || a.kind === "wait_sign" || a.kind === "wait_stmt") continue;
     if ((a.kind === "invite" || a.kind === "reinvite") && a.locked) continue; // 본인인증 열리기 전엔 할 수 없는 일이라 따로 한 줄로 알림
     out.push({ id: `p-${p.id}-${a.kind}`, tone: a.kind === "objection" || a.kind === "approve" ? "urgent" : "normal", title: p.name, detail: a.text, partnerId: p.id, action: a.kind, month: "month" in a ? a.month : undefined });
   }

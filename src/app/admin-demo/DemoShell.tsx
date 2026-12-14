@@ -93,6 +93,7 @@ function partners(parts: string[], method: string, b: Record<string, unknown>, u
       return json({ ok: true, id });
     }
     Object.assign(p, Object.fromEntries(Object.entries(b).filter(([k]) => ["kind", "name", "aliases", "phone", "memo", "status", "settle"].includes(k))));
+    if (Array.isArray(b.aliases)) d.ptn.found = d.ptn.found.filter((f) => !(b.aliases as string[]).includes(f.co));
     log(p.id, "partner.update");
     return json({ ok: true, id: p.id });
   }

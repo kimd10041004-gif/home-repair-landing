@@ -70,6 +70,26 @@ export function usePartners() {
   return { list, jobs, err, needConnect, load };
 }
 
+/** 지급 승인 요청 상태(업체id:YYYY-MM → 기다림/승인됨). 정산 줄에 보여 준다. 볼 수 없으면 빈 값 */
+export function usePayApprovals(): Record<string, "pending" | "approved"> {
+  const [m, setM] = useState<Record<string, "pending" | "approved">>({});
+  useEffect(() => {
+    let live = true;
+    fetch("/api/admin/approvals?kind=pay&open=1", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b: { items?: { target: string; kind: string; status: string }[] } | null) => {
+        if (!live || !b?.items) return;
+        const out: Record<string, "pending" | "approved"> = {};
+        for (const x of b.items) if (x.kind === "pay" && (x.status === "pending" || x.status === "approved")) out[x.target] = x.status;
+        setM(out);
+      })
+      .catch(() => {});
+    return () => { live = false; };
+  }, []);
+  return m;
+}
+export const PAY_WAIT_TEXT = { pending: "지급 승인 기다림", approved: "지급 승인됨 · 보낸 뒤 기록" } as const;
+
 export function Badge({ p }: { p: PtnPartner }) {
   return (
     <>

@@ -11,7 +11,7 @@ import {
   KIND_DESC, KIND_LABEL, PORTAL_KINDS, STATUS_LABEL, addMonth, calcLabel, monthCalc, monthLabel, nextAction, partnerSteps, seoulMonth, settleLine, settleRows,
   type PtnPartner,
 } from "@/lib/ptnShared";
-import { AccountsPanel, ConnectCard, EditPanel, EvidencePanel, InvitePanel, JobForm, btnBlock, call, date, errMsg, ghost, usePartners, type Job } from "../parts";
+import { AccountsPanel, ConnectCard, EditPanel, EvidencePanel, InvitePanel, JobForm, PAY_WAIT_TEXT, btnBlock, call, date, errMsg, ghost, usePartners, usePayApprovals, type Job } from "../parts";
 import { MonthSheetBody, monthState } from "../sheets";
 import { Group, NextCard, PageHead, Row, Sheet, wonText, type Tone } from "../ui";
 import { Skeleton, Icon, ContactBar, DetailLayout, Page, Slot } from "../../ds";
@@ -38,6 +38,7 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
   const [allMonths, setAllMonths] = useState(false);
   const handled = useRef(false);
   const p = list?.data.find((x) => x.id === id);
+  const payWait = usePayApprovals();
   const myJobs = jobs.filter((j) => j.org_id === id);
   const reload = () => void load();
   const close = () => setSheet(null);
@@ -181,7 +182,8 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
           const s = (p.stmt_months ?? {})[m];
           const st = monthState(p, m);
           const calc = s?.calc ?? monthCalc(mj, p.settle);
-          return <Row key={m} tone={st.tone} title={`${m.slice(0, 4)}년 ${monthLabel(m)}`} sub={st.text}
+          const pw = payWait[`${p.id}:${m}`];
+          return <Row key={m} tone={st.tone} title={`${m.slice(0, 4)}년 ${monthLabel(m)}`} sub={pw ? PAY_WAIT_TEXT[pw] : st.text}
             right={calc != null && p.settle?.mode !== "unit" ? wonText(calc) : undefined} rightSub={mj ? `${mj.count}건 · ${lbl.label}` : undefined} onClick={() => setSheet({ k: "month", month: m })} />;
         }) : <Row title={signed ? "최근 6개월 일정에 이 업체 일감이 없어요" : "가입 서명 뒤 정산서를 만들 수 있어요"} />}
         {months.length > 3 && !allMonths && <Row title={<span className="text-[#23392f]">{months.length - 3}달 더 보기</span>} onClick={() => setAllMonths(true)} />}

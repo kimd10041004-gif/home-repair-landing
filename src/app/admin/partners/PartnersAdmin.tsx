@@ -11,7 +11,7 @@ import {
   type PtnKind, type PtnList, type PtnPartner,
 } from "@/lib/ptnShared";
 import { JOB_STATUS_TEXT } from "@/lib/partnerShared";
-import { AddPartner, ConnectCard, JobForm, btnBlock, call, copy, errMsg, ghost, input, usePartners, type Job } from "./parts";
+import { AddPartner, ConnectCard, JobForm, PAY_WAIT_TEXT, btnBlock, call, copy, errMsg, ghost, input, usePartners, usePayApprovals, type Job } from "./parts";
 import { MonthSheetBody, monthState } from "./sheets";
 import { Empty, Group, PageHead, Row, Segmented, Sheet, wonText, type Tone } from "./ui";
 import { AddButton, FilterChips, ListLayout, Page, SearchBox, Skeleton, Icon } from "../ds";
@@ -175,6 +175,7 @@ function MonthTab({ list, open }: { list: PtnList; open: (s: SheetState) => void
   const cur = seoulMonth();
   const [month, setMonth] = useState(addMonth(cur, -1));
   const [showTest, setShowTest] = useState(false);
+  const payWait = usePayApprovals();
   const rows = list.data
     .filter((p) => showTest || !p.test)
     .map((p) => {
@@ -219,7 +220,8 @@ function MonthTab({ list, open }: { list: PtnList; open: (s: SheetState) => void
                 const st = monthState(r.p, month);
                 const blocked = r.p.join?.status !== "signed" && !(r.p.stmt_months ?? {})[month] && month < cur;
                 const amount = r.p.settle?.mode === "discount" ? (r.m ? (Number(r.m.amount) || 0) - (Number(r.calc) || 0) : null) : r.p.settle?.mode !== "unit" ? r.calc : null;
-                return <Row key={r.p.id} tone={blocked ? undefined : st.tone} chip={blocked ? { text: "가입 전", tone: "warn" } : r.p.test ? { text: "연습", tone: "neutral" } : undefined} title={r.p.name} sub={st.text}
+                const pw = payWait[`${r.p.id}:${month}`];
+                return <Row key={r.p.id} tone={blocked ? undefined : st.tone} chip={blocked ? { text: "가입 전", tone: "warn" } : pw ? { text: pw === "pending" ? "승인 기다림" : "승인됨", tone: pw === "pending" ? "warn" : "success" } : r.p.test ? { text: "연습", tone: "neutral" } : undefined} title={r.p.name} sub={pw ? PAY_WAIT_TEXT[pw] : st.text}
                   right={amount != null ? <span className={g.color}>{g.sign}{wonText(amount)}</span> : undefined}
                   rightSub={r.m ? `${r.m.count}건${r.p.settle?.mode === "discount" ? ` · 할인 ${wonText(r.calc)}` : ""}` : undefined}
                   onClick={() => open({ kind: "month", p: r.p, month })} />;

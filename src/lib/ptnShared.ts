@@ -126,8 +126,8 @@ export function settleRows(s: Settle | null | undefined): [string, string][] {
 }
 
 /** 월 정산서를 업체에 보낼 때 함께 보내는 문구 (약관 제5조: 답이 없으면 확인으로 본다는 안내를 정산서마다 따로 알림) */
-export function stmtMessage(name: string, month: string, url: string, objectDays: number, now = new Date()): string {
-  const due = new Date(now.getTime() + objectDays * 864e5).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" });
+export function stmtMessage(name: string, month: string, url: string, objectDays: number, now = new Date(), dueAt?: string): string {
+  const due = (dueAt ? new Date(dueAt) : new Date(now.getTime() + objectDays * 864e5)).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" });
   return `[다다철거] ${name} ${month.slice(0, 4)}년 ${Number(month.slice(5))}월 정산서입니다.\n${url}\n\n${due}까지 링크에서 확인 또는 이의를 남겨 주세요. 기한 안에 답하지 않으시면 약관 제5조에 따라 정산서 내용대로 확인한 것으로 봅니다.`;
 }
 

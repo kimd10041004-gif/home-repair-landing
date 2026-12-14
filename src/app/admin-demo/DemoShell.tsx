@@ -314,7 +314,7 @@ export default function DemoShell({ path, siteData }: { path: string[]; siteData
     }
     else if (a === "sites" && b) {
       const s = db.sites.find((x) => x.id === b);
-      screen = s ? <FieldLogEditor key={b} initial={s} canTeam={canAt(asActor, "site.edit", { company: "dada", branch: "dada-main", team: null, owner: null })} /> : <p className="p-6">없는 예시 현장이에요.</p>;
+      screen = s ? <FieldLogEditor key={b} initial={s} canTeam={canAt(asActor, "site.edit", { company: "dada", branch: "dada-main", team: null, owner: null })} crew={canAt(asActor, "site.edit", { company: "dada", branch: "dada-main", team: null, owner: null }) ? null : myCrewName(asActor)} /> : <p className="p-6">없는 예시 현장이에요.</p>;
     } else if (a === "schedule") screen = <ScheduleView logs={db.sites.map(summary)} today={today()} crew={canAt(asActor, "site.edit", { company: "dada", branch: "dada-main", team: null, owner: null }) ? null : myCrewName(asActor)} />;
     else if (a === "more") {
       const ac = demoActor();

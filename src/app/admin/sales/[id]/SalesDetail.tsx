@@ -116,7 +116,7 @@ export default function SalesDetail({ id, base = "/admin" }: { id: string; base?
       <Group title="정보" footer={t.canEdit ? "줄을 누르면 고칠 수 있어요." : undefined}>
         {(() => { const edit = t.canEdit ? () => setSheet("edit") : undefined; return (<>
         <Row title="상대 담당자" sub={t.piiHidden ? "연락처 권한이 없어 가려져 있어요" : undefined} right={t.contact_name || "없음"} onClick={edit} />
-        <Row title="전화" right={t.phone ? (t.piiHidden ? t.phone : t.phone.replace(/^(\d{3})(\d{3,4})(\d{4})$/, "$1-$2-$3")) : "없음"} onClick={edit} />
+        {!canCall && <Row title="전화" right={t.phone ? (t.piiHidden ? t.phone : t.phone.replace(/^(\d{3})(\d{3,4})(\d{4})$/, "$1-$2-$3")) : "없음"} onClick={edit} />}
         <Row title="담당" right={t.ownerName ?? "없음"} onClick={t.canAssign ? () => setSheet("owner") : undefined} />
         <Row title="찾은 곳" right={t.source || "없음"} onClick={edit} />
         <Row title="메모" sub={t.note || "없음"} onClick={edit} />

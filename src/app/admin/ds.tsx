@@ -165,7 +165,7 @@ export function Slot({ n, children }: { n: number; children: React.ReactNode }) 
 
 /** 화면 머리: (뒤로) · 구역 표시 · 큰 제목 · 회색 한 줄 · 오른쪽 작은 버튼.
  *  버튼 강조색은 진녹 하나. 어느 메뉴인지는 구역 색·아이콘으로: 목록 화면은 큰 제목 옆 아이콘 타일, 상세 화면은 '‹ 구역' 색 칩. */
-export function PageHead({ title, sub, back, right, eyebrow, section, badge }: { title: React.ReactNode; sub?: React.ReactNode; back?: { href: string; label: string }; right?: React.ReactNode; eyebrow?: React.ReactNode; section?: SectionKey; badge?: boolean }) {
+export function PageHead({ title, sub, back, right, eyebrow, section, badge }: { title: React.ReactNode; sub?: React.ReactNode; back?: { href: string; label: string; /** PC 위 메뉴에 바로 있는 화면이면 PC에서는 숨김 */ pcHide?: boolean }; right?: React.ReactNode; eyebrow?: React.ReactNode; section?: SectionKey; badge?: boolean }) {
   const sc = section ? SECTIONS[section] : null;
   // 목록 화면(뒤로 없음)과 badge 준 화면은 큰 제목 옆에 구역 아이콘 타일, 상세 화면은 위 '‹ 구역' 색 칩
   const showBadge = badge ?? !back;
@@ -175,7 +175,7 @@ export function PageHead({ title, sub, back, right, eyebrow, section, badge }: {
         <Link href={back.href} className={sc && !showBadge
           // 상세 화면: '‹ 상담'을 그 구역 색 칩으로(어느 메뉴 안에 있는지)
           ? "inline-flex min-h-9 items-center gap-1 justify-self-start rounded-full py-1 pl-2 pr-3 text-[14px] font-bold active:opacity-80"
-          : "-ml-2 inline-flex min-h-11 items-center gap-0.5 justify-self-start rounded-lg px-1.5 text-[15px] font-semibold text-[#4e5968] active:bg-white"}
+          : `-ml-2 inline-flex min-h-11 items-center gap-0.5 justify-self-start rounded-lg px-1.5 text-[15px] font-semibold text-[#4e5968] active:bg-white ${back.pcHide ? "lg:hidden" : ""}`}
           style={sc && !showBadge ? { background: sc.tint, color: sc.color } : undefined} >
           <Icon name="back" size={sc && !showBadge ? 16 : 20} />{back.label}
         </Link>

@@ -123,7 +123,8 @@ export function demoOrg(): OrgData {
       { id: "pDemoPark1", login: "park", name: "박예시", phone: "01000000002", status: "active", root: false, hasPass: true, setupOpen: false, setupExp: null, locked: false, lastLogin: at(5), createdAt: at(4000), members: [{ id: 2, company: "dada", branch: "dada-main", team: null, role: "r-inbound", since: at(4000) }] },
       { id: "pDemoLee01", login: "lee", name: "이예시", phone: "01000000003", status: "active", root: false, hasPass: true, setupOpen: false, setupExp: null, locked: false, lastLogin: at(200), createdAt: at(3000), members: [{ id: 3, company: "dada", branch: "dada-main", team: "tm-field1", role: "r-leader", since: at(3000) }] },
       { id: "pDemoChoi1", login: "choi", name: "최예시", phone: "01000000005", status: "active", root: false, hasPass: true, setupOpen: false, setupExp: null, locked: false, lastLogin: at(900), createdAt: at(600), members: [{ id: 5, company: "dada", branch: "dada-main", team: "tm-field1", role: "r-leader", since: at(600) }] },
-      { id: "pDemoNew01", login: "jung", name: "정예시", phone: "", status: "invited", root: false, hasPass: false, setupOpen: true, setupExp: at(-3000), locked: false, lastLogin: null, createdAt: at(30), members: [{ id: 4, company: "dada", branch: "dada-main", team: null, role: "r-outbound", since: at(30) }] },
+      { id: "pDemoNew01", login: "jung", name: "정예시", phone: "01000000004", status: "active", root: false, hasPass: true, setupOpen: false, setupExp: null, locked: false, lastLogin: at(60), createdAt: at(2000), members: [{ id: 4, company: "dada", branch: "dada-main", team: null, role: "r-outbound", since: at(2000) }] },
+      { id: "pDemoHan01", login: "han", name: "한예시", phone: "", status: "invited", root: false, hasPass: false, setupOpen: true, setupExp: at(-3000), locked: false, lastLogin: null, createdAt: at(30), members: [{ id: 6, company: "dada", branch: "dada-main", team: null, role: "r-inbound", since: at(30) }] },
     ],
     perm_keys: PERM_KEYS,
   };
@@ -168,7 +169,7 @@ export function demoSalesLog(): SalesTouch[] {
 }
 export function demoApprovals(): Approval[] {
   return [
-    { id: 2, company: "dada", kind: "pay", target: "pDemoJob01:2026-11", title: "예시 일감업체 가 11월 지급 65,000원", amount: 65000, payload: {}, note: "11월분 정산서 확인 끝", status: "pending", requestedAt: at(40), requestedBy: "pDemoKim01", requester: "김예시", decidedAt: null, decider: null, decisionNote: "", doneAt: null, canDecide: true, mine: false },
+    { id: 2, company: "dada", kind: "pay", target: `pDemoJob03:${addMonth(seoulMonth(), -1)}`, title: `예시 시험 일감업체 ${Number(addMonth(seoulMonth(), -1).slice(5))}월 지급 150,000원`, amount: 150000, payload: {}, note: "11월분 정산서 확인 끝", status: "pending", requestedAt: at(40), requestedBy: "pDemoKim01", requester: "김예시", decidedAt: null, decider: null, decisionNote: "", doneAt: null, canDecide: true, mine: false },
     { id: 1, company: "dada", kind: "lead.delete", target: "LDemo9", title: "상담 지우기 · 예시구 예시동", amount: null, payload: {}, note: "중복 문의", status: "done", requestedAt: at(3000), requestedBy: "pDemoPark1", requester: "박예시", decidedAt: at(2900), decider: "사장님", decisionNote: "", doneAt: at(2900), canDecide: false, mine: false },
   ];
 }

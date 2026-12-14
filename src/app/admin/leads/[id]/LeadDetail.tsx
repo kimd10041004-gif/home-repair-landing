@@ -175,9 +175,10 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
         const quotedDays = lead.status === "quoted" ? Math.floor((openedAt - Date.parse(lead.updatedAt)) / 86400000) : 0;
         const nudge = lead.status === "quoted" && quotedDays >= 3;
         const text = lead.status === "new" && !digits && !lead.piiHidden ? `${LEAD_SOURCE_LABEL[src]} 채팅으로 먼저 연락하고 '연락했어요'를 눌러 주세요.`
-          : nudge ? `견적 보낸 지 ${quotedDays}일 지났어요. 한 번 더 연락해 보세요.` : NEXT[lead.status];
-        const action = nudge && digits && !lead.piiHidden && nextAction
-          ? <><a href={`tel:${digits}`} className={btn}><Icon name="phone" size={18} />전화하기</a><button type="button" disabled={busy} onClick={nextAction.run} className={ghost}>{nextAction.label}</button></>
+          : nudge ? `견적 보낸 지 ${quotedDays}일 지났어요. ${digits && !lead.piiHidden ? "위 전화로" : "채팅으로"} 한 번 더 연락하고, 계약하면 연결해 주세요.` : NEXT[lead.status];
+        // 전화는 위 연락처 칸의 큰 버튼 하나로(같은 버튼 두 개 안 둠). 여기서는 계약 연결을 옆으로
+        const action = nudge && nextAction
+          ? <button type="button" disabled={busy} onClick={nextAction.run} className={`${ghost} w-full`}>{nextAction.label}</button>
           : nextAction && <button type="button" disabled={busy} onClick={nextAction.run} className={lead.status === "new" && digits ? `${ghost} w-full` : btnBlock}>{nextAction.label}</button>;
         return <NextCard tone={lead.status === "new" || nudge ? "urgent" : "none"} text={text} action={action} />;
       })()}

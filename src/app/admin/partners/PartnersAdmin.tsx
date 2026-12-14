@@ -87,7 +87,7 @@ function TodoTab({ list, jobs, base, open }: { list: PtnList; jobs: Job[]; base:
         <Group title={`업체 ${partnerTodos.length}`} footer={lockNote}>
           {partnerTodos.map((t) => {
             const p = list.data.find((x) => x.id === t.partnerId)!;
-            const tone: Tone = t.tone === "urgent" ? "urgent" : "wait";
+            const tone: Tone = t.tone === "urgent" ? "urgent" : t.tone === "info" ? "none" : "wait"; // 오늘 화면과 같은 점 색
             if (t.action === "approve") return <Row key={t.id} tone={tone} title={t.title} sub={t.detail} onClick={() => open({ kind: "approve", p })} />;
             if ((t.action === "statement" || t.action === "pay" || t.action === "objection") && t.month) return <Row key={t.id} tone={tone} title={t.title} sub={t.detail} onClick={() => open({ kind: "month", p, month: t.month! })} />;
             return <Row key={t.id} tone={tone} title={t.title} sub={t.detail} href={ptnTodoHref(t, base)} />;
@@ -98,7 +98,7 @@ function TodoTab({ list, jobs, base, open }: { list: PtnList; jobs: Job[]; base:
       </div>
       {list.found.length > 0 && (
         <Group title={`등록 안 된 업체 이름 ${list.found.length}`} footer="계약서 앱 일정에 적혔는데 업체 목록에 없는 이름이에요. 눌러서 새로 등록하거나 있는 업체에 묶어 주세요.">
-          {list.found.map((f) => <Row key={f.co} tone="wait" title={f.co} sub={`일감 ${f.jobs}건`} right={wonText(f.amount)} onClick={() => open({ kind: "found", co: f.co })} />)}
+          {list.found.map((f) => <Row key={f.co} tone="none" title={f.co} sub={`일감 ${f.jobs}건`} right={wonText(f.amount)} onClick={() => open({ kind: "found", co: f.co })} />)}
         </Group>
       )}
     </div>
@@ -120,7 +120,7 @@ function ListTab({ list, base, open }: { list: PtnList; base: string; open: (s: 
     <ListLayout side={<>
         <SearchBox value={q} onChange={setQ} placeholder="이름·다른 이름·연락처로 찾기" label="업체 찾기" />
         <FilterChips label="업체 종류" value={kind} onChange={setKind}
-          items={[...PTN_KINDS.map((k) => ({ key: k as PtnKind | "all", label: KIND_LABEL[k], count: count(k) })), { key: "all" as const, label: "전체", count: count("all") }]} />
+          items={[{ key: "all" as const, label: "전체", count: count("all") }, ...PTN_KINDS.map((k) => ({ key: k as PtnKind | "all", label: KIND_LABEL[k], count: count(k) }))]} />
         {testCount > 0 && (
           <label className="flex min-h-11 items-center gap-2 px-1 text-[14px] text-[#4e5968]"><input type="checkbox" className="h-5 w-5 accent-[#23392f]" checked={showTest} onChange={(e) => setShowTest(e.target.checked)} /> 연습용 업체도 보기 ({testCount}곳)</label>
         )}
@@ -143,16 +143,21 @@ function ListTab({ list, base, open }: { list: PtnList; base: string; open: (s: 
 }
 
 // ── 현장 ───────────────────────────────────────────────────────────────────
-function JobsTab({ jobs, open }: { jobs: Job[]; open: (s: SheetState) => void }) {
+function JobsTab({ jobs: all, open }: { jobs: Job[]; open: (s: SheetState) => void }) {
   const [showDone, setShowDone] = useState(false);
+  // 연습용 업체가 맡긴 현장은 업체 목록처럼 기본으로 숨긴다
+  const [showTest, setShowTest] = useState(false);
+  const testN = all.filter((j) => j.org_is_test).length;
+  const jobs = all.filter((j) => showTest || !j.org_is_test);
   const req = jobs.filter((j) => j.status === "requested");
   const going = jobs.filter((j) => ["quoted", "contracted", "working"].includes(j.status));
   const done = jobs.filter((j) => j.status === "done" || j.status === "canceled");
   const row = (j: Job, tone: Tone) => (
-    <Row key={j.id} tone={tone} title={j.data.title} sub={`${j.org_name}${j.org_is_test ? " (시험)" : ""} · ${JOB_STATUS_TEXT[j.status]}${j.contract?.no ? ` · ${j.contract.no}` : ""}`}
+    <Row key={j.id} tone={tone} title={j.data.title} sub={`${j.org_name}${j.org_is_test ? " (연습용)" : ""} · ${JOB_STATUS_TEXT[j.status]}${j.contract?.no ? ` · ${j.contract.no}` : ""}`}
       right={j.quote_total != null ? wonText(j.quote_total) : undefined} onClick={() => open({ kind: "job", job: j })} />
   );
-  if (!jobs.length) return <Empty title="업체가 맡긴 현장이 아직 없어요" text="업체 계정으로 맡긴 현장이 여기 모여요." />;
+  const testBox = testN > 0 && <label className="flex min-h-11 items-center gap-2 px-1 text-[14px] text-[#4e5968] lg:col-span-2"><input type="checkbox" className="h-5 w-5 accent-[#23392f]" checked={showTest} onChange={(e) => setShowTest(e.target.checked)} /> 연습용 업체도 보기 ({testN}건)</label>;
+  if (!jobs.length) return <div className="grid gap-2"><Empty title="업체가 맡긴 현장이 아직 없어요" text="업체 계정으로 맡긴 현장이 여기 모여요." />{testBox}</div>;
   return (
     <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
       <Group title={`새 요청 ${req.length}`}>{req.length ? req.map((j) => row(j, "urgent")) : <Row title={<span className="font-medium text-[#8b95a1]">새 견적 요청이 없어요</span>} />}</Group>
@@ -160,6 +165,7 @@ function JobsTab({ jobs, open }: { jobs: Job[]; open: (s: SheetState) => void })
       {done.length > 0 && (showDone
         ? <Group title={`끝난 현장 ${done.length}`}>{done.map((j) => row(j, "done"))}</Group>
         : <button type="button" className={`${ghost} justify-self-center lg:col-span-2`} onClick={() => setShowDone(true)}>끝난 현장 {done.length}건 보기</button>)}
+      {testBox}
     </div>
   );
 }
@@ -237,7 +243,7 @@ export default function PartnersAdmin({ base = "/admin" }: { base?: string }) {
   const close = () => setSheet(null);
   const reload = () => void load();
   const todoCount = useMemo(() => (list ? ptnTodos(list, jobs).length : 0), [list, jobs]);
-  const reqCount = jobs.filter((j) => j.status === "requested").length;
+  const reqCount = jobs.filter((j) => j.status === "requested" && !j.org_is_test).length;
   const real = list?.data.filter((p) => !p.test) ?? [];
   // 시트가 열린 뒤 목록을 다시 불러오면 최신 업체 정보로 바꿔 보여 준다
   const live = (p: PtnPartner) => list?.data.find((x) => x.id === p.id) ?? p;
@@ -284,12 +290,12 @@ export default function PartnersAdmin({ base = "/admin" }: { base?: string }) {
 
   return (
     <Page wide>
-      <PageHead section="partners" badge back={{ href: `${base}/more`, label: "전체" }} title="업체·소개처" sub={list ? `할 일 ${todoCount}건 · 업체 ${real.length}곳` : undefined}
+      <PageHead section="partners" badge back={{ href: `${base}/more`, label: "전체", pcHide: true }} title="업체" sub={list ? `할 일 ${todoCount}건 · 업체 ${real.length}곳` : undefined}
         right={list ? <AddButton label="새 업체" onClick={() => setSheet({ kind: "add" })} /> : undefined} />
       {err && <p className="rounded-2xl bg-[#fff4e0] p-4 text-[15px] text-[#a35c00]">{err}</p>}
       {needConnect && <ConnectCard onDone={reload} />}
       <div className="sticky top-[57px] z-10 -mx-4 bg-[#f2f4f6] px-4 py-2">
-        <div className="lg:max-w-xl"><Segmented label="업체 화면" value={tab} onChange={setTab} items={[
+        <div><Segmented label="업체 화면" value={tab} onChange={setTab} items={[
           { key: "todo", label: "할 일", count: todoCount },
           { key: "list", label: "업체" },
           { key: "jobs", label: "현장", count: reqCount },

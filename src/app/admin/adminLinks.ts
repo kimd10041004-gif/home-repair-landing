@@ -60,7 +60,7 @@ export const MORE_GROUPS: MoreGroup[] = [
     title: "사람·관리",
     links: [
       { href: "/admin/staff", label: "직원·권한", desc: "직원 추가·막기, 역할, 회사·지점·팀, 기록", section: "staff" },
-      { href: "/admin/partners", label: "업체·소개처", desc: "업체 4종 분류, 가입 링크, 업체 계정, 업체가 맡긴 현장", section: "partners", count: "ptn" },
+      { href: "/admin/partners", label: "업체", desc: "업체·소개처·고객사·외주 4종 분류, 가입 링크, 업체 계정, 업체가 맡긴 현장", section: "partners", count: "ptn" },
       { href: "/admin/site", label: "홈페이지", desc: "사진·가격·문구·자주 묻는 질문", section: "site" },
     ],
   },

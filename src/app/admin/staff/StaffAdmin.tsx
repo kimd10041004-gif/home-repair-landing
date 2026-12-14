@@ -8,7 +8,7 @@ import { APP_ROLE_TEXT, COMPANY_KIND_LABEL, contractAppRole, LOG_LABEL, type Com
 import { Empty, Group, PageHead, Row, Segmented, Sheet } from "../partners/ui";
 import { btn, btnBlock, ghost, input, label } from "../partners/parts";
 import { call, errText, PermMatrix, PersonForm, personTone, roleSummary, SetupLinkView, useNames, useOrg, type PersonDraft } from "./shared";
-import { AddButton, Page, Skeleton, toast } from "../ds";
+import { AddButton, Page, Skeleton, toast, whenText } from "../ds";
 
 type Tab = "people" | "roles" | "org" | "log";
 const TABS: { key: Tab; label: string }[] = [
@@ -369,7 +369,7 @@ export function LogList({ d, api, person }: { d: OrgData | null; api: string; pe
   return (
     <Group footer="기록은 고치거나 지울 수 없어요. 손님 연락처가 보이는 상담을 연 것도 남아요.">
       {items.length ? items.map((x) => (
-        <Row key={x.id} title={`${LOG_LABEL[x.action] ?? x.action}${target(x) ? ` · ${target(x)}` : ""}`} sub={`${x.actorName ?? "시스템"} · ${new Date(x.at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}`} tone={x.action.endsWith("fail") || x.action.endsWith("locked") ? "urgent" : undefined} />
+        <Row key={x.id} title={`${LOG_LABEL[x.action] ?? x.action}${target(x) ? ` · ${target(x)}` : ""}`} sub={`${x.actorName ?? "시스템"} · ${whenText(x.at)}`} tone={x.action.endsWith("fail") || x.action.endsWith("locked") ? "urgent" : undefined} />
       )) : <li><Empty title="아직 기록이 없어요" /></li>}
       {more && <li className="p-3"><button type="button" className={`${btn} w-full bg-[#f2f4f6] text-[#333d4b]`} onClick={() => void next()}>더 보기</button></li>}
     </Group>

@@ -1,7 +1,7 @@
 import { shortDate, type FieldLogSummary } from "@/lib/fieldLog";
 import { siteTextOn } from "@/lib/todayShared";
 import { crewHas } from "@/lib/orgShared";
-import { Chip, crewText, Group, ListLayout, Notice, Page, PageHead, Row } from "../ds";
+import { Chip, crewText, Group, ListLayout, Notice, Page, PageHead, Row, shortDate as md } from "../ds";
 
 const DAYS = 14;
 
@@ -21,7 +21,8 @@ export default function ScheduleView({ logs, today, failed, crew }: { logs: Fiel
   const mine = (l: FieldLogSummary) => Boolean(crew) && crewHas(l.crewName, crew ?? null);
   const days = Array.from({ length: DAYS }, (_, i) => addDays(today, i));
   const overdue = logs.filter((l) => l.status !== "done" && l.endDate && l.endDate < today);
-  const noCrew = logs.filter((l) => l.status !== "done" && !l.crewName);
+  // 팀장을 정할 수 없는 팀장 화면에는 '팀장 미정'을 먼저 볼 것에 넣지 않는다
+  const noCrew = crew ? [] : logs.filter((l) => l.status !== "done" && !l.crewName);
 
   const plan = days.map((day) => ({ day, rows: logs.map((log) => ({ log, text: siteTextOn(day, log) })).filter((r): r is DayRow => Boolean(r.text)).sort((a, b) => Number(mine(b.log)) - Number(mine(a.log))) }));
   const busyDays = plan.filter((d) => d.rows.length).length;
@@ -49,21 +50,21 @@ export default function ScheduleView({ logs, today, failed, crew }: { logs: Fiel
             const n = d.rows.length;
             const myN = d.rows.filter((r) => mine(r.log)).length;
             const cell = (
-              <span className={`flex h-14 flex-col items-center justify-center rounded-xl ${d.day === today ? "ring-2 ring-[#191f28]" : ""} ${myN ? "bg-[#23392f] text-white" : n ? "bg-[#eef3ff]" : ""}`}>
+              <span className={`flex h-14 flex-col items-center justify-center rounded-xl ${d.day === today ? "ring-2 ring-[#191f28]" : ""} ${myN ? "bg-[#23392f] text-white" : n ? "bg-[#dfe7ff]" : ""}`}>
                 <span className={`text-[11px] font-semibold ${myN ? "text-white/80" : ["토", "일"].includes(weekday(d.day)) ? "text-[#d22030]" : "text-[#8b95a1]"}`}>{weekday(d.day)}</span>
                 <span className={`text-[14px] font-bold tabular-nums ${myN ? "text-white" : "text-[#191f28]"}`}>{Number(d.day.slice(8, 10))}</span>
-                <span className={`text-[11px] font-semibold tabular-nums ${myN ? "text-white" : n ? "text-[#3a5bd9]" : "text-transparent"}`}>{myN ? (myN === n ? `내 ${myN}` : `내 ${myN}/${n}`) : n ? `${n}곳` : "·"}</span>
+                <span className={`text-[11px] font-semibold tabular-nums ${myN ? "text-white" : n ? "text-[#3a5bd9]" : "text-transparent"}`}>{n ? `${n}곳` : "·"}</span>
               </span>
             );
             return <li key={d.day}>{n || d.day === today ? <a href={`#d-${d.day}`} aria-label={`${shortDate(d.day)} 현장 ${n}곳`} className="block active:opacity-70">{cell}</a> : cell}</li>;
           })}
         </ol>
-        <p className="px-1 text-[12px] text-[#8b95a1]">{crew ? "진한 초록 칸은 내 현장이 있는 날, 파란 칸은 다른 현장만 있는 날이에요. " : "파란 칸은 현장이 있는 날이에요. "}칸을 누르면 그날로 가요.</p>
+        <p className="px-1 text-[12px] text-[#8b95a1]">{crew ? "진한 초록 칸은 내 현장이 있는 날(숫자는 그날 전체 현장), 파란 칸은 다른 현장만 있는 날이에요. " : "파란 칸은 현장이 있는 날이에요. "}칸을 누르면 그날로 가요.</p>
       </section>
 
       {(overdue.length > 0 || noCrew.length > 0) && (
         <Group title="먼저 볼 것">
-          {overdue.map((l) => <Row key={`o-${l.id}`} tone="urgent" title={l.title} sub={`완료 예정 ${shortDate(l.endDate)} 지났는데 완료 처리 전이에요`} href={`/admin/sites/${l.id}`} />)}
+          {overdue.map((l) => <Row key={`o-${l.id}`} tone="urgent" title={l.title} sub={`완료 예정 ${md(l.endDate)} 지났는데 완료 처리 전이에요`} href={`/admin/sites/${l.id}`} />)}
           {noCrew.map((l) => <Row key={`c-${l.id}`} tone="wait" title={l.title} sub="팀장이 정해지지 않았어요" href={`/admin/sites/${l.id}`} />)}
         </Group>
       )}

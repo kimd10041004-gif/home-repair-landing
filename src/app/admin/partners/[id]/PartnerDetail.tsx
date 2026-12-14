@@ -46,6 +46,7 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
   useEffect(() => {
     if (!p || handled.current) return;
     handled.current = true;
+    if (window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: "start" });
     const want = sp.get("do");
     const m = sp.get("m");
     const req = myJobs.find((j) => j.status === "requested");
@@ -61,7 +62,7 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
   if (!list) return <div className="mx-auto max-w-2xl px-4 pt-5"><Skeleton rows={4} /></div>;
   if (!p) return (
     <div className="mx-auto grid max-w-2xl gap-4 px-4 pb-32 pt-5">
-      <PageHead section="partners" title="업체" back={{ href: `${base}/partners?tab=list`, label: "업체·소개처" }} />
+      <PageHead section="partners" title="업체" back={{ href: `${base}/partners?tab=list`, label: "업체" }} />
       {err && <p className="rounded-2xl bg-[#fff4e0] p-4 text-[15px] text-[#a35c00]">{err}</p>}
       {needConnect ? <ConnectCard onDone={reload} /> : !err && <p className="text-[15px] text-[#4e5968]">업체를 찾을 수 없어요. 지워졌거나 주소가 잘못됐어요.</p>}
     </div>
@@ -150,7 +151,7 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
   return (
     <Page wide>
       <PageHead section="partners"
-        back={{ href: `${base}/partners`, label: "업체·소개처" }}
+        back={{ href: `${base}/partners`, label: "업체" }}
         title={p.name}
         sub={<>{KIND_LABEL[p.kind]} · {STATUS_LABEL[p.status]}{p.test && <span className="text-[#8b95a1]"> · 연습용 업체</span>}</>}
       />

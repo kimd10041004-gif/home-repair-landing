@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { FieldLog } from "@/lib/fieldLog";
+import { crewHas } from "@/lib/orgShared";
 import EntryComposer, { KINDS, type NewEntry } from "@/components/fieldlog/EntryComposer";
 import { SITE_STAGE, siteRange } from "../SitesList";
 import { Chip, crewText, DetailLayout, Group, Slot, Icon, MoreMenu, NextCard, Notice, Page, PageHead, Row, Sheet, btn, btnBlock, ghost, ghostOnWhite, input as dsInput, label as dsLabel, textarea, type ChipTone, ask, useNotice, NoticeLine, whenText } from "../../ds";
@@ -31,7 +32,7 @@ async function shareOrCopy(title: string, text: string, setMsg: { ok: (m: string
   }
 }
 
-export default function FieldLogEditor({ initial, initialMsg, canEdit = true, canTeam = true }: { initial: FieldLog; initialMsg?: string; canEdit?: boolean; canTeam?: boolean }) {
+export default function FieldLogEditor({ initial, initialMsg, canEdit = true, canTeam = true, crew = null }: { initial: FieldLog; initialMsg?: string; canEdit?: boolean; canTeam?: boolean; /** 팀장: 계약서 앱 일정의 내 이름 */ crew?: string | null }) {
   const [log, setLog] = useState<FieldLog>(initial);
   const [teams, setTeams] = useState<{ id: string; name: string }[]>([]);
   // 맡은 팀 고르기: 팀이 있고, 팀을 정할 수 있는 사람에게만 보인다
@@ -273,7 +274,7 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
           <Slot n={8}>
       <Group title="현장 정보" footer={canEdit ? "줄을 누르면 고칠 수 있어요." : undefined}>
         <Row title="고객님 호칭" right={<span className="text-[15px] font-medium text-[#4e5968]">{log.customer || "없음"}</span>} onClick={canEdit ? () => setInfoOpen(true) : undefined} />
-        <Row title="담당 팀장" right={log.crewName ? <span className="text-[15px] font-medium text-[#4e5968]">{log.crewName}</span> : <Chip tone="danger">팀장 미정</Chip>} onClick={canEdit && !leaderView ? () => setInfoOpen(true) : undefined} />
+        <Row title="담당 팀장" right={log.crewName ? <span className="text-[15px] font-medium text-[#4e5968]">{crew && crewHas(log.crewName, crew) ? `나 (${log.crewName})` : log.crewName}</span> : <Chip tone="danger">팀장 미정</Chip>} onClick={canEdit && !leaderView ? () => setInfoOpen(true) : undefined} />
         <Row title="날짜" right={<span className="text-[15px] font-medium text-[#4e5968]">{siteRange(log.startDate, log.endDate)}</span>} onClick={canEdit ? () => setInfoOpen(true) : undefined} />
         <Row title="공사 계획" right={<span className="text-[15px] font-medium text-[#4e5968]">{(log.plan ?? []).length ? `${(log.plan ?? []).length}일 적음` : "안 적음"}</span>} onClick={canEdit ? () => setInfoOpen(true) : undefined} />
         {log.scope ? <Row title="작업 범위" sub={log.scope} /> : null}

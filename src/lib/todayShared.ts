@@ -86,11 +86,12 @@ export function todos(d: TodayData, now = Date.now()): Todo[] {
   const who = (l: TodayLead) => [l.name, l.type].filter(Boolean).join(" · ");
   for (const l of d.leads.filter((x) => x.status === "new").sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
     const h = Math.floor((now - Date.parse(l.createdAt)) / 3600000);
+    const min = Math.round((now - Date.parse(l.createdAt)) / 60000); // 상담 목록과 같은 말(방금·N분 전·N시간 전)
     out.push({
       id: `lead-${l.id}`,
       tone: h >= 3 ? "urgent" : "normal",
       title: `${l.area} 새 문의`,
-      detail: [h < 1 ? "방금 접수" : h < 24 ? `${h}시간 전 접수` : `${Math.floor(h / 24)}일 전 접수`, who(l), l.wantDate ? `희망 ${l.wantDate.slice(5).replace("-", "/")}` : ""].filter(Boolean).join(" · "),
+      detail: [min < 1 ? "방금 접수" : min < 60 ? `${min}분 전 접수` : h < 24 ? `${Math.round(min / 60)}시간 전 접수` : `${Math.floor(h / 24)}일 전 접수`, who(l), l.wantDate ? `희망 ${l.wantDate.slice(5).replace("-", "/")}` : ""].filter(Boolean).join(" · "),
       href: `/admin/leads/${l.id}`,
       action: l.phone ? { label: "전화", href: telHref(l.phone) } : undefined,
     });

@@ -191,7 +191,7 @@ export default function AdminToday() {
       {(can.leads || can.sites || can.ptn) && (list.length === 0
         ? <Empty title="지금 할 일이 없어요" text="새 문의, 날짜 지난 현장, 팀장 안 정한 현장이 없어요" />
         : rest.length > 0 && (
-          <Group title={top ? "이어서 할 일" : "지금 할 일"} footer="빨간 점은 늦었거나 급한 일, 노란 점은 오늘 할 일, 회색 점은 시간 날 때 할 일이에요.">
+          <Group title={top || heroSales || heroSite ? "이어서 할 일" : "지금 할 일"} footer="빨간 점은 늦었거나 급한 일, 노란 점은 오늘 할 일, 회색 점은 시간 날 때 할 일이에요.">
             {rest.map((t) => (
               <Row key={t.id} tone={TODO_TONE[t.tone]} title={t.title} sub={t.detail} href={t.href}
                 action={t.action ? <a href={t.action.href} className={callBtn}><Icon name="phone" size={16} />{t.action.label}</a> : undefined} />
@@ -248,7 +248,7 @@ export default function AdminToday() {
       <PageHead section="today"
         eyebrow={dayTitle(data.today)}
         title={total ? `할 일 ${total}건` : "급한 일 없어요"}
-        sub={total ? (urgentCount ? <><b className="font-semibold text-[#d22030]">{urgentCount === total ? "모두" : `${urgentCount}건은`} 오늘 꼭</b> 봐야 해요</> : "급한 건 없어요. 위에서부터 처리하면 돼요") : "새 문의·밀린 현장·승인 요청이 모두 비어 있어요"}
+        sub={total ? (urgentCount ? <><b className="font-semibold text-[#d22030]">{urgentCount === total ? (total > 1 ? "모두" : "") : `${urgentCount}건은`} 오늘 꼭</b> 봐야 해요</> : "급한 건 없어요. 위에서부터 처리하면 돼요") : "새 문의·밀린 현장·승인 요청이 모두 비어 있어요"}
         right={<button type="button" onClick={() => void load()} aria-label="새로고침" className={`grid h-11 w-11 place-items-center rounded-full bg-white text-[#4e5968] ring-1 ring-[#e5e8eb] ${busy ? "animate-spin" : ""}`}><Icon name="refresh" size={19} /></button>}
       />
 

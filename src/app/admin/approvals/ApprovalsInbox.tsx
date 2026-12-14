@@ -11,7 +11,7 @@ import { Skeleton, ghostOnWhite, whenText } from "../ds";
 type Tab = "todo" | "mine" | "done";
 const won = (n: number | null) => (n == null ? "" : `${Math.round(n).toLocaleString("ko-KR")}원`);
 const when = (s: string | null) => whenText(s);
-const TONE: Record<Approval["status"], Tone> = { pending: "wait", approved: "done", rejected: "urgent", cancelled: "none", done: "none" };
+const TONE: Record<Approval["status"], Tone> = { pending: "urgent", approved: "done", rejected: "urgent", cancelled: "none", done: "none" };
 
 export default function ApprovalsInbox({ base = "/admin" }: { base?: string }) {
   const [items, setItems] = useState<Approval[] | null>(null);
@@ -68,14 +68,14 @@ export default function ApprovalsInbox({ base = "/admin" }: { base?: string }) {
 
   return (
     <div className="mx-auto grid max-w-2xl gap-6 px-4 pb-32 pt-5 text-[#191f28]">
-      <PageHead section="approvals" badge title="승인함" back={{ href: `${base}/more`, label: "전체" }} sub="돈이 나가거나 되돌릴 수 없는 일은 요청 → 승인 뒤에 해요. 누가 요청하고 승인했는지 남아요." />
+      <PageHead section="approvals" badge title="승인함" back={{ href: `${base}/more`, label: "전체", pcHide: true }} sub="돈이 나가거나 되돌릴 수 없는 일은 요청 → 승인 뒤에 해요. 누가 요청하고 승인했는지 남아요." />
       <Segmented label="승인함 칸" value={tab} onChange={setTab} items={[{ key: "todo", label: "승인할 것", count: todo.length }, { key: "mine", label: "내 요청", count: mine.length, quiet: true }, { key: "done", label: "끝난 것" }]} />
       {err && <p className="rounded-2xl bg-[#ffeeee] p-4 text-[15px] text-[#d22030]">{err}</p>}
       {!items && !err && <Skeleton />}
       {items && (
         <Group>
           {list.length ? list.map((x) => (
-            <Row key={x.id} onClick={() => { setOpen(x); setNote(""); setMsg(null); }} tone={TONE[x.status]} title={x.title}
+            <Row key={x.id} onClick={() => { setOpen(x); setNote(""); setMsg(null); }} tone={x.status === "pending" && !x.canDecide ? "wait" : TONE[x.status]} title={x.title}
               sub={`${x.requester ?? "직원"} 요청 · ${when(x.requestedAt)}`}
               right={tab === "todo" ? undefined : APPROVAL_STATUS_LABEL[x.status]} />
           )) : <li><Empty title={tab === "todo" ? "승인할 요청이 없어요" : tab === "mine" ? "기다리는 요청이 없어요" : "아직 없어요"} /></li>}
@@ -88,7 +88,7 @@ export default function ApprovalsInbox({ base = "/admin" }: { base?: string }) {
               <Row title="내용" sub={open.title} />
               {open.amount != null && <Row title="금액" right={won(open.amount)} />}
               {/* 지급·정산 조건: 어느 업체 일인지 바로 열어서 확인(받는 곳·정산서 확인) */}
-              {(open.kind === "pay" || open.kind === "ptn.terms") && open.target && <Row title="업체·정산 확인" sub={open.kind === "pay" && open.target.includes(":") ? `${open.target.split(":")[1].replace("-", "년 ")}월 정산서` : "업체 화면에서 정산 조건 보기"} href={`${base}/partners/${open.target.split(":")[0]}${open.kind === "pay" ? "#settle-month" : ""}`} />}
+              {(open.kind === "pay" || open.kind === "ptn.terms") && open.target && <Row title="업체·정산 확인" sub={open.kind === "pay" && open.target.includes(":") ? `${open.target.split(":")[1].replace("-", "년 ")}월 정산서` : "업체 화면에서 정산 조건 보기"} href={`${base}/partners/${open.target.split(":")[0]}${open.kind === "pay" && open.target.includes(":") ? `?do=pay&m=${open.target.split(":")[1]}` : ""}`} />}
               <Row title="요청한 사람" right={open.requester ?? "직원"} rightSub={when(open.requestedAt)} />
               {open.note && <Row title="요청 메모" sub={open.note} />}
               {open.status !== "pending" && <Row title="상태" right={APPROVAL_STATUS_LABEL[open.status]} rightSub={open.decider ? `${open.decider} · ${when(open.decidedAt)}` : undefined} />}

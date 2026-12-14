@@ -127,7 +127,7 @@ export function settleRows(s: Settle | null | undefined): [string, string][] {
 /** 월 정산서를 업체에 보낼 때 함께 보내는 문구 (약관 제5조: 답이 없으면 확인으로 본다는 안내를 정산서마다 따로 알림) */
 export function stmtMessage(name: string, month: string, url: string, objectDays: number, now = new Date()): string {
   const due = new Date(now.getTime() + objectDays * 864e5).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" });
-  return `[다다철거] ${name} ${month.replace("-", "년 ")}월 정산서입니다.\n${url}\n\n${due}까지 링크에서 확인 또는 이의를 남겨 주세요. 기한 안에 답하지 않으시면 약관 제5조에 따라 정산서 내용대로 확인한 것으로 봅니다.`;
+  return `[다다철거] ${name} ${month.slice(0, 4)}년 ${Number(month.slice(5))}월 정산서입니다.\n${url}\n\n${due}까지 링크에서 확인 또는 이의를 남겨 주세요. 기한 안에 답하지 않으시면 약관 제5조에 따라 정산서 내용대로 확인한 것으로 봅니다.`;
 }
 
 export const PTN_ERROR_TEXT: Record<string, string> = {
@@ -235,7 +235,9 @@ export function ptnTodos(list: PtnList, jobs: { id: string; status: string; org_
     const a = nextAction(p, !!list.idv_live, now);
     if (a.kind === "none" || a.kind === "stopped" || a.kind === "wait_sign" || a.kind === "wait_stmt") continue;
     if ((a.kind === "invite" || a.kind === "reinvite") && a.locked) continue; // 본인인증 열리기 전엔 할 수 없는 일이라 따로 한 줄로 알림
-    out.push({ id: `p-${p.id}-${a.kind}`, tone: a.kind === "objection" || a.kind === "approve" ? "urgent" : "normal", title: p.name, detail: a.text, partnerId: p.id, action: a.kind, month: "month" in a ? a.month : undefined });
+    // 정산서는 약관상 다음 달 5일까지 보낸다. 6일부터는 급한 일로 올린다.
+    const late = a.kind === "statement" && Number(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", day: "2-digit" }).format(now)) > 5;
+    out.push({ id: `p-${p.id}-${a.kind}`, tone: a.kind === "objection" || a.kind === "approve" || late ? "urgent" : "normal", title: p.name, detail: a.text, partnerId: p.id, action: a.kind, month: "month" in a ? a.month : undefined });
   }
   for (const f of list.found)
     out.push({ id: `found-${f.co}`, tone: "info", title: `미분류: ${f.co}`, detail: `일정에 일감 ${f.jobs}건이 있는데 명부에 없어요. 종류를 골라 등록해 주세요.`, action: "found" });
@@ -252,6 +254,12 @@ export function ptnTodoHref(t: PtnTodo, base = "/admin"): string {
 /** 가입 링크를 업체에 보낼 때 같이 보내는 문구 */
 export function joinMessage(name: string, url: string): string {
   return `[다다철거] ${name} 업체 가입 안내입니다.\n아래 링크에서 사업자 확인, 대표자 본인인증, 거래·정산 약관 서명을 해 주세요. 링크는 14일 동안 열려요.\n${url}`;
+}
+
+/** 업체 담당자 계정을 만든 뒤 보내는 안내 (비밀번호는 넣지 않는다) */
+export const PARTNER_LOGIN_URL = "https://www.bandeutjipsuri.co.kr/partners/login";
+export function accountMessage(name: string, login: string): string {
+  return `[다다철거] ${name} 담당자 계정 안내입니다.\n아이디: ${login}\n로그인: ${PARTNER_LOGIN_URL}\n처음 비밀번호는 따로 알려 드려요. 로그인하면 철거 현장을 맡기고 견적·진행 상황을 볼 수 있어요.`;
 }
 
 /** 월 정산에서 정산 금액의 뜻 */

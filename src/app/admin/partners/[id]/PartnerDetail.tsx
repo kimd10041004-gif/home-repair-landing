@@ -9,7 +9,7 @@ import {
   KIND_DESC, KIND_LABEL, PORTAL_KINDS, addMonth, calcLabel, monthLabel, nextAction, partnerSteps, seoulMonth, settleRows, stmtUrl,
   type PtnPartner,
 } from "@/lib/ptnShared";
-import { AccountsPanel, Badge, EditPanel, EvidencePanel, InvitePanel, JobRow, Section, StatementMaker, btn, call, date, errMsg, ghost, usePartners, won } from "../parts";
+import { AccountsPanel, Badge, ConnectCard, EditPanel, EvidencePanel, InvitePanel, JobRow, Section, StatementMaker, btn, call, date, errMsg, ghost, usePartners, won } from "../parts";
 
 function Steps({ p }: { p: PtnPartner }) {
   const steps = partnerSteps(p);
@@ -31,7 +31,7 @@ function Steps({ p }: { p: PtnPartner }) {
 const myJobs0 = (jobs: { org_id: string; status: string }[], id: string) => jobs.filter((j) => j.org_id === id);
 
 export default function PartnerDetail({ id, base = "/admin" }: { id: string; base?: string }) {
-  const { list, jobs, err, load } = usePartners();
+  const { list, jobs, err, needConnect, load } = usePartners();
   const sp = useSearchParams();
   const want = sp.get("do");
   const wantMonth = sp.get("m") ?? undefined;
@@ -53,7 +53,7 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
   if (!p) return (
     <main className="mx-auto grid max-w-2xl gap-3 px-4 py-6">
       {err && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{err}</p>}
-      <p>업체를 찾을 수 없어요.</p>
+      {needConnect ? <ConnectCard onDone={() => void load()} /> : !err && <p>업체를 찾을 수 없어요. 지워졌거나 주소가 잘못됐어요.</p>}
       <Link className={`${ghost} inline-flex items-center justify-self-start`} href={`${base}/partners?tab=list`}>← 업체 명부</Link>
     </main>
   );
@@ -87,7 +87,7 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
 
   return (
     <main className="mx-auto grid max-w-2xl gap-4 px-4 py-6 pb-28">
-      <Link className="text-sm font-semibold text-slate-600" href={`${base}/partners?tab=list`}>← 업체 명부</Link>
+      <Link className="text-sm font-semibold text-slate-600" href={`${base}/partners`}>← 업체</Link>
       <header className="grid gap-2">
         <div className="flex flex-wrap items-center gap-1.5"><h1 className="text-2xl font-bold">{p.name}</h1><Badge p={p} /></div>
         <p className="text-sm text-slate-600">{KIND_LABEL[p.kind]}{p.aliases.length ? ` · 다른 이름 ${p.aliases.join(", ")}` : ""}</p>
@@ -129,7 +129,10 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
             : `가입 링크를 ${date(p.join.expires_at)}까지 열어 두었어요. 업체가 ${p.join.views}번 열었고 아직 서명 전이에요.`}
         </p>
         {inviting ? <InvitePanel p={p} idvLive={!!list.idv_live} onDone={reload} /> : (
-          <button type="button" className={`${signed ? ghost : btn} justify-self-start`} onClick={() => setInviting(true)}>{p.join ? "가입 링크 새로 만들기" : "가입 링크 만들기"}</button>
+          <div className="grid gap-1">
+            <button type="button" className={`${signed ? ghost : btn} justify-self-start`} onClick={() => setInviting(true)}>{signed ? "바뀐 조건으로 다시 서명 받기" : p.join ? "가입 링크 새로 만들기" : "가입 링크 만들기"}</button>
+            {signed && <p className="text-xs text-slate-500">정산 조건이나 약관을 바꿨을 때만 써요. 먼저 서명한 문서는 그대로 남아요.</p>}
+          </div>
         )}
       </Section>
 
@@ -141,12 +144,12 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
             const s = (p.stmt_months ?? {})[m];
             if (!j && !s) return null;
             const calc = s?.calc ?? (j && p.settle?.mode !== "unit" ? Math.round((j.amount * (Number(p.settle?.rate) || 0)) / 100) : null);
-            const st = !s ? (signed ? "정산서 안 만듦" : "가입 서명 전") : s.status === "confirmed" ? "확인 서명" : s.status === "objected" ? "이의 제기" : s.deemed ? "확인 간주" : `답 대기 ~${date(s.due_at)}`;
+            const st = !s ? (m >= cur ? "이번 달 진행 중" : signed ? "정산서 안 만듦" : "가입 서명 전") : s.status === "confirmed" ? "확인 서명" : s.status === "objected" ? "이의 제기" : s.deemed ? "확인 간주" : `답 대기 ~${date(s.due_at)}`;
             return (
               <li key={m} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 py-2 text-sm">
                 <span><b>{monthLabel(m)}</b> {j ? `일감 ${j.count}건 · ${won(j.amount)}` : ""}{calc != null && p.settle?.mode !== "unit" ? ` · ${lbl.label} ${won(calc)}` : ""}</span>
                 <span className="flex items-center gap-2">
-                  <span className={s?.status === "objected" ? "font-semibold text-red-700" : !s && signed ? "font-semibold text-[#c2410c]" : "text-slate-600"}>{st}</span>
+                  <span className={s?.status === "objected" ? "font-semibold text-red-700" : !s && signed && m < cur ? "font-semibold text-[#c2410c]" : "text-slate-600"}>{st}</span>
                   {s && <a className="text-[#23392f] underline" href={stmtUrl(s.token)} target="_blank" rel="noopener noreferrer">보기</a>}
                 </span>
               </li>

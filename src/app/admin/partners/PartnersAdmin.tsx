@@ -34,20 +34,42 @@ function useTab(): [Tab, (t: Tab) => void] {
 }
 
 // ── 할 일 ──────────────────────────────────────────────────────────────────
-function FoundRow({ co, jobs, amount, onSaved }: { co: string; jobs: number; amount: number; onSaved: () => void }) {
+function FoundRow({ co, jobs, amount, partners, onSaved }: { co: string; jobs: number; amount: number; partners: PtnPartner[]; onSaved: () => void }) {
   const [k, setK] = useState<PtnKind>("jobgiver");
+  const [to, setTo] = useState("");
+  const [mode, setMode] = useState<"new" | "alias">("new");
   const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
   async function reg() {
-    try { await call("/api/admin/partners", "POST", { kind: k, name: co }); onSaved(); } catch (e) { setMsg(errMsg(e)); }
+    setBusy(true); setMsg("");
+    try {
+      if (mode === "new") await call("/api/admin/partners", "POST", { kind: k, name: co });
+      else {
+        const p = partners.find((x) => x.id === to);
+        if (!p) { setMsg("어느 업체의 다른 이름인지 골라 주세요."); return; }
+        await call("/api/admin/partners", "POST", { id: p.id, aliases: [...p.aliases, co] });
+      }
+      onSaved();
+    } catch (e) { setMsg(errMsg(e)); } finally { setBusy(false); }
   }
   return (
     <li className="grid gap-2 rounded-xl border border-slate-200 bg-white p-3">
       <p className="text-sm"><b>{co}</b> <span className="text-slate-600">· 일정에 일감 {jobs}건 · {won(amount)} · 명부에 없음</span></p>
-      <div className="flex flex-wrap gap-2">
-        <select className={`${input} w-auto`} aria-label={`${co} 업체 종류`} value={k} onChange={(e) => setK(e.target.value as PtnKind)}>{PTN_KINDS.map((x) => <option key={x} value={x}>{KIND_LABEL[x]}</option>)}</select>
-        <button type="button" className={btn} onClick={reg}>이 종류로 등록</button>
+      <div className="flex gap-4 text-sm" role="radiogroup" aria-label={`${co} 처리 방법`}>
+        <label className="flex items-center gap-1.5"><input type="radio" checked={mode === "new"} onChange={() => setMode("new")} /> 새 업체로 등록</label>
+        <label className="flex items-center gap-1.5"><input type="radio" checked={mode === "alias"} onChange={() => setMode("alias")} disabled={!partners.length} /> 이미 있는 업체의 다른 이름</label>
       </div>
-      <p className="text-xs text-slate-500">이미 있는 업체의 다른 이름이면 그 업체 화면의 &quot;다른 이름&quot;에 넣어 주세요.</p>
+      <div className="flex flex-wrap gap-2">
+        {mode === "new" ? (
+          <select className={`${input} w-auto`} aria-label={`${co} 업체 종류`} value={k} onChange={(e) => setK(e.target.value as PtnKind)}>{PTN_KINDS.map((x) => <option key={x} value={x}>{KIND_LABEL[x]}</option>)}</select>
+        ) : (
+          <select className={`${input} w-auto max-w-full`} aria-label={`${co}이(가) 어느 업체인지`} value={to} onChange={(e) => setTo(e.target.value)}>
+            <option value="">업체 고르기</option>
+            {partners.map((x) => <option key={x.id} value={x.id}>{x.name} ({KIND_LABEL[x.kind]})</option>)}
+          </select>
+        )}
+        <button type="button" className={btn} disabled={busy} onClick={reg}>{mode === "new" ? "이 종류로 등록" : "다른 이름으로 넣기"}</button>
+      </div>
       {msg && <p className="text-sm text-red-700">{msg}</p>}
     </li>
   );
@@ -99,7 +121,7 @@ function TodoTab({ list, jobs, base, reload }: { list: PtnList; jobs: Job[]; bas
       {list.found.length > 0 && (
         <div className="grid gap-2">
           <h2 className="font-bold">명부에 없는 이름 {list.found.length}곳</h2>
-          <ul className="grid gap-2">{list.found.map((f) => <FoundRow key={f.co} {...f} onSaved={reload} />)}</ul>
+          <ul className="grid gap-2">{list.found.map((f) => <FoundRow key={f.co} {...f} partners={list.data.filter((p) => !p.test)} onSaved={reload} />)}</ul>
         </div>
       )}
       {lockedCount > 0 && <p className="rounded-lg bg-slate-100 p-3 text-sm text-slate-700">실제 업체 {lockedCount}곳은 본인인증이 열리면 가입 링크를 보낼 수 있어요. 명부 정리와 업체 계정, 현장 요청은 지금도 쓸 수 있어요.</p>}
@@ -208,9 +230,16 @@ function MonthTab({ list, base, reload }: { list: PtnList; base: string; reload:
     })
     .filter((r) => r.m || r.s || (r.p.test && r.p.join?.status === "signed"));
   const pay = rows.filter((r) => calcLabel(r.p.settle).dir === "pay").reduce((a, r) => a + (Number(r.calc) || 0), 0);
-  const sent = rows.filter((r) => r.s).length;
-  const minMonth = addMonth(cur, -6);
+  // 고객사는 한 달 치 공사대금을 모아 다다에 입금한다 (공사금액 - 할인)
+  const cli = rows.filter((r) => r.p.settle?.mode === "discount" && r.m);
+  const receive = cli.reduce((a, r) => a + (Number(r.m!.amount) || 0) - (Number(r.calc) || 0), 0);
+  const signedRows = rows.filter((r) => r.p.join?.status === "signed");
+  const sent = signedRows.filter((r) => r.s).length;
+  const unsigned = rows.length - signedRows.length;
+  const minMonth = addMonth(cur, -5);
+  const over = month < cur;
   const stateText = (r: (typeof rows)[number]) => {
+    if (!r.s && !over) return "이번 달 진행 중";
     if (!r.s) return r.p.join?.status === "signed" ? "정산서 아직 안 만듦" : "가입 서명 전이라 정산서를 못 만들어요";
     if (r.s.status === "confirmed") return `업체 확인 서명 ${date(r.s.answered_at)}`;
     if (r.s.status === "objected") return "업체 이의 제기";
@@ -225,9 +254,15 @@ function MonthTab({ list, base, reload }: { list: PtnList; base: string; reload:
         <button type="button" className={ghost} disabled={month >= cur} onClick={() => setMonth(addMonth(month, 1))} aria-label="다음 달">›</button>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <div className="rounded-xl border border-slate-200 bg-white p-3"><p className="text-xs text-slate-500">줄 수수료 합계</p><p className="text-lg font-bold">{won(pay)}</p></div>
-        <div className="rounded-xl border border-slate-200 bg-white p-3"><p className="text-xs text-slate-500">정산서 만든 곳</p><p className="text-lg font-bold">{sent} / {rows.length}곳</p></div>
+        <div className="rounded-xl border border-slate-200 bg-white p-3"><p className="text-xs text-slate-500">다다가 줄 수수료</p><p className="text-lg font-bold">{won(pay)}</p></div>
+        {cli.length > 0 && <div className="rounded-xl border border-slate-200 bg-white p-3"><p className="text-xs text-slate-500">고객사에서 받을 돈</p><p className="text-lg font-bold">{won(receive)}</p></div>}
+        <div className="rounded-xl border border-slate-200 bg-white p-3">
+          <p className="text-xs text-slate-500">정산서 보낸 곳</p>
+          <p className="text-lg font-bold">{sent} / {signedRows.length}곳</p>
+          {unsigned > 0 && <p className="text-xs text-slate-500">가입 서명 전 {unsigned}곳은 빼고 셌어요</p>}
+        </div>
       </div>
+      {!over && <p className="rounded-lg bg-amber-50 p-2 text-sm text-amber-900">이번 달은 아직 진행 중이에요. 정산서는 달이 끝난 뒤 만들 수 있어요.</p>}
       <p className="text-xs text-slate-500">일정(계약서 앱)에 적힌 업체 일감 기준이에요. 정산서는 보통 다음 달 5일까지 보내고, 지급은 다음 달 20일(주말·공휴일이면 다음 영업일)이에요.</p>
       {rows.length ? (
         <ul className="grid gap-2">
@@ -241,10 +276,10 @@ function MonthTab({ list, base, reload }: { list: PtnList; base: string; reload:
                   {r.p.test && <span className="rounded bg-amber-100 px-1.5 text-xs text-amber-800">시험</span>}
                 </div>
                 <p className="text-sm">{r.m ? `일감 ${r.m.count}건 · 공사금액 ${won(r.m.amount)}` : r.p.test ? "시험 업체는 예시 현장 3건으로 만들어요" : "일정에 일감 없음"}{r.calc != null && r.p.settle?.mode !== "unit" ? <> · {lbl.label} <b>{won(r.calc)}</b></> : null}</p>
-                <p className={`text-sm ${r.s?.status === "objected" ? "font-semibold text-red-700" : !r.s && can ? "font-semibold text-[#c2410c]" : "text-slate-600"}`}>{stateText(r)}</p>
+                <p className={`text-sm ${r.s?.status === "objected" ? "font-semibold text-red-700" : !r.s && can && over ? "font-semibold text-[#c2410c]" : "text-slate-600"}`}>{stateText(r)}</p>
                 <div className="flex flex-wrap gap-2">
                   {r.s && <a className={`${ghost} inline-flex items-center`} href={stmtUrl(r.s.token)} target="_blank" rel="noopener noreferrer">정산서 보기 ↗</a>}
-                  {can && <button type="button" className={r.s ? ghost : btn} onClick={() => setOpen(open === r.p.id ? null : r.p.id)}>{r.s ? "다시 만들기" : "정산서 만들기"}</button>}
+                  {can && over && <button type="button" className={r.s ? ghost : btn} onClick={() => setOpen(open === r.p.id ? null : r.p.id)}>{r.s ? "다시 만들기" : "정산서 만들기"}</button>}
                 </div>
                 {open === r.p.id && <StatementMaker key={month} p={r.p} month={month} onDone={reload} />}
               </li>
@@ -272,7 +307,7 @@ export default function PartnersAdmin({ base = "/admin" }: { base?: string }) {
       </div>
       {err && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{err}</p>}
       {needConnect && <ConnectCard onDone={() => void load()} />}
-      <div className="sticky top-14 z-10 -mx-4 bg-[#f3f1eb] px-4 py-2" role="tablist" aria-label="업체 화면">
+      <div className="sticky top-[61px] z-10 -mx-4 bg-[#f3f1eb] px-4 py-2" role="tablist" aria-label="업체 화면">
         <div className="grid grid-cols-4 gap-1 rounded-xl bg-white p-1 shadow-sm">
           {TABS.map((t) => (
             <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}

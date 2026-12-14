@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { JOB_STATUS_TEXT, TYPE_TEXT, type JobData, type JobStatus } from "@/lib/partnerShared";
 import {
-  EVENT_LABEL, KIND_LABEL, PTN_KINDS, STATUS_LABEL, joinMessage, ptnErrorText, seoulMonth, addMonth, settleRows, stmtMessage,
+  EVENT_LABEL, KIND_LABEL, PTN_KINDS, STATUS_LABEL, accountMessage, calcLabel, joinMessage, monthLabel, ptnErrorText, seoulMonth, addMonth, settleRows, stmtMessage,
   type PtnKind, type PtnList, type PtnPartner, type PtnStatus, type PtnUser, type Settle,
 } from "@/lib/ptnShared";
 
@@ -105,8 +105,10 @@ export function JobRow({ j, onSaved, startOpen = false }: { j: Job; onSaved: () 
   async function save(patch?: Partial<{ status: JobStatus }>) {
     setBusy(true); setMsg("");
     try {
-      await call(`/api/admin/partners/jobs/${j.id}`, "PATCH", { status: patch?.status ?? st, quote_total: total === "" ? "" : Number(total), contract_id: cid, fieldlog_id: fl, owner_note: note });
-      if (patch?.status) setSt(patch.status);
+      // 견적 요청에 금액만 넣고 저장해도 '견적 보냄'으로 넘어가게 (상태를 따로 바꾸는 걸 잊기 쉬움)
+      const next = patch?.status ?? (st === "requested" && total !== "" ? "quoted" : st);
+      await call(`/api/admin/partners/jobs/${j.id}`, "PATCH", { status: next, quote_total: total === "" ? "" : Number(total), contract_id: cid, fieldlog_id: fl, owner_note: note });
+      setSt(next);
       setMsg("저장했어요."); setOpen(false); onSaved();
     } catch (e) { setMsg(errMsg(e)); } finally { setBusy(false); }
   }
@@ -128,10 +130,11 @@ export function JobRow({ j, onSaved, startOpen = false }: { j: Job; onSaved: () 
           <div className="grid gap-2 sm:grid-cols-2">
             <label className="text-sm">상태<select className={input} value={st} onChange={(e) => setSt(e.target.value as JobStatus)}>{(Object.keys(JOB_STATUS_TEXT) as JobStatus[]).map((s) => <option key={s} value={s}>{JOB_STATUS_TEXT[s]}</option>)}</select></label>
             <label className="text-sm">다다 견적(부가세 포함, 원)<input className={input} inputMode="numeric" value={total} onChange={(e) => setTotal(e.target.value.replace(/\D/g, "").slice(0, 10))} placeholder={d.est?.total != null ? `예상 ${d.est.total.toLocaleString("ko-KR")}` : ""} /></label>
-            <label className="text-sm">계약서 id <span className="text-slate-500">{j.contract ? `· ${j.contract.no ?? ""} ${j.contract.status === "signed" ? "서명 완료" : ""}` : ""}</span><input className={input} value={cid} onChange={(e) => setCid(e.target.value.trim())} placeholder="계약서 앱의 계약서 id" /></label>
-            <label className="text-sm">현장 일지 id<input className={input} value={fl} onChange={(e) => setFl(e.target.value.trim())} placeholder="현장 일지 주소 /site/ 뒤 글자" /></label>
+            <label className="text-sm">계약서 id <span className="text-slate-500">(선택)</span> <span className="text-slate-500">{j.contract ? `· ${j.contract.no ?? ""} ${j.contract.status === "signed" ? "서명 완료" : ""}` : ""}</span><input className={input} value={cid} onChange={(e) => setCid(e.target.value.trim())} placeholder="계약서 앱의 계약서 id" /></label>
+            <label className="text-sm">현장 일지 id <span className="text-slate-500">(선택)</span><input className={input} value={fl} onChange={(e) => setFl(e.target.value.trim())} placeholder="현장 일지 주소 /site/ 뒤 글자" /></label>
             <label className="text-sm sm:col-span-2">업체에 보일 메모<input className={input} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} /></label>
           </div>
+          {st === "requested" && total !== "" && <p className="text-xs text-slate-600">저장하면 &quot;견적 보냄&quot;으로 바뀌고 업체 화면에 견적 금액이 보여요.</p>}
           <div className="flex flex-wrap items-center gap-2"><button type="button" className={btn} disabled={busy} onClick={() => save()}>저장</button><button type="button" className={ghost} onClick={() => setOpen(false)}>접기</button></div>
         </div>
       ) : (
@@ -244,8 +247,12 @@ export function StatementMaker({ p, month: m0, onDone }: { p: PtnPartner; month?
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const existing = (p.stmt_months ?? {})[month];
+  const cur = seoulMonth();
+  const notOver = month >= cur;
+  const lbl = calcLabel(p.settle);
   async function make() {
-    if (existing && !window.confirm(`${month} 정산서가 이미 있어요. 다시 만들면 이전 정산서는 무효가 돼요. 만들까요?`)) return;
+    if (notOver) { setMsg(`${monthLabel(month)}은 아직 끝나지 않았어요. 달이 끝난 뒤에 만들어 주세요.`); return; }
+    if (existing && !window.confirm(`${monthLabel(month)} 정산서가 이미 있어요. 다시 만들면 먼저 보낸 정산서는 무효가 되고, 업체에 새 링크를 다시 보내야 해요. 만들까요?`)) return;
     setBusy(true); setMsg("");
     const lines = p.test ? [
       { date: `${month}-03`, title: "시험 현장 A · 아파트 내부 철거", amount: 500000 },
@@ -262,13 +269,13 @@ export function StatementMaker({ p, month: m0, onDone }: { p: PtnPartner; month?
         <>
           <p className="text-sm text-slate-700">그 달 일정에 적힌 이 업체 일감으로 정산서를 만들어요{p.test ? " (시험 업체는 예시 현장 3건)" : ""}.</p>
           <div className="flex flex-wrap items-end gap-2">
-            <label className="text-sm">정산 월<input className={input} type="month" value={month} onChange={(e) => setMonth(e.target.value)} /></label>
-            <button type="button" className={btn} disabled={busy} onClick={make}>{busy ? "만드는 중…" : "정산서 만들기"}</button>
+            <label className="text-sm">정산 월<input className={input} type="month" value={month} max={addMonth(cur, -1)} onChange={(e) => { setMonth(e.target.value); setMsg(""); }} /></label>
+            <button type="button" className={btn} disabled={busy || notOver} onClick={make}>{busy ? "만드는 중…" : "정산서 만들기"}</button>
           </div>
         </>
       ) : (
         <div className="grid gap-2">
-          <p className="text-sm">{res.totals.count}건 · 공사금액 {won(res.totals.amount)} · 정산 금액 <b>{won(res.totals.calc)}</b></p>
+          <p className="text-sm">{monthLabel(month)} {res.totals.count}건 · 공사금액 {won(res.totals.amount)}{p.settle?.mode !== "unit" ? <> · {lbl.label} <b>{won(res.totals.calc)}</b></> : null}</p>
           <p className="text-sm font-bold">업체에 보낼 문구</p>
           <p className="whitespace-pre-wrap break-all rounded-lg bg-white p-2 text-sm">{text}</p>
           <p className="text-xs text-slate-500">약관상 &quot;기한 안에 답이 없으면 확인으로 본다&quot;는 안내를 정산서마다 따로 알려야 해서, 이 문구 그대로 보내 주세요.</p>
@@ -322,12 +329,15 @@ export function AccountsPanel({ p, onSaved }: { p: PtnPartner; onSaved: () => vo
   const [pass, setPass] = useState("");
   const [adding, setAdding] = useState(!(p.users ?? []).length);
   const [msg, setMsg] = useState("");
+  const [made, setMade] = useState("");
   const users = p.users ?? [];
+  const guide = made ? accountMessage(p.name, made) : "";
   async function add(e: React.FormEvent) {
     e.preventDefault(); setMsg("");
     try {
       await call("/api/admin/partners/users", "POST", { org_id: p.id, login, name, pass });
-      setMsg(`계정을 만들었어요. 아이디 ${login}와 처음 비밀번호를 담당자에게 직접 전해 주세요. 로그인 주소: 홈페이지 > 업체 전용`);
+      setMade(login);
+      setMsg("");
       setLogin(""); setName(""); setPass(""); setAdding(false); onSaved();
     } catch (e2) { setMsg(errMsg(e2)); }
   }
@@ -351,6 +361,14 @@ export function AccountsPanel({ p, onSaved }: { p: PtnPartner; onSaved: () => vo
           <button type="submit" className={`${btn} sm:col-span-3`}>담당자 계정 만들기</button>
         </form>
       ) : <button type="button" className={`${ghost} justify-self-start`} onClick={() => setAdding(true)}>+ 담당자 계정 추가</button>}
+      {made && (
+        <div className="grid gap-2 rounded-lg bg-emerald-50 p-3">
+          <p className="text-sm font-bold">계정을 만들었어요. 담당자에게 보낼 안내</p>
+          <p className="whitespace-pre-wrap break-all rounded-lg bg-white p-2 text-sm">{guide}</p>
+          <p className="text-xs text-slate-600">처음 비밀번호는 이 문구에 넣지 않았어요. 전화나 따로 보내는 문자로 알려 주세요.</p>
+          <div className="flex flex-wrap gap-2"><button type="button" className={btn} onClick={() => copy(guide, setMsg)}>안내 복사</button><button type="button" className={ghost} onClick={() => setMade("")}>닫기</button></div>
+        </div>
+      )}
       {msg && <p className="text-sm text-slate-700">{msg}</p>}
     </div>
   );

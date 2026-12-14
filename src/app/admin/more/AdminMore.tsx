@@ -42,7 +42,8 @@ export default function AdminMore({ groups = MORE_GROUPS, root = true, name = "�
         leads: d.leads?.filter((x) => x.status === "new").length || 0,
         sales: d.sales?.length || 0,
         approvals: d.approvals || 0,
-        ptn: d.ptn?.filter((x) => x.tone !== "info").length || 0,
+        // 업체 화면 '할 일 N건'과 같은 수(업체 할 일 + 새 견적 요청)
+        ptn: (d.ptn?.length || 0) + (d.jobs?.filter((x) => x.status === "requested").length || 0),
       });
     }).catch(() => {});
     return () => { live = false; };

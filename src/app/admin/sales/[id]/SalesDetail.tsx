@@ -7,7 +7,7 @@ import { CHANNEL_LABEL, RESULT_LABEL, SALES_KIND_LABEL, SALES_STATUS_LABEL, type
 import { Empty, Group, NextCard, PageHead, Row, Sheet } from "../../partners/ui";
 import { btnBlock, ghost, input, label } from "../../partners/parts";
 import { call, errText } from "../../staff/shared";
-import { ask, toast, Skeleton, ContactBar, MoreMenu, Page, shortDate } from "../../ds";
+import { ask, toast, Skeleton, ContactBar, MoreMenu, Page, shortDate, whenText } from "../../ds";
 import { dueText, SalesForm, seoulToday } from "../SalesList";
 
 const addDays = (ymd: string, n: number) => {
@@ -20,11 +20,8 @@ const RESULTS: TouchResult[] = ["no_answer", "talked", "interested", "meeting", 
 const CHANNELS: TouchChannel[] = ["call", "sms", "kakao", "visit", "email"];
 // 결과마다 알맞은 다음 연락일(바꿀 수 있음)
 const NEXT_BY_RESULT: Partial<Record<TouchResult, number>> = { no_answer: 1, talked: 14, interested: 3, meeting: 7, etc: 7 };
-/** 12/11 오후 5:34 */
-const when = (s: string) => {
-  const p = Object.fromEntries(new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }).formatToParts(new Date(s)).map((x) => [x.type, x.value]));
-  return `${p.month}/${p.day} ${p.dayPeriod ?? ""} ${p.hour}:${p.minute}`.replace(/\s+/g, " ");
-};
+/** 12/11 17:34 */
+const when = (s: string) => whenText(s);
 
 export default function SalesDetail({ id, base = "/admin" }: { id: string; base?: string }) {
   const [t, setT] = useState<SalesTarget | null>(null);
@@ -104,7 +101,7 @@ export default function SalesDetail({ id, base = "/admin" }: { id: string; base?
         {(() => { const edit = t.canEdit ? () => setSheet("edit") : undefined; return (<>
         <Row title="상대 담당자" sub={t.piiHidden ? "연락처 권한이 없어 가려져 있어요" : undefined} right={t.contact_name || "없음"} onClick={edit} />
         <Row title="전화" right={t.phone ? (t.piiHidden ? t.phone : t.phone.replace(/^(\d{3})(\d{3,4})(\d{4})$/, "$1-$2-$3")) : "없음"} onClick={edit} />
-        <Row title="맡은 직원" right={t.ownerName ?? "없음"} onClick={t.canAssign ? () => setSheet("owner") : undefined} />
+        <Row title="담당" right={t.ownerName ?? "없음"} onClick={t.canAssign ? () => setSheet("owner") : undefined} />
         <Row title="찾은 곳" right={t.source || "없음"} onClick={edit} />
         <Row title="메모" sub={t.note || "없음"} onClick={edit} />
         </>); })()}
@@ -123,7 +120,7 @@ export default function SalesDetail({ id, base = "/admin" }: { id: string; base?
       <Sheet open={sheet === "edit"} title="정보 고치기" onClose={() => setSheet(null)}>
         {sheet === "edit" && <SalesForm t={t} onSaved={async () => { setSheet(null); toast("저장했어요."); await load(); }} />}
       </Sheet>
-      <Sheet open={sheet === "owner"} title="맡은 직원" onClose={() => setSheet(null)}>
+      <Sheet open={sheet === "owner"} title="담당 정하기" onClose={() => setSheet(null)}>
         <ul className="divide-y divide-[#f2f4f6] overflow-hidden rounded-2xl bg-white">
           {[{ id: "", name: "담당 없음" }, ...people].map((p) => (
             <Row key={p.id || "none"} title={p.name} selected={p.id === (t.owner ?? "")}

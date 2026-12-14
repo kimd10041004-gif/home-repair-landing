@@ -75,7 +75,7 @@ export default function PushToggle() {
     setMsg(r ? `시험 알림을 ${r.sent}대에 보냈습니다.${r.failed ? ` (${r.failed}대 실패)` : ""}` : "보내지 못했습니다.");
   }
 
-  if (state === "loading") return null;
+  if (state === "loading") return <div aria-hidden className="h-[68px] animate-pulse rounded-2xl bg-white" />;
   const box = "grid gap-1 rounded-2xl bg-white p-4 text-[14px] leading-6 text-[#4e5968]";
   if (state === "on")
     return (

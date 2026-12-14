@@ -256,8 +256,17 @@ export function Segmented<T extends string>({ items, value, onChange, label }: {
 
 /** 걸러 보기 칩(5개 이상이면 옆으로 넘김). 고른 칩은 진녹 */
 export function FilterChips<T extends string>({ items, value, onChange, label }: { items: { key: T; label: string; count?: number; hot?: boolean }[]; value: T; onChange: (k: T) => void; label: string }) {
+  // 고른 칩이 화면 밖(오른쪽)에 있으면 보이게 옮긴다(페이지는 움직이지 않게 가로만)
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    const on = el?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!el || !on || el.scrollWidth <= el.clientWidth) return;
+    const left = on.offsetLeft - el.offsetLeft;
+    if (left < el.scrollLeft || left + on.offsetWidth > el.scrollLeft + el.clientWidth - 28) el.scrollLeft = Math.max(0, left - 16);
+  }, [value]);
   return (
-    <div role="tablist" aria-label={label} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] [mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)] lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0 lg:[mask-image:none]">
+    <div ref={box} role="tablist" aria-label={label} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] [mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)] lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0 lg:[mask-image:none]">
       {items.map((t) => {
         const on = value === t.key;
         return (
@@ -286,7 +295,7 @@ export function MiniChips<T extends string>({ items, value, onChange, label: lb 
       <span className="mr-1 text-[13px] font-semibold text-[#8b95a1]">{lb}</span>
       {items.map((t) => (
         <button key={t.key} type="button" aria-pressed={value === t.key} onClick={() => onChange(t.key)}
-          className={`h-8 rounded-full px-3 text-[13px] font-semibold ${value === t.key ? "bg-[#191f28] text-white" : "bg-white text-[#4e5968] ring-1 ring-[#e5e8eb]"}`}>{t.label}</button>
+          className={`h-8 rounded-full px-3 text-[13px] font-semibold ${value === t.key ? "bg-[#eaf1ec] text-[#23392f] ring-1 ring-[#23392f]" : "bg-white text-[#4e5968] ring-1 ring-[#e5e8eb]"}`}>{t.label}</button>
       ))}
     </div>
   );
@@ -580,4 +589,16 @@ export function shortDate(ymd: string): string {
   const thisYear = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric" }).format(new Date());
   const md = `${Number(m[2])}/${Number(m[3])}`;
   return m[1] === thisYear ? md : `${m[1]}/${md}`;
+}
+
+/** 시각: 12/14 17:54 (관리 화면 어디서나 같은 모양) */
+export function whenText(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+  return `${Number(p.month)}/${Number(p.day)} ${p.hour}:${p.minute}`;
+}
+/** 날짜만: 12/14 */
+export function dayText(iso: string | null | undefined): string {
+  if (!iso) return "";
+  return shortDate(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date(iso)));
 }

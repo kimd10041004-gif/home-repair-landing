@@ -73,7 +73,7 @@ function TodoTab({ list, jobs, base, open }: { list: PtnList; jobs: Job[]; base:
   const reqJobs = jobs.filter((j) => j.status === "requested" && !j.org_is_test);
   const partnerTodos = todos.filter((t) => t.partnerId);
   const locked = list.data.filter((p) => { const k = nextAction(p, !!list.idv_live); return !p.test && (k.kind === "invite" || k.kind === "reinvite") && k.locked; }).length;
-  const lockNote = locked > 0 ? `실제 업체 ${locked}곳은 휴대폰 본인확인을 켠 뒤에 가입 링크를 보낼 수 있어요. 업체 정보 정리·담당자 계정·현장 요청은 지금도 돼요.` : undefined;
+  const lockNote = locked > 0 ? `업체 ${locked}곳은 가입 링크를 아직 못 보내요. 가입할 때 하는 휴대폰 본인확인 서비스 연결이 끝나면 보낼 수 있어요. 업체 정보 정리·담당자 계정·현장 요청은 지금도 돼요.` : undefined;
   if (!todos.length) return <div className="grid gap-2"><Empty title="지금 처리할 업체 일이 없어요" text="견적 요청, 가입 승인, 정산서, 지급이 생기면 여기에 떠요." />{lockNote && <p className="px-1 text-[13px] text-[#6b7684]">{lockNote}</p>}</div>;
   return (
     <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
@@ -122,7 +122,7 @@ function ListTab({ list, base, open }: { list: PtnList; base: string; open: (s: 
         <FilterChips label="업체 종류" value={kind} onChange={setKind}
           items={[...PTN_KINDS.map((k) => ({ key: k as PtnKind | "all", label: KIND_LABEL[k], count: count(k) })), { key: "all" as const, label: "전체", count: count("all") }]} />
         {testCount > 0 && (
-          <label className="flex min-h-11 items-center gap-2 px-1 text-[14px] text-[#4e5968]"><input type="checkbox" className="h-5 w-5 accent-[#23392f]" checked={showTest} onChange={(e) => setShowTest(e.target.checked)} /> 연습용 업체 {testCount}곳도 보기</label>
+          <label className="flex min-h-11 items-center gap-2 px-1 text-[14px] text-[#4e5968]"><input type="checkbox" className="h-5 w-5 accent-[#23392f]" checked={showTest} onChange={(e) => setShowTest(e.target.checked)} /> 연습용 업체도 보기 ({testCount}곳)</label>
         )}
       </>}>
       {shown.length ? (
@@ -155,8 +155,8 @@ function JobsTab({ jobs, open }: { jobs: Job[]; open: (s: SheetState) => void })
   if (!jobs.length) return <Empty title="업체가 맡긴 현장이 아직 없어요" text="업체 계정으로 맡긴 현장이 여기 모여요." />;
   return (
     <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
-      <Group title={`새 요청 ${req.length}`}>{req.length ? req.map((j) => row(j, "urgent")) : <Row title="새 견적 요청이 없어요" />}</Group>
-      <Group title={`진행 중 ${going.length}`}>{going.length ? going.map((j) => row(j, "wait")) : <Row title="진행 중인 업체 현장이 없어요" />}</Group>
+      <Group title={`새 요청 ${req.length}`}>{req.length ? req.map((j) => row(j, "urgent")) : <Row title={<span className="font-medium text-[#8b95a1]">새 견적 요청이 없어요</span>} />}</Group>
+      <Group title={`진행 중 ${going.length}`}>{going.length ? going.map((j) => row(j, "wait")) : <Row title={<span className="font-medium text-[#8b95a1]">진행 중인 업체 현장이 없어요</span>} />}</Group>
       {done.length > 0 && (showDone
         ? <Group title={`끝난 현장 ${done.length}`}>{done.map((j) => row(j, "done"))}</Group>
         : <button type="button" className={`${ghost} justify-self-center lg:col-span-2`} onClick={() => setShowDone(true)}>끝난 현장 {done.length}건 보기</button>)}
@@ -192,8 +192,8 @@ function MonthTab({ list, open }: { list: PtnList; open: (s: SheetState) => void
         <button type="button" className="grid h-10 w-10 place-items-center rounded-xl text-xl text-[#4e5968] disabled:opacity-30" disabled={month >= cur} onClick={() => setMonth(addMonth(month, 1))} aria-label="다음 달"><Icon name="chev" size={22} /></button>
       </div>
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
-        <a href="#settle-pay" className="rounded-2xl bg-white p-4 active:bg-[#f9fafb]"><p className="text-[13px] text-[#6b7684]">다다가 줄 돈</p><p className="mt-1 text-xl font-bold tabular-nums text-[#d22030]">−{wonText(pay)}</p></a>
-        <a href="#settle-receive" className="rounded-2xl bg-white p-4 active:bg-[#f9fafb]"><p className="text-[13px] text-[#6b7684]">고객사에서 받을 돈</p><p className="mt-1 text-xl font-bold tabular-nums text-[#0e7a3e]">+{wonText(receive)}</p></a>
+        <a href="#settle-pay" className="rounded-2xl bg-white p-4 active:bg-[#f9fafb]"><p className="text-[13px] text-[#6b7684]">다다가 줄 돈</p><p className="mt-1 text-xl font-bold tabular-nums text-[#d22030]">{wonText(pay)}</p></a>
+        <a href="#settle-receive" className="rounded-2xl bg-white p-4 active:bg-[#f9fafb]"><p className="text-[13px] text-[#6b7684]">고객사에서 받을 돈</p><p className="mt-1 text-xl font-bold tabular-nums text-[#0e7a3e]">{wonText(receive)}</p></a>
         <p className="col-span-2 px-1 text-[13px] text-[#6b7684] lg:col-span-1">
           {signed.length ? `정산서 ${sent}/${signed.length}곳 보냄 · 지급·입금 기록 ${paid}곳` : "가입 서명한 업체가 아직 없어요"}
           {rows.length > signed.length ? ` · 가입 전 ${rows.length - signed.length}곳` : ""}
@@ -204,8 +204,8 @@ function MonthTab({ list, open }: { list: PtnList; open: (s: SheetState) => void
       {rows.length ? (
         <>
           {[
-            { id: "settle-pay", title: "다다가 줄 돈 (일감 업체·소개처 수수료)", rows: rows.filter((r) => calcLabel(r.p.settle).dir === "pay"), sign: "−", color: "text-[#d22030]" },
-            { id: "settle-receive", title: "고객사에서 받을 돈 (할인 뺀 금액)", rows: rows.filter((r) => r.p.settle?.mode === "discount"), sign: "+", color: "text-[#0e7a3e]" },
+            { id: "settle-pay", title: "다다가 줄 돈 (일감 업체·소개처 수수료)", rows: rows.filter((r) => calcLabel(r.p.settle).dir === "pay"), sign: "", color: "text-[#d22030]" },
+            { id: "settle-receive", title: "고객사에서 받을 돈 (할인 뺀 금액)", rows: rows.filter((r) => r.p.settle?.mode === "discount"), sign: "", color: "text-[#0e7a3e]" },
             { id: "settle-unit", title: "외주 협력업체 (건별 단가)", rows: rows.filter((r) => calcLabel(r.p.settle).dir !== "pay" && r.p.settle?.mode !== "discount"), sign: "", color: "" },
           ].filter((g) => g.rows.length).map((g) => (
             <Group key={g.id} id={g.id} title={g.title}>
@@ -288,7 +288,7 @@ export default function PartnersAdmin({ base = "/admin" }: { base?: string }) {
         right={list ? <AddButton label="새 업체" onClick={() => setSheet({ kind: "add" })} /> : undefined} />
       {err && <p className="rounded-2xl bg-[#fff4e0] p-4 text-[15px] text-[#a35c00]">{err}</p>}
       {needConnect && <ConnectCard onDone={reload} />}
-      <div className="sticky top-[57px] z-10 -mx-4 bg-[#f2f4f6]/95 px-4 py-2 backdrop-blur">
+      <div className="sticky top-[57px] z-10 -mx-4 bg-[#f2f4f6] px-4 py-2">
         <div className="lg:max-w-xl"><Segmented label="업체 화면" value={tab} onChange={setTab} items={[
           { key: "todo", label: "할 일", count: todoCount },
           { key: "list", label: "업체" },

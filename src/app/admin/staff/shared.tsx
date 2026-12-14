@@ -1,7 +1,7 @@
 "use client";
 
 // 직원·권한 화면 공용 부품: 불러오기, 권한표, 직원 입력, 비밀번호 정하기 링크 안내
-import { fmtPhone, phoneOk } from "../ds";
+import { dayText, fmtPhone, phoneOk } from "../ds";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AREAS, SCOPE_LABEL, scopeRank, type Action, type OrgData, type Person, type Perms, type Role, type Scope } from "@/lib/orgShared";
 import { btnBlock, copy, ghost, input, label } from "../partners/parts";
@@ -62,7 +62,7 @@ export function personTone(p: Person): { tone: "urgent" | "wait" | "done" | "non
   if (p.status === "paused") return { tone: "none", text: "잠시 막음" };
   if (p.locked) return { tone: "urgent", text: "비밀번호 5번 틀려 잠김(15분)" };
   if (p.status === "invited") return { tone: "wait", text: p.setupOpen ? "비밀번호 정하기 기다림" : "링크가 지났어요. 새 링크를 보내 주세요." };
-  return { tone: "done", text: p.lastLogin ? `마지막 로그인 ${new Date(p.lastLogin).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric" })}` : "아직 로그인 안 함" };
+  return { tone: "done", text: p.lastLogin ? `마지막 로그인 ${dayText(p.lastLogin)}` : "아직 로그인 안 함" };
 }
 
 /** 권한표: 기능마다 보기·하기·승인 범위를 고른다. readOnly면 글로만 보여 준다. */

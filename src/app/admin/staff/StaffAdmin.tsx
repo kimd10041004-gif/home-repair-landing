@@ -35,7 +35,7 @@ export default function StaffAdmin({ base = "/admin", api = "/api/admin/staff" }
     <Page>
       <PageHead section="staff" badge title="직원·권한" back={{ href: `${base}/more`, label: "전체" }} sub="누가 무엇을 볼 수 있고 할 수 있는지 정해요."
         right={tab === "people" && d ? <AddButton label="새 직원" onClick={() => setAddSignal((n) => n + 1)} /> : undefined} />
-      <div className="sticky top-[57px] z-30 -mx-4 bg-[#f2f4f6]/95 px-4 py-2 backdrop-blur">
+      <div className="sticky top-[57px] z-30 -mx-4 bg-[#f2f4f6] px-4 py-2">
         <Segmented label="직원·권한 칸" value={tab} onChange={go} items={TABS.map((t) => ({ ...t, quiet: true, count: t.key === "people" ? counts.people : t.key === "roles" ? counts.roles : undefined }))} />
       </div>
       {error && <p className="rounded-2xl bg-[#ffeeee] p-4 text-[15px] text-[#d22030]" role="alert">{error}</p>}
@@ -96,6 +96,11 @@ function PeopleTab({ d, base, api, reload, addSignal }: { d: OrgData; base: stri
   const freeNames = roster?.roster.filter((r) => !r.linked) ?? [];
   const unlinked = roster?.unlinked ?? [];
   const sameName = (p: { name: string }) => freeNames.find((r) => r.name === p.name.trim());
+  const linkedPeople = roster?.roster.filter((r) => r.linked) ?? [];
+  // '오늘'의 연결 할 일에서 #app-link로 오면, 목록이 그려진 뒤 그 자리로
+  useEffect(() => {
+    if (roster && typeof window !== "undefined" && window.location.hash === "#app-link") document.getElementById("app-link")?.scrollIntoView({ block: "start" });
+  }, [roster]);
   return (
     <>
       {root && (
@@ -116,7 +121,7 @@ function PeopleTab({ d, base, api, reload, addSignal }: { d: OrgData; base: stri
         );
       })}
       {roster && roster.roster.length > 0 && (
-        <Group id="app-link" title="팀장 이름 연결" aside={<span className="text-[13px]">{roster.roster.filter((r) => r.linked).length}/{roster.roster.length} 연결됨</span>}
+        <Group id="app-link" title="팀장 이름 연결" aside={<span className="text-[13px]">현장 직원 {linkedPeople.length}/{linkedPeople.length + unlinked.length}명 연결됨</span>}
           footer={rmsg ?? "계약서 앱 일정에 적는 팀장 이름을 직원 계정에 묶으면, 그 사람 휴대폰 '오늘'과 '현장'에 내 현장이 먼저 떠요."}>
           {unlinked.length > 0 && freeNames.length > 0
             ? unlinked.map((p) => {

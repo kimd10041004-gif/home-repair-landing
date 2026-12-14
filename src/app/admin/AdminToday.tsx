@@ -142,14 +142,13 @@ export default function AdminToday() {
         </div>
       )}
 
-      {/* 2. 승인 */}
-      {(approvals > 0 || (data.myRequests ?? 0) > 0) && (
-        <Group title="승인">
-          {approvals > 0 && <Row tone="urgent" strong title={`승인 기다림 ${approvals}건`} sub="요청을 보고 승인하거나 거절해 주세요" href="/admin/approvals" />}
-          {(data.myRequests ?? 0) > 0 && <Row tone="wait" title={`내가 보낸 요청 ${data.myRequests}건`} sub="승인을 기다리고 있어요" href="/admin/approvals" />}
-        </Group>
-      )}
     </>
+  );
+  const appr = (approvals > 0 || (data.myRequests ?? 0) > 0) && (
+    <Group title="승인">
+      {approvals > 0 && <Row tone="urgent" strong title={`승인 기다림 ${approvals}건`} sub="요청을 보고 승인하거나 거절해 주세요" href="/admin/approvals" />}
+      {(data.myRequests ?? 0) > 0 && <Row tone="wait" title={`내가 보낸 요청 ${data.myRequests}건`} sub="승인을 기다리고 있어요" href="/admin/approvals" />}
+    </Group>
   );
 
   const flow = showFlow && (
@@ -181,7 +180,8 @@ export default function AdminToday() {
       footer={me.linked ? `계약서 앱 일정에 '${me.crew}'(으)로 적힌 현장이에요.` : `팀장 이름이 아직 연결되지 않아 직원 이름 '${me.crew}'(으)로 찾고 있어요. 계약서 앱에 다른 이름으로 적혀 있으면 안 보여요. 사장님께 '직원 › 팀장 이름 연결'을 부탁해 주세요.`}>
       {myOpen.length === 0
         ? <Row title="진행 중인 내 현장이 없어요" sub={me.linked ? undefined : "이름이 연결되면 여기에 떠요"} />
-        : myOpen.slice(0, 5).map((s) => <Row key={s.id} title={s.title} sub={`${s.startDate ? `${Number(s.startDate.slice(5, 7))}/${Number(s.startDate.slice(8, 10))}` : "날짜 미정"}${s.endDate && s.endDate !== s.startDate ? `~${Number(s.endDate.slice(5, 7))}/${Number(s.endDate.slice(8, 10))}` : ""} · 공정 ${s.done}/${s.total}`} href={`/admin/sites/${s.id}`} />)}
+        : myOpen.slice(0, 5).map((s) => <Row key={s.id} title={s.title} sub={`${s.startDate ? `${Number(s.startDate.slice(5, 7))}/${Number(s.startDate.slice(8, 10))}` : "날짜 미정"}${s.endDate && s.endDate !== s.startDate ? `~${Number(s.endDate.slice(5, 7))}/${Number(s.endDate.slice(8, 10))}` : ""} · 공정 ${s.done}/${s.total}`} href={`/admin/sites/${s.id}`}
+          action={<Link href={`/admin/sites/${s.id}#post`} className={callBtn}><Icon name="plus" size={16} />소식</Link>} />)}
     </Group>
   );
 
@@ -191,7 +191,7 @@ export default function AdminToday() {
       {(can.leads || can.sites || can.ptn) && (list.length === 0
         ? <Empty title="지금 할 일이 없어요" text="새 문의, 날짜 지난 현장, 팀장 안 정한 현장이 없어요" />
         : rest.length > 0 && (
-          <Group title={top ? "이어서 할 일" : "지금 할 일"} footer="빨간 점은 늦었거나 급한 일, 노란 점은 오늘 할 일이에요.">
+          <Group title={top ? "이어서 할 일" : "지금 할 일"} footer="빨간 점은 늦었거나 급한 일, 노란 점은 오늘 할 일, 회색 점은 시간 날 때 할 일이에요.">
             {rest.map((t) => (
               <Row key={t.id} tone={TODO_TONE[t.tone]} title={t.title} sub={t.detail} href={t.href}
                 action={t.action ? <a href={t.action.href} className={callBtn}><Icon name="phone" size={16} />{t.action.label}</a> : undefined} />
@@ -257,7 +257,7 @@ export default function AdminToday() {
 
       {/* 휴대폰: 한 줄로. PC: 왼쪽(먼저 할 일·승인·단계·바로 하기) / 오른쪽(할 일 목록·연락·현장) */}
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
-        <div className="grid gap-6">{hero}{mineGroup}{flow}{go && <div className="hidden lg:grid">{go}</div>}</div>
+        <div className="grid gap-6">{hero}{leader ? <>{mineGroup}{appr}</> : appr}{flow}{go && <div className="hidden lg:grid">{go}</div>}</div>
         <div className="grid gap-6">{work}{go && <div className="grid lg:hidden">{go}</div>}</div>
       </div>
     </Page>

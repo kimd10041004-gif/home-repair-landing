@@ -108,7 +108,7 @@ export function todos(d: TodayData, now = Date.now()): Todo[] {
     out.push({ id: `crew-${s.id}`, tone: "normal", title: `${s.title} 팀장 정하기`, detail: s.startDate >= d.today ? `${s.startDate.slice(5).replace("-", "/")} 시작 예정` : "진행 중인데 팀장 미정", href: `/admin/sites/${s.id}` });
   }
   for (const j of d.jobs.filter((x) => x.status === "requested")) {
-    out.push({ id: `job-${j.id}`, tone: "normal", title: `${j.org} 견적 요청`, detail: [j.title, j.addr].filter(Boolean).join(" · "), href: "/admin/partners" });
+    out.push({ id: `job-${j.id}`, tone: "normal", title: `${j.org} 견적 요청`, detail: [j.title, j.addr].filter(Boolean).join(" · "), href: "/admin/partners?tab=jobs" });
   }
   for (const t of d.ptn ?? []) out.push({ id: `ptn-${t.id}`, tone: t.tone, title: t.title, detail: t.detail, href: t.href });
   const link = d.appLink ?? [];

@@ -4,14 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 import type { FieldLog } from "@/lib/fieldLog";
 import EntryComposer, { KINDS, type NewEntry } from "@/components/fieldlog/EntryComposer";
 import { SITE_STAGE, siteRange } from "../SitesList";
-import { Chip, crewText, Group, Icon, MoreMenu, Notice, Page, PageHead, Row, Sheet, btnBlock, ghost, ghostOnWhite, input as dsInput, label as dsLabel, textarea, type ChipTone, ask, useNotice, NoticeLine } from "../../ds";
+import { Chip, crewText, Group, Icon, MoreMenu, NextCard, Notice, Page, PageHead, Row, Sheet, btn, btnBlock, ghost, ghostOnWhite, input as dsInput, label as dsLabel, textarea, type ChipTone, ask, useNotice, NoticeLine, whenText } from "../../ds";
 
 const ST_TEXT = SITE_STAGE;
 const ST_CHIP: Record<string, ChipTone> = { scheduled: "warn", working: "accent", done: "neutral" };
 
-function fmt(iso: string): string {
-  return new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
-}
+const fmt = (iso: string) => whenText(iso);
 function todayKst(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
 }
@@ -153,20 +151,35 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
   const [infoOpen, setInfoOpen] = useState(false);
   const field = `${dsLabel} grid`;
 
+  // 팀장(팀을 정할 수 없는 사람)은 소식 올리기가 먼저, 자기에게 보내는 '팀장에게 링크'·담당 팀장 고치기는 없음
+  const leaderView = !canTeam;
+  // '오늘'의 '소식' 버튼(#post)으로 오면 소식 올리기 칸으로
+  useEffect(() => { if (window.location.hash === "#post") document.getElementById("post")?.scrollIntoView({ block: "start" }); }, []);
+  const late = log.status !== "done" && Boolean(log.endDate) && log.endDate < todayKst();
+  const composer = log.status !== "done" ? (
+    <div id="post" className="scroll-mt-28"><EntryComposer upload={upload} post={post} /></div>
+  ) : (
+    <Notice>공사 완료된 현장이에요. 소식을 더 올리려면 현장 정보에서 상태를 &lsquo;공사 중&rsquo;으로 바꿔요.</Notice>
+  );
   return (
     <Page>
       <PageHead section="sites"
         back={{ href: "/admin/sites", label: "현장" }}
         eyebrow={<span className="flex items-center gap-1.5"><Chip tone={ST_CHIP[log.status]}>{ST_TEXT[log.status]}</Chip>{log.contractNo ? <Chip>계약 {log.contractNo}</Chip> : null}</span>}
         title={log.title}
-        sub={`${log.customer || "고객 이름 없음"} · ${siteRange(log.startDate, log.endDate)} · 현장 소식 ${log.entries.length}개`}
+        sub={[log.customer, siteRange(log.startDate, log.endDate), log.entries.length ? `현장 소식 ${log.entries.length}개` : ""].filter(Boolean).join(" · ")}
         right={<MoreMenu items={[
           { label: "고객님 화면 미리 보기", sub: "새 창으로 열려요", onClick: () => window.open(`/site/${log.id}`, "_blank", "noopener") },
           canEdit && { label: "현장 정보 고치기", sub: "이름·날짜·팀장·공사 계획·체크 항목", onClick: () => setInfoOpen(true) },
-          { label: "팀장용 링크 새로 만들기", sub: "이전 링크는 못 쓰게 돼요", onClick: () => void regenerateCrew() },
+          !leaderView && { label: "팀장용 링크 새로 만들기", sub: "이전 링크는 못 쓰게 돼요", onClick: () => void regenerateCrew() },
           { label: "이 현장 지우기", sub: "고객님·팀장 링크도 닫혀요", onClick: () => void removeSite(), danger: true },
         ]} />}
       />
+
+      {late && canEdit && (
+        <NextCard tone="urgent" title="먼저 하세요" text={`완료 예정 ${md(log.endDate)}이 지났어요. 공사가 끝났으면 완료 처리해 주세요.`}
+          action={<button type="button" onClick={() => void complete()} disabled={busy} className={btn}>완료 처리하기</button>} />
+      )}
 
       {/* 한눈에: 진행률 + 링크 보내기 */}
       <div className="grid gap-4 rounded-2xl bg-white p-5">
@@ -178,11 +191,11 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#f2f4f6]"><div className="h-2 rounded-full bg-[#23392f]" style={{ width: `${pct}%` }} /></div>
           <p className="mt-2 text-[14px] text-[#6b7684]">{log.crewName ? crewText(log.crewName) : <b className="font-semibold text-[#d22030]">팀장 미정</b>}{log.status !== "done" && log.endDate ? ` · 완료 예정 ${md(log.endDate)}` : ""}</p>
         </div>
-        <div className="grid grid-cols-2 gap-2">
+        <div className={`grid gap-2 ${leaderView ? "" : "grid-cols-2"}`}>
           <button type="button" onClick={shareCustomer} className={ghost}><Icon name="user" size={18} />고객님께 링크</button>
-          <button type="button" onClick={shareCrew} className={ghost}><Icon name="sites" size={18} />팀장에게 링크</button>
+          {!leaderView && <button type="button" onClick={shareCrew} className={ghost}><Icon name="sites" size={18} />팀장에게 링크</button>}
         </div>
-        <p className="-mt-2 text-[12px] leading-5 text-[#8b95a1]">팀장용 링크로는 이 현장에 소식·사진만 올릴 수 있고, 금액·다른 현장·관리자 화면은 못 봐요.</p>
+        {!leaderView && <p className="-mt-2 text-[12px] leading-5 text-[#8b95a1]">팀장용 링크로는 이 현장에 소식·사진만 올릴 수 있고, 금액·다른 현장·관리자 화면은 못 봐요.</p>}
       </div>
 
       <NoticeLine n={note.notice} />
@@ -193,6 +206,8 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
           <button type="button" onClick={() => setLastPosted(null)} className="h-10 shrink-0 px-1 text-[14px] text-[#6b7684]" aria-label="알리지 않기">닫기</button>
         </div>
       )}
+
+      {leaderView && composer}
 
       <Group title="공정 체크리스트" aside={<span className="text-[13px] font-medium text-[#8b95a1]">누르면 고객님 화면에도 바로 반영</span>}>
         {ck.map((c) => (
@@ -207,11 +222,7 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
         {ck.length === 0 && <Row title={<span className="font-medium text-[#8b95a1]">체크 항목이 없어요</span>} sub="현장 정보 고치기에서 넣을 수 있어요" />}
       </Group>
 
-      {log.status !== "done" ? (
-        <EntryComposer upload={upload} post={post} />
-      ) : (
-        <Notice>공사 완료된 현장이에요. 소식을 더 올리려면 현장 정보에서 상태를 &lsquo;공사 중&rsquo;으로 바꿔요.</Notice>
-      )}
+      {!leaderView && composer}
 
       <section className="grid gap-2">
         <div className="flex items-center justify-between px-1">
@@ -243,12 +254,12 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
 
       <Group title="현장 정보" footer={canEdit ? "줄을 누르면 고칠 수 있어요." : undefined}>
         <Row title="고객님 호칭" right={<span className="text-[15px] font-medium text-[#4e5968]">{log.customer || "없음"}</span>} onClick={canEdit ? () => setInfoOpen(true) : undefined} />
-        <Row title="담당 팀장" right={log.crewName ? <span className="text-[15px] font-medium text-[#4e5968]">{log.crewName}</span> : <Chip tone="danger">팀장 미정</Chip>} onClick={canEdit ? () => setInfoOpen(true) : undefined} />
+        <Row title="담당 팀장" right={log.crewName ? <span className="text-[15px] font-medium text-[#4e5968]">{log.crewName}</span> : <Chip tone="danger">팀장 미정</Chip>} onClick={canEdit && !leaderView ? () => setInfoOpen(true) : undefined} />
         <Row title="날짜" right={<span className="text-[15px] font-medium text-[#4e5968]">{siteRange(log.startDate, log.endDate)}</span>} onClick={canEdit ? () => setInfoOpen(true) : undefined} />
-        <Row title="공사 계획" right={<span className="text-[15px] font-medium text-[#4e5968]">{(log.plan ?? []).length}일</span>} onClick={canEdit ? () => setInfoOpen(true) : undefined} />
+        <Row title="공사 계획" right={<span className="text-[15px] font-medium text-[#4e5968]">{(log.plan ?? []).length ? `${(log.plan ?? []).length}일 적음` : "안 적음"}</span>} onClick={canEdit ? () => setInfoOpen(true) : undefined} />
         {log.scope ? <Row title="작업 범위" sub={log.scope} /> : null}
       </Group>
-      {log.status !== "done" && canEdit && <button type="button" onClick={() => void complete()} disabled={busy} className={`${ghostOnWhite} w-full`}>공사 완료 처리 (완료 확인서 열기)</button>}
+      {log.status !== "done" && canEdit && !late && <button type="button" onClick={() => void complete()} disabled={busy} className={`${ghostOnWhite} w-full`}>공사 완료 처리 (완료 확인서 열기)</button>}
 
       <Sheet open={infoOpen} title="현장 정보 고치기" onClose={() => setInfoOpen(false)}>
         <label className={field} htmlFor="f-title">현장 이름 (고객님께 보여요)
@@ -265,9 +276,11 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
             </select>
           </label>
         )}
-        <label className={field} htmlFor="f-crew">담당 팀장 (선택)
-          <input id="f-crew" value={form.crewName} onChange={(e) => setForm({ ...form, crewName: e.target.value })} placeholder="예: 박기사" className={input} />
-        </label>
+        {!leaderView && (
+          <label className={field} htmlFor="f-crew">담당 팀장 (선택)
+            <input id="f-crew" value={form.crewName} onChange={(e) => setForm({ ...form, crewName: e.target.value })} placeholder="예: 박기사" className={input} />
+          </label>
+        )}
         <label className={field} htmlFor="f-scope">작업 범위 (완료 확인서에 들어가요)
           <textarea id="f-scope" value={form.scope} onChange={(e) => setForm({ ...form, scope: e.target.value })} rows={3} placeholder="예: 거실·주방·욕실 2칸 철거, 공용부 보양, 폐기물 반출" className={textarea} />
         </label>

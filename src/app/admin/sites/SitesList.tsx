@@ -80,8 +80,8 @@ export default function SitesList({ canAdd = true, crew = null, linked = false }
 
   const count = (id: string) => pool.filter((l) => TABS.find((x) => x.id === id)!.match(l.status)).length;
   const late = (l: FieldLogSummary) => l.status !== "done" && Boolean(l.endDate) && (l.endDate as string) < todayKey;
-  const lateCount = (logs ?? []).filter(late).length;
-  const noCrew = (logs ?? []).filter((l) => l.status !== "done" && !l.crewName).length;
+  const lateCount = pool.filter(late).length;
+  const noCrew = pool.filter((l) => l.status !== "done" && !l.crewName).length;
   const range = (l: FieldLogSummary) => siteRange(l.startDate, l.endDate);
 
   return (
@@ -114,7 +114,7 @@ export default function SitesList({ canAdd = true, crew = null, linked = false }
 
       <ListLayout side={<>
         <SearchBox value={q} onChange={setQ} placeholder="공사명·고객·팀장으로 찾기" label="현장 찾기" />
-        {crew && <MiniChips label="보기" value={who} onChange={setWho} items={[{ key: "mine", label: `내 현장 ${(logs ?? []).filter(isMine).length}` }, { key: "all", label: "우리 팀 모두" }]} />}
+        {crew && <MiniChips label="보기" value={who} onChange={setWho} items={[{ key: "mine", label: `내 현장 ${(logs ?? []).filter(isMine).length}` }, { key: "all", label: `우리 팀 모두 ${(logs ?? []).length}` }]} />}
         <FilterChips label="현장 단계" value={tab} onChange={setTab} items={TABS.map((x) => ({ key: x.id, label: x.label, count: logs ? count(x.id) : undefined }))} />
         {crew && !linked && who === "mine" && (
           <Notice>계약서 앱 팀장 이름이 아직 연결되지 않아 직원 이름 &apos;{crew}&apos;(으)로 찾고 있어요. 계약서 앱에 다른 이름으로 적혀 있으면 안 보여요. 사장님께 &apos;직원 › 팀장 이름 연결&apos;을 부탁해 주세요.</Notice>
@@ -132,9 +132,9 @@ export default function SitesList({ canAdd = true, crew = null, linked = false }
               <Row key={l.id} href={`/admin/sites/${l.id}`}
                 chip={{ text: STATUS[l.status], tone: STATUS_CHIP[l.status] }}
                 title={l.title}
-                sub={<>{l.customer || "고객 이름 없음"} · {range(l)}{late(l) ? <b className="font-semibold text-[#d22030]"> · 예정일 지남</b> : null}</>}
+                sub={<>{l.customer ? `${l.customer} · ` : ""}{range(l)}{late(l) ? <b className="font-semibold text-[#d22030]"> · 예정일 지남</b> : null}</>}
                 right={who === "all" && isMine(l) ? <Chip tone="accent">내 현장</Chip> : undefined}
-                meta={<>{l.crewName ? crewText(l.crewName) : <b className="font-semibold text-[#d22030]">팀장 미정</b>} · 공정 {ck.filter((c) => c.done).length}/{ck.length} · 현장 소식 {l.entryCount}개</>}
+                meta={<>{l.crewName ? crewText(l.crewName) : <b className="font-semibold text-[#d22030]">팀장 미정</b>} · 공정 {ck.filter((c) => c.done).length}/{ck.length}{l.entryCount ? ` · 현장 소식 ${l.entryCount}개` : ""}</>}
               />
             );
           })}

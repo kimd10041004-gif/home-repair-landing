@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LEAD_SOURCE_LABEL, LEAD_SOURCES, LEAD_STAGE_LABEL, leadSubStatus, leadSource, type Lead, type LeadSource, type LeadStatus } from "@/lib/leadShared";
 import { manwon } from "@/lib/pricing";
-import { AddButton, Empty, FilterChips, Group, Icon, ListLayout, MiniChips, Notice, Page, PageHead, Row, SearchBox, Sheet, Skeleton, btn, ghost, input as dsInput, label as dsLabel, textarea, type ChipTone, fmtPhone, phoneOk, shortDate } from "../ds";
+import { AddButton, Empty, FilterChips, Group, Icon, ListLayout, MiniChips, Notice, Page, PageHead, Row, SearchBox, Sheet, Skeleton, btn, ghost, input as dsInput, label as dsLabel, textarea, type ChipTone, fmtPhone, phoneOk, shortDate, dayText } from "../ds";
 
 /** 탭 순서 = 상담 흐름 순서. 관리자 홈 흐름 막대의 링크(?tab=)와 이름을 맞춘다. */
 const TABS: { id: string; label: string; match: (s: LeadStatus) => boolean }[] = [
@@ -33,7 +33,7 @@ export function ago(iso: string): string {
   const h = Math.round(m / 60);
   if (h < 24) return `${h}시간 전`;
   const d = Math.round(h / 24);
-  return d < 31 ? `${d}일 전` : new Date(iso).toLocaleDateString("ko-KR");
+  return d < 31 ? `${d}일 전` : dayText(iso);
 }
 
 /** 진행 중인데 오래 멈춘 상담 표시: 새 문의는 3시간, 견적 보냄은 3일, 상담 중은 5일 */

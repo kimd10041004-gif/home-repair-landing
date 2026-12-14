@@ -47,18 +47,18 @@ export default function ScheduleView({ logs, today, failed, crew }: { logs: Fiel
         <ol className="grid grid-cols-7 gap-1">
           {plan.map((d) => {
             const n = d.rows.length;
-            const my = d.rows.some((r) => mine(r.log));
+            const myN = d.rows.filter((r) => mine(r.log)).length;
             const cell = (
-              <span className={`flex h-14 flex-col items-center justify-center rounded-xl ${d.day === today ? "ring-2 ring-[#23392f]" : ""} ${n ? "bg-[#eef3ff]" : ""}`}>
-                <span className={`text-[11px] font-semibold ${["토", "일"].includes(weekday(d.day)) ? "text-[#d22030]" : "text-[#8b95a1]"}`}>{weekday(d.day)}</span>
-                <span className="text-[14px] font-bold tabular-nums text-[#191f28]">{Number(d.day.slice(8, 10))}</span>
-                <span className={`text-[11px] font-semibold tabular-nums ${n ? (my ? "text-[#23392f]" : "text-[#3a5bd9]") : "text-transparent"}`}>{n ? `${n}곳` : "·"}</span>
+              <span className={`flex h-14 flex-col items-center justify-center rounded-xl ${d.day === today ? "ring-2 ring-[#191f28]" : ""} ${myN ? "bg-[#23392f] text-white" : n ? "bg-[#eef3ff]" : ""}`}>
+                <span className={`text-[11px] font-semibold ${myN ? "text-white/80" : ["토", "일"].includes(weekday(d.day)) ? "text-[#d22030]" : "text-[#8b95a1]"}`}>{weekday(d.day)}</span>
+                <span className={`text-[14px] font-bold tabular-nums ${myN ? "text-white" : "text-[#191f28]"}`}>{Number(d.day.slice(8, 10))}</span>
+                <span className={`text-[11px] font-semibold tabular-nums ${myN ? "text-white" : n ? "text-[#3a5bd9]" : "text-transparent"}`}>{myN ? (myN === n ? `내 ${myN}` : `내 ${myN}/${n}`) : n ? `${n}곳` : "·"}</span>
               </span>
             );
             return <li key={d.day}>{n || d.day === today ? <a href={`#d-${d.day}`} aria-label={`${shortDate(d.day)} 현장 ${n}곳`} className="block active:opacity-70">{cell}</a> : cell}</li>;
           })}
         </ol>
-        <p className="px-1 text-[12px] text-[#8b95a1]">{crew ? "초록 숫자는 내 현장이 있는 날이에요. " : ""}칸을 누르면 그날로 가요.</p>
+        <p className="px-1 text-[12px] text-[#8b95a1]">{crew ? "진한 초록 칸은 내 현장이 있는 날, 파란 칸은 다른 현장만 있는 날이에요. " : "파란 칸은 현장이 있는 날이에요. "}칸을 누르면 그날로 가요.</p>
       </section>
 
       {(overdue.length > 0 || noCrew.length > 0) && (

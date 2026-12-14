@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { activeTab, MAIN_TABS } from "./adminLinks";
-import { DialogHost, Icon, SECTIONS, sectionOf, WIDE_SECTIONS, type IconName } from "./ds";
+import { DialogHost, Icon, SECTIONS, sectionOf, type IconName } from "./ds";
 import GlobalSearch, { type MenuEntry } from "./GlobalSearch";
 
 /** 관리자 메뉴. 휴대폰은 아래 탭, PC는 위 메뉴. 위 막대는 지금 있는 구역의 색·이름과 '찾기' 버튼. */
@@ -28,10 +28,10 @@ export default function AdminNav({ path: pathProp, tabs, staffName, menus }: { p
   const at = activeTab(path);
   const on = shown.some((t) => t.href === at) ? at : "/admin/more";
   const here = SECTIONS[sectionOf(path)];
-  // 목록 화면(큰 제목이 구역 이름)에서만 처음에 숨긴다. 상세 화면은 제목이 사람·현장 이름이라 늘 보인다
-  const topLevel = path.replace(/^\/admin-demo/, "/admin").split("/").filter(Boolean).length <= 2;
-  // 오늘·상담·영업·현장·일정·업체 목록은 PC에서 두 칸으로 넓게 쓴다(위 막대 폭도 맞춘다)
-  const wide = topLevel && (WIDE_SECTIONS as readonly string[]).includes(sectionOf(path));
+  // 위 막대는 PC에서 늘 같은 폭(목록↔상세로 옮겨도 메뉴가 움직이지 않게). 목록 본문이 이 폭을 두 칸으로 쓴다
+  const wide = true;
+  // PC 메뉴에 이미 있는 구역이면(그 메뉴가 하얗게 켜짐) 구역 칩은 휴대폰에서만
+  const inNav = shown.some((t) => TAB_SECTION[t.href] === sectionOf(path));
   const menuList: MenuEntry[] = menus ?? shown.map((t) => ({ label: t.label, href: t.href }));
   return (
     <>
@@ -42,10 +42,10 @@ export default function AdminNav({ path: pathProp, tabs, staffName, menus }: { p
           </Link>
           {/* 목록 화면에서 큰 제목이 위로 지나가면 구역 이름. 상세 화면은 '‹ 뒤로'가 있어 비워 둔다 */}
           {/* 지금 있는 메뉴: 그 구역 색 칩(아이콘 + 이름). 늘 보인다 */}
-          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full py-1 pl-2 pr-2.5 text-[14px] font-bold" style={{ background: here.tint, color: here.color }}>
+          <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full py-1 pl-2 pr-2.5 text-[14px] font-bold ${inNav ? "md:hidden" : ""}`} style={{ background: here.tint, color: here.color }}>
             <Icon name={here.icon} size={16} /><span className="truncate">{here.label}</span>
           </span>
-          <span className="hidden truncate rounded-md bg-white px-2 py-0.5 text-[12px] font-semibold text-[#4e5968] ring-1 ring-[#e5e8eb] min-[400px]:inline md:hidden">{staffName ?? "사장님"}</span>
+          <span className="hidden truncate rounded-md bg-white px-2 py-0.5 text-[12px] font-semibold text-[#4e5968] ring-1 ring-[#e5e8eb] min-[400px]:inline">{staffName ?? "사장님"}</span>
           <nav aria-label="관리자 메뉴" className="ml-auto hidden gap-1 md:flex">
             {shown.map((t) => (
               <Link key={t.href} href={t.href} aria-current={on === t.href ? "page" : undefined} className={`flex min-h-11 items-center gap-1.5 rounded-lg px-3.5 text-sm font-semibold ${on === t.href ? "bg-white text-[#191f28] shadow-[0_1px_2px_rgba(0,0,0,0.06)]" : "text-[#4e5968] hover:bg-white/60"}`}><span style={{ color: SECTIONS[TAB_SECTION[t.href] ?? "more"].color }}><Icon name={t.icon as IconName} size={17} /></span>{t.label}</Link>

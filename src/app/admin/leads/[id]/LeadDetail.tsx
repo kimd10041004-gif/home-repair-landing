@@ -24,6 +24,7 @@ type Who = { id: string; name: string };
 const stageText = (s: LeadStatus) => [LEAD_STAGE_LABEL[s], leadSubStatus(s)].filter(Boolean).join(" · ");
 
 export default function LeadDetail({ initial, canEdit = true, canAssign = true, canDelete = true }: { initial: Lead; canEdit?: boolean; canAssign?: boolean; canDelete?: boolean }) {
+  const [openedAt] = useState(() => Date.now()); // 견적 보낸 지 며칠(화면 연 때 기준)
   const router = useRouter();
   const [lead, setLead] = useState(initial);
   const [people, setPeople] = useState<Who[] | null>(null);
@@ -166,9 +167,17 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
 
       <NoticeLine n={say.notice} />
 
-      <NextCard tone={lead.status === "new" ? "urgent" : "none"}
-        text={lead.status === "new" && !digits && !lead.piiHidden ? `${LEAD_SOURCE_LABEL[src]} 채팅으로 먼저 연락하고 '연락했어요'를 눌러 주세요.` : NEXT[lead.status]}
-        action={nextAction && <button type="button" disabled={busy} onClick={nextAction.run} className={lead.status === "new" && digits ? `${ghost} w-full` : btnBlock}>{nextAction.label}</button>} />
+      {(() => {
+        // 견적 보낸 지 3일이 지났으면: 다시 연락이 먼저(전화가 큰 버튼), 계약 연결은 옆에
+        const quotedDays = lead.status === "quoted" ? Math.floor((openedAt - Date.parse(lead.updatedAt)) / 86400000) : 0;
+        const nudge = lead.status === "quoted" && quotedDays >= 3;
+        const text = lead.status === "new" && !digits && !lead.piiHidden ? `${LEAD_SOURCE_LABEL[src]} 채팅으로 먼저 연락하고 '연락했어요'를 눌러 주세요.`
+          : nudge ? `견적 보낸 지 ${quotedDays}일 지났어요. 한 번 더 연락해 보세요.` : NEXT[lead.status];
+        const action = nudge && digits && !lead.piiHidden && nextAction
+          ? <><a href={`tel:${digits}`} className={btn}><Icon name="phone" size={18} />전화하기</a><button type="button" disabled={busy} onClick={nextAction.run} className={ghost}>{nextAction.label}</button></>
+          : nextAction && <button type="button" disabled={busy} onClick={nextAction.run} className={lead.status === "new" && digits ? `${ghost} w-full` : btnBlock}>{nextAction.label}</button>;
+        return <NextCard tone={lead.status === "new" || nudge ? "urgent" : "none"} text={text} action={action} />;
+      })()}
 
       <Group title="진행">
         <Row title="진행 상태" onClick={canEdit ? () => setSheet("status") : undefined} right={<Chip tone={STATUS_CHIP[lead.status]}>{stageText(lead.status)}</Chip>} />
@@ -186,7 +195,9 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
             <p className="text-[13px] font-semibold text-[#8b95a1]">{lead.quote.type}</p>
             <p className="mt-0.5 text-[24px] font-bold tabular-nums">예상 {manwon(lead.quote.total)}</p>
             {lead.quote.subsidy > 0 && <p className="text-[14px] text-[#4e5968]">지원금 빼면 {manwon(lead.quote.pay)}</p>}
-            <pre className="mt-3 whitespace-pre-wrap border-t border-[#f2f4f6] pt-3 font-sans text-[14px] leading-6 text-[#4e5968]">{lead.quote.summary}</pre>
+            <ul className="mt-3 grid gap-1 border-t border-[#f2f4f6] pt-3 text-[14px] leading-6 text-[#4e5968]">
+              {lead.quote.summary.split("\n").map((x) => x.replace(/^\s*[-•·]\s*/, "").trim()).filter(Boolean).map((x, i) => <li key={i}>{x}</li>)}
+            </ul>
           </div>
         </section>
       )}

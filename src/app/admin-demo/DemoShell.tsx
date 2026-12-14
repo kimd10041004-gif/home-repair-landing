@@ -91,9 +91,9 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
       today: today(),
       leads: leads.map((l) => ({ id: l.id, area: l.area, name: l.name, phone: wide("cust.pii") ? l.phone : "", status: l.status, source: l.source ?? "web", createdAt: l.createdAt, updatedAt: l.updatedAt, wantDate: l.wantDate, total: l.quote?.total ?? 0, type: l.quote?.type ?? "", siteId: l.siteId })),
       sites: sites.map((s) => ({ id: s.id, title: s.title, customer: s.customer, status: s.status, startDate: s.startDate, endDate: s.endDate, completedAt: s.completedAt, crewName: s.crewName ?? "", done: (s.checklist ?? []).filter((c) => c.done).length, total: (s.checklist ?? []).length, plan: s.plan ?? [], ...("schedOnly" in s ? { schedOnly: true } : {}) })),
-      jobs: can.ptn ? [{ id: "J1", org: "예시 인테리어", status: "requested", title: "예시 상가 원상복구", addr: "예시 강남구", createdAt: new Date().toISOString() }] : [],
+      jobs: [], // 예시 업체 일감은 '시험' 업체 것이라 실제 서버처럼 오늘 화면에는 안 넣는다
       ptn: can.ptn && ac.root ? ptnTodos(d.ptn, []).map((t) => ({ id: t.id, tone: t.tone, title: t.title, detail: t.detail, href: ptnTodoHref(t) })) : [],
-      errors: [], sales: can.sales ? due : [], approvals: ac.root || canAt(ac, "pay.approve", { ...home, branch: null }) ? 1 : 0, myRequests: ac.root ? 0 : 1,
+      errors: [], sales: can.sales ? due : [], approvals: ac.root || canAt(ac, "pay.approve", { ...home, branch: null }) ? 1 : 0, myRequests: demoAs().key === "manager" ? 1 : 0, // 예시 승인 요청은 실장(김예시)이 보낸 것
       me: { root: ac.root, name: ac.name, can, crew: myCrewName(ac), linked: !ac.root && Boolean(ac.appName), leader: !ac.root && can.sites && !can.addSite },
       appLink: ac.root ? demoUnlinked(d) : [],
     });
@@ -314,7 +314,7 @@ export default function DemoShell({ path, siteData }: { path: string[]; siteData
     }
     else if (a === "sites" && b) {
       const s = db.sites.find((x) => x.id === b);
-      screen = s ? <FieldLogEditor key={b} initial={s} /> : <p className="p-6">없는 예시 현장이에요.</p>;
+      screen = s ? <FieldLogEditor key={b} initial={s} canTeam={canAt(asActor, "site.edit", { company: "dada", branch: "dada-main", team: null, owner: null })} /> : <p className="p-6">없는 예시 현장이에요.</p>;
     } else if (a === "schedule") screen = <ScheduleView logs={db.sites.map(summary)} today={today()} crew={canAt(asActor, "site.edit", { company: "dada", branch: "dada-main", team: null, owner: null }) ? null : myCrewName(asActor)} />;
     else if (a === "more") {
       const ac = demoActor();

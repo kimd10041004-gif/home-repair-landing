@@ -6,11 +6,11 @@ import { APPROVAL_STATUS_LABEL, type Approval } from "@/lib/orgShared";
 import { Empty, Group, PageHead, Row, Segmented, Sheet, type Tone } from "../partners/ui";
 import { btnBlock, input, label } from "../partners/parts";
 import { call, errText } from "../staff/shared";
-import { Skeleton, ghostOnWhite } from "../ds";
+import { Skeleton, ghostOnWhite, whenText } from "../ds";
 
 type Tab = "todo" | "mine" | "done";
 const won = (n: number | null) => (n == null ? "" : `${Math.round(n).toLocaleString("ko-KR")}원`);
-const when = (s: string | null) => (s ? new Date(s).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
+const when = (s: string | null) => whenText(s);
 const TONE: Record<Approval["status"], Tone> = { pending: "wait", approved: "done", rejected: "urgent", cancelled: "none", done: "none" };
 
 export default function ApprovalsInbox({ base = "/admin" }: { base?: string }) {

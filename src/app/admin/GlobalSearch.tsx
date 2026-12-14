@@ -66,7 +66,7 @@ export default function GlobalSearch({ open, onClose, menus }: { open: boolean; 
 
   const hits = useMemo(() => {
     const k = norm(q.trim());
-    const out: { title: string; rows: Hit[] }[] = [];
+    const out: { title: string; rows: Hit[]; total?: number }[] = [];
     const menuRows: Hit[] = menus
       .filter((m) => !k || norm(`${m.label}${m.desc ?? ""}`).includes(k))
       .map((m) => ({ key: `m-${m.href}-${m.label}`, label: m.label, sub: m.desc ?? "", href: m.href, external: m.external, section: (m.section as SectionKey) ?? (m.external ? "contract" : sectionOf(m.href)), icon: m.icon as IconName | undefined }));
@@ -74,7 +74,7 @@ export default function GlobalSearch({ open, onClose, menus }: { open: boolean; 
     if (!k || !data) return out;
     const pick = (title: string, list: Rec[], f: (r: Rec) => Hit | null) => {
       const rows = list.map(f).filter((x): x is Hit => Boolean(x));
-      if (rows.length) out.push({ title, rows: rows.slice(0, 6) });
+      if (rows.length) out.push({ title, rows: rows.slice(0, 6), total: rows.length });
     };
     pick("상담", data.leads, (r) => (norm([str(r.area), str(r.name), str(r.phone), str(r.memo)].join(" ")).includes(k) ? { key: `l-${r.id}`, label: str(r.area) || "상담", sub: [str(r.name), str(r.phone)].filter(Boolean).join(" · "), href: `/admin/leads/${r.id}`, section: "leads" } : null));
     pick("현장", data.sites, (r) => (norm([str(r.title), str(r.customer), str(r.crewName), str(r.contractNo)].join(" ")).includes(k) ? { key: `s-${r.id}`, label: str(r.title) || "현장", sub: [str(r.customer), str(r.crewName) && crewText(str(r.crewName))].filter(Boolean).join(" · "), href: `/admin/sites/${r.id}`, section: "sites" } : null));
@@ -108,7 +108,7 @@ export default function GlobalSearch({ open, onClose, menus }: { open: boolean; 
           )}
           {hits.map((g) => (
             <section key={g.title} className="grid gap-2">
-              <h2 className="px-1 text-[14px] font-bold text-[#4e5968]">{g.title} <span className="font-medium text-[#8b95a1]">{g.rows.length}</span></h2>
+              <h2 className="px-1 text-[14px] font-bold text-[#4e5968]">{g.title} <span className="font-medium text-[#8b95a1]">{g.total ?? g.rows.length}</span></h2>
               <ul className="divide-y divide-[#f2f4f6] overflow-hidden rounded-2xl bg-white">
                 {g.rows.map((h) => {
                   const inner = (
@@ -130,6 +130,7 @@ export default function GlobalSearch({ open, onClose, menus }: { open: boolean; 
                     </li>
                   );
                 })}
+                {(g.total ?? 0) > g.rows.length && <li className="px-4 py-3 text-[13px] text-[#8b95a1]">{(g.total ?? 0) - g.rows.length}건 더 있어요 · 한 단어를 더 넣으면 좁혀져요</li>}
               </ul>
             </section>
           ))}

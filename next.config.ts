@@ -19,6 +19,21 @@ const CSP = [
   "form-action 'self'",
 ].join("; ");
 
+// 관리 화면만: PC 두 화면 나란히(같은 사이트 안에서만 옆 칸에 띄움)와
+// 손님께 보내는 견적서 그림 글꼴(견적서 도구와 같은 IBM Plex Sans KR·Noto Serif KR, Google Fonts)을 허용한다.
+const ADMIN_CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "img-src 'self' blob: data: https://*.public.blob.vercel-storage.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "connect-src 'self'",
+  "frame-src 'self' https://www.youtube-nocookie.com",
+  "frame-ancestors 'self'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join("; ");
+
 const nextConfig: NextConfig = {
   images: {
     // 관리자가 업로드한 사진(Vercel Blob 공개 URL)을 next/image로 최적화해 표시하기 위함.
@@ -48,6 +63,14 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      // 뒤에 오는 같은 이름 헤더가 앞의 것을 덮는다(관리 화면만)
+      ...["/admin", "/admin/:path*", "/admin-demo", "/admin-demo/:path*"].map((source) => ({
+        source,
+        headers: [
+          { key: "Content-Security-Policy", value: ADMIN_CSP },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+        ],
+      })),
     ];
   },
 };

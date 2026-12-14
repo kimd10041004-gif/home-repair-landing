@@ -653,7 +653,7 @@ export default function DemoShell({ path, siteData }: { path: string[]; siteData
     <div className="admin-page min-h-screen bg-[#f2f4f6]">
       {/* eslint-disable-next-line @next/next/no-css-tags */}
       <link rel="stylesheet" href="/fonts/pretendard/pretendardvariable-dynamic-subset.css" precedence="default" />
-      <p className="bg-[#e85c2c] px-4 py-2 text-center text-sm font-bold text-white">예시 화면이에요 · 가짜 데이터라 눌러도 저장되지 않아요</p>
+      <p className="demo-chrome bg-[#e85c2c] px-4 py-2 text-center text-sm font-bold text-white">예시 화면이에요 · 가짜 데이터라 눌러도 저장되지 않아요</p>
       <DemoAsBar />
       <AdminNav path={adminPath} tabs={ready ? (asActor.root ? undefined : allowedTabs(asActor)) : undefined} staffName={ready && !asActor.root ? asActor.name : undefined} menus={demoMenus} />
       {screen ?? <p className="mx-auto max-w-2xl px-4 py-6 text-sm text-slate-500">불러오는 중...</p>}
@@ -669,7 +669,7 @@ function DemoAsBar() {
     setCur(demoAs().key);
   }, []);
   return (
-    <nav aria-label="보는 사람" className="flex items-center gap-1.5 overflow-x-auto bg-white px-3 py-2 text-[13px]">
+    <nav aria-label="보는 사람" className="demo-chrome flex items-center gap-1.5 overflow-x-auto bg-white px-3 py-2 text-[13px]">
       <span className="shrink-0 text-slate-500">보는 사람</span>
       {DEMO_AS.map((x) => (
         <a key={x.key} href={`?as=${x.key}`} className={`shrink-0 rounded-full px-3 py-1 font-semibold ${cur === x.key ? "bg-[#23392f] text-white" : "bg-slate-100 text-slate-600"}`}>{x.label}</a>

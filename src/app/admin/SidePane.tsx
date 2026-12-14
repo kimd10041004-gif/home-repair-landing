@@ -5,11 +5,14 @@
 // 오른쪽 화면은 같은 관리 화면을 메뉴 없이(embed=1) 띄운 것이라 로그인·권한이 그대로다.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "./ds";
+import { plainHref, useRecent } from "./recent";
 
 const EV = "admin:side";
 const KEY = "dada.side";
 const WKEY = "dada.sidew";
 const WIDTHS = [40, 50, 60] as const;
+const MIN_W = 28;
+const MAX_W = 70;
 
 /** 넓은 화면(1024px 이상)인지 */
 export const wideScreen = () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
@@ -54,6 +57,8 @@ export default function SidePane({ menus }: { menus: { label: string; href: stri
   const [w, setW] = useState<number>(50);
   const [title, setTitle] = useState("");
   const frame = useRef<HTMLIFrameElement>(null);
+  const recent = useRecent();
+  const [dragging, setDragging] = useState(false);
 
   const open = useCallback((h: string | null) => {
     setHref(h);
@@ -64,16 +69,23 @@ export default function SidePane({ menus }: { menus: { label: string; href: stri
   useEffect(() => {
     try {
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      const v = Number(localStorage.getItem(WKEY)); if (WIDTHS.includes(v as 40)) setW(v);
+      const v = Number(localStorage.getItem(WKEY)); if (v >= MIN_W && v <= MAX_W) setW(v);
       const s = sessionStorage.getItem(KEY); if (s && wideScreen()) setHref(s);
     } catch { /* 없으면 닫힌 채 */ }
     const on = (e: Event) => { const h = (e as CustomEvent<string>).detail; if (typeof h === "string" && h.startsWith("/admin")) open(h); };
     window.addEventListener(EV, on);
+    // 옆 칸 안 화면이 바뀌면(안에서 눌러 옮겨도) 제목을 알려 온다. 같은 사이트에서 온 것만 받는다
+    const onMsg = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin || e.source !== frame.current?.contentWindow) return;
+      const d = e.data as { type?: string; title?: unknown };
+      if (d?.type === "admin:side-title" && typeof d.title === "string") setTitle(d.title.slice(0, 80));
+    };
+    window.addEventListener("message", onMsg);
     // 화면이 좁아지면 접는다
     const mq = window.matchMedia("(min-width: 1024px)");
     const onMq = () => { if (!mq.matches) setHref(null); };
     mq.addEventListener("change", onMq);
-    return () => { window.removeEventListener(EV, on); mq.removeEventListener("change", onMq); };
+    return () => { window.removeEventListener(EV, on); window.removeEventListener("message", onMsg); mq.removeEventListener("change", onMq); };
   }, [open]);
 
   // 두 칸일 때 왼쪽 화면이 오른쪽 칸만큼 비켜 준다
@@ -87,19 +99,49 @@ export default function SidePane({ menus }: { menus: { label: string; href: stri
   if (!href) return null;
   const src = withEmbed(localHref(href));
   const current = () => { try { const l = frame.current?.contentWindow?.location; return l ? withoutEmbed(l.pathname + l.search) : localHref(href); } catch { return localHref(href); } };
-  const cycle = () => { const i = WIDTHS.indexOf(w as 40); const n = WIDTHS[(i + 1) % WIDTHS.length]; setW(n); try { localStorage.setItem(WKEY, String(n)); } catch { /* 괜찮음 */ } };
+  const saveW = (n: number) => { setW(n); try { localStorage.setItem(WKEY, String(n)); } catch { /* 괜찮음 */ } };
+  // 가운데 경계를 끌어 폭 바꾸기(끄는 동안은 화면 위에 덮개를 깔아 옆 칸이 마우스를 가로채지 않게)
+  const startDrag = (e: React.PointerEvent) => {
+    e.preventDefault();
+    setDragging(true);
+    let last = w;
+    const move = (ev: PointerEvent) => { last = Math.round(Math.min(MAX_W, Math.max(MIN_W, ((window.innerWidth - ev.clientX) / window.innerWidth) * 100))); setW(last); };
+    const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); setDragging(false); saveW(last); };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+  const nudge = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowLeft") { e.preventDefault(); saveW(Math.min(MAX_W, w + 5)); }
+    else if (e.key === "ArrowRight") { e.preventDefault(); saveW(Math.max(MIN_W, w - 5)); }
+  };
+  // 자리 바꾸기: 옆 칸 화면을 왼쪽(크게)으로, 지금 왼쪽 화면을 옆 칸으로
+  const swap = () => {
+    const c = current();
+    const left = plainHref(window.location.pathname, window.location.search);
+    open(left);
+    window.location.href = c;
+  };
+  const cycle = () => { const n = WIDTHS.find((x) => x > w + 1) ?? WIDTHS[0]; saveW(n); };
   const inside = menus.filter((m) => !m.external && m.href.startsWith("/admin"));
   return (
     <aside aria-label="옆 화면" className="fixed bottom-0 right-0 top-0 z-30 hidden flex-col border-l border-[#d1d6db] bg-[#f2f4f6] shadow-[-8px_0_24px_rgba(0,0,0,0.06)] lg:flex" style={{ width: `${w}vw` }}>
+      <div role="separator" aria-orientation="vertical" aria-label="옆 칸 폭 조절" aria-valuemin={MIN_W} aria-valuemax={MAX_W} aria-valuenow={w} tabIndex={0}
+        onPointerDown={startDrag} onKeyDown={nudge} onDoubleClick={() => saveW(50)} title="끌어서 폭 조절 · 두 번 누르면 반반"
+        className="group absolute -left-1.5 bottom-0 top-0 z-10 flex w-3 cursor-col-resize items-center justify-center outline-none">
+        <span className="h-12 w-1 rounded-full bg-[#c9ced4] transition-colors group-hover:bg-[#23392f] group-focus-visible:bg-[#23392f]" />
+      </div>
+      {dragging && <div className="fixed inset-0 z-50 cursor-col-resize" />}
       <div className="flex items-center gap-1.5 border-b border-[#e5e8eb] bg-white px-2.5 py-1.5">
         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#eef1f4] text-[#4e5968]"><Icon name="grid" size={16} /></span>
         <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-[#191f28]" title={title}>{title || "옆 화면"}</span>
         <label className="sr-only" htmlFor="side-go">옆 화면 바꾸기</label>
         <select id="side-go" value="" onChange={(e) => { if (e.target.value) open(e.target.value); }} className="h-9 max-w-[9rem] rounded-[10px] bg-[#f2f4f6] px-2 text-[13px] font-semibold text-[#4e5968]">
           <option value="">다른 화면…</option>
-          {inside.map((m) => <option key={m.href + m.label} value={m.href}>{m.label}</option>)}
+          {recent.length > 0 && <optgroup label="최근 본 화면">{recent.slice(0, 8).map((r) => <option key={"r" + r.href} value={r.href}>{r.title}</option>)}</optgroup>}
+          <optgroup label="메뉴">{inside.map((m) => <option key={m.href + m.label} value={m.href}>{m.label}</option>)}</optgroup>
         </select>
-        <button type="button" onClick={cycle} title="옆 칸 폭 바꾸기" className="h-9 rounded-[10px] px-2 text-[13px] font-semibold text-[#4e5968] hover:bg-[#f2f4f6]">{w}%</button>
+        <button type="button" onClick={cycle} title="옆 칸 폭 바꾸기(가운데 경계를 끌어도 돼요)" className="h-9 rounded-[10px] px-2 text-[13px] font-semibold text-[#4e5968] hover:bg-[#f2f4f6]">{w}%</button>
+        <button type="button" title="자리 바꾸기: 옆 칸 화면을 왼쪽으로" onClick={swap} className="grid h-9 w-9 place-items-center rounded-[10px] text-[#4e5968] hover:bg-[#f2f4f6]" aria-label="자리 바꾸기"><span aria-hidden className="text-[16px] font-bold leading-none">⇄</span></button>
         <button type="button" title="이 화면을 크게(왼쪽으로)" onClick={() => { const c = current(); open(null); window.location.href = c; }} className="h-9 rounded-[10px] px-2 text-[13px] font-semibold text-[#4e5968] hover:bg-[#f2f4f6]">크게 보기</button>
         <button type="button" title="새 창으로" onClick={() => window.open(current(), "_blank", "noopener")} className="grid h-9 w-9 place-items-center rounded-[10px] text-[#4e5968] hover:bg-[#f2f4f6]" aria-label="새 창으로"><Icon name="ext" size={16} /></button>
         <button type="button" onClick={() => open(null)} className="grid h-9 w-9 place-items-center rounded-[10px] text-[#4e5968] hover:bg-[#f2f4f6]" aria-label="옆 화면 닫기"><Icon name="close" size={18} /></button>

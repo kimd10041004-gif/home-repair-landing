@@ -7,6 +7,10 @@ import { activeTab, MAIN_TABS } from "./adminLinks";
 import { DialogHost, Icon, SECTIONS, sectionOf, type IconName } from "./ds";
 import GlobalSearch, { type MenuEntry } from "./GlobalSearch";
 import SidePane, { useEmbedded } from "./SidePane";
+import { plainHref, rememberVisit } from "./recent";
+
+/** 최근 본 화면에 남길 곳: 한 건을 여는 화면(목록·새로 쓰기·고치기는 빼고) */
+const DETAIL = /^\/admin\/(leads|sites|sales|staff|partners)\/[^/]+$|^\/admin\/docs\/[cq]\/[^/]+$/;
 
 /** 관리자 메뉴. 휴대폰은 아래 탭, PC는 위 메뉴. 위 막대는 지금 있는 구역의 색·이름과 '찾기' 버튼. */
 const TAB_SECTION: Record<string, keyof typeof SECTIONS> = {
@@ -26,6 +30,29 @@ export default function AdminNav({ path: pathProp, tabs, staffName, menus }: { p
     window.addEventListener("keydown", onKey);
     return () => { window.removeEventListener("admin:search", open); window.removeEventListener("keydown", onKey); };
   }, []);
+  // 한 건을 여는 화면이면 제목을 읽어 '최근 본 화면'에 남기고, 옆 칸 안이면 바깥에 제목을 알린다
+  useEffect(() => {
+    const href = plainHref(window.location.pathname, window.location.search);
+    const detail = DETAIL.test(href.split("?")[0]) && !/\/(new)$/.test(href.split("?")[0]);
+    const inFrame = window.self !== window.top;
+    if (!detail && !inFrame) return;
+    let done = false;
+    const tries = [300, 900, 2000, 4000].map((ms) => setTimeout(() => {
+      if (done) return;
+      const h = document.querySelector("main h1, h1")?.textContent?.trim() ?? "";
+      if (!h || /불러오는 중/.test(h)) return;
+      done = true;
+      if (detail) rememberVisit(href, h);
+      if (inFrame) { try { window.parent.postMessage({ type: "admin:side-title", title: h, href }, window.location.origin); } catch { /* 괜찮음 */ } }
+    }, ms));
+    return () => tries.forEach(clearTimeout);
+  }, [routePath]);
+  // 옆 칸 안이면 예시 화면 띠 등 겉치레를 숨긴다(globals.css의 html.admin-embed)
+  useEffect(() => {
+    if (!embedded) return;
+    document.documentElement.classList.add("admin-embed");
+    return () => document.documentElement.classList.remove("admin-embed");
+  }, [embedded]);
   if (path.startsWith("/admin/login") || path.startsWith("/admin/setup")) return null;
   // 옆 칸 안에 띄운 화면은 메뉴 없이(찾기는 Ctrl+K로 그대로)
   if (embedded) return <><GlobalSearch open={searching} onClose={() => setSearching(false)} menus={menus ?? MAIN_TABS.map((t) => ({ label: t.label, href: t.href }))} /><DialogHost /></>;
@@ -59,17 +86,17 @@ export default function AdminNav({ path: pathProp, tabs, staffName, menus }: { p
           <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full py-1 pl-2 pr-2.5 text-[14px] font-bold ${inNav ? "md:hidden" : extraOn ? "lg:hidden" : ""}`} style={{ background: here.tint, color: here.color }}>
             <Icon name={here.icon} size={16} /><span className="truncate">{here.label}</span>
           </span>
-          <span className="hidden truncate rounded-md bg-white px-2 py-0.5 text-[12px] font-semibold text-[#4e5968] ring-1 ring-[#e5e8eb] min-[400px]:inline">{staffName ?? "사장님"}</span>
+          <span className="nav-who hidden truncate rounded-md bg-white px-2 py-0.5 text-[12px] font-semibold text-[#4e5968] ring-1 ring-[#e5e8eb] min-[400px]:inline">{staffName ?? "사장님"}</span>
           <nav aria-label="관리자 메뉴" className="ml-auto hidden gap-1 md:flex">
             {[...shown.filter((t) => t.href !== "/admin/more").map((t) => ({ href: t.href as string, label: t.label as string, icon: t.icon as IconName, color: SECTIONS[TAB_SECTION[t.href] ?? "more"].color, active: !extraOn && on === t.href, pcOnly: false })),
               ...extra.map((x) => ({ href: x.href as string, label: x.label as string, icon: x.icon as IconName, color: SECTIONS[x.section].color, active: extraOn === x.href, pcOnly: true })),
               ...shown.filter((t) => t.href === "/admin/more").map((t) => ({ href: t.href as string, label: t.label as string, icon: t.icon as IconName, color: SECTIONS.more.color, active: !extraOn && on === t.href, pcOnly: false })),
             ].map((t) => (
-              <Link key={t.href} href={t.href} aria-current={t.active ? "page" : undefined} className={`${t.pcOnly ? "hidden lg:flex" : "flex"} min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold ${t.active ? "bg-white text-[#191f28] shadow-[0_1px_2px_rgba(0,0,0,0.06)]" : "text-[#4e5968] hover:bg-white/60"}`}><span style={{ color: t.color }}><Icon name={t.icon} size={17} /></span>{t.label}</Link>
+              <Link key={t.href} href={t.href} aria-current={t.active ? "page" : undefined} title={t.label} className={`${t.pcOnly ? "hidden lg:flex" : "flex"} min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold ${t.active ? "bg-white text-[#191f28] shadow-[0_1px_2px_rgba(0,0,0,0.06)]" : "text-[#4e5968] hover:bg-white/60"}`}><span style={{ color: t.color }}><Icon name={t.icon} size={17} /></span><span className="nav-lbl">{t.label}</span></Link>
             ))}
           </nav>
           <button type="button" onClick={() => setSearching(true)} aria-label="찾기: 메뉴·손님·현장·업체" className="ml-auto inline-flex h-11 items-center gap-1.5 rounded-full bg-white px-3.5 text-[14px] font-semibold text-[#4e5968] shadow-[0_1px_2px_rgba(0,0,0,0.06)] md:ml-2">
-            <Icon name="search" size={18} />찾기
+            <Icon name="search" size={18} />찾기<kbd className="nav-kbd ml-1 hidden rounded-md bg-[#f2f4f6] px-1.5 py-0.5 text-[11px] font-semibold text-[#8b95a1] lg:inline">Ctrl K</kbd>
           </button>
         </div>
       </header>

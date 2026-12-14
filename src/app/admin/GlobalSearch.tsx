@@ -9,6 +9,7 @@ import { crewText, Icon, SECTIONS, sectionOf, type IconName, type SectionKey } f
 import { STATUS_LABEL as PTN_STATUS } from "@/lib/ptnShared";
 import { useRouter } from "next/navigation";
 import { openSide, SideButton } from "./SidePane";
+import { clearRecent, useRecent } from "./recent";
 
 export type MenuEntry = { label: string; desc?: string; href: string; external?: boolean; icon?: string; section?: string };
 type Hit = { key: string; label: string; sub: string; href: string; external?: boolean; section: SectionKey; icon?: IconName };
@@ -25,6 +26,14 @@ async function getJson(url: string): Promise<unknown> {
 }
 
 type Rec = Record<string, unknown>;
+
+const KIND: [RegExp, string][] = [[/^\/admin\/leads\//, "상담"], [/^\/admin\/sites\//, "현장"], [/^\/admin\/sales\//, "영업"], [/^\/admin\/staff\//, "직원"], [/^\/admin\/partners\//, "업체"], [/^\/admin\/docs\/q\//, "견적서"], [/^\/admin\/docs\/c\//, "계약서"]];
+function recentSub(href: string, at: number): string {
+  const kind = KIND.find(([re]) => re.test(href))?.[1] ?? "";
+  const mins = Math.max(0, Math.round((Date.now() - at) / 60000));
+  const ago = mins < 1 ? "방금" : mins < 60 ? `${mins}분 전` : mins < 1440 ? `${Math.round(mins / 60)}시간 전` : `${Math.round(mins / 1440)}일 전`;
+  return [kind, ago].filter(Boolean).join(" · ");
+}
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
 export default function GlobalSearch({ open, onClose, menus }: { open: boolean; onClose: () => void; menus: MenuEntry[] }) {
@@ -35,6 +44,7 @@ export default function GlobalSearch({ open, onClose, menus }: { open: boolean; 
   const [loading, setLoading] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const has = (h: string) => menus.some((m) => m.href === h);
+  const recent = useRecent();
 
   useEffect(() => {
     if (!open) return;
@@ -75,7 +85,7 @@ export default function GlobalSearch({ open, onClose, menus }: { open: boolean; 
 
   const hits = useMemo(() => {
     const k = norm(q.trim());
-    const out: { title: string; rows: Hit[]; total?: number }[] = [];
+    const out: { title: string; rows: Hit[]; total?: number; clear?: boolean }[] = [];
     const menuRows: Hit[] = menus
       .filter((m) => !k || norm(`${m.label}${m.desc ?? ""}`).includes(k))
       .map((m) => ({ key: `m-${m.href}-${m.label}`, label: m.label, sub: m.desc ?? "", href: m.href, external: m.external, section: (m.section as SectionKey) ?? (m.external ? "contract" : sectionOf(m.href)), icon: m.icon as IconName | undefined }));
@@ -93,6 +103,11 @@ export default function GlobalSearch({ open, onClose, menus }: { open: boolean; 
     ];
     const actRows: Hit[] = acts.filter((a) => has(a.need) && (!k || norm(`${a.label}${a.sub}`).includes(k)))
       .map((a) => ({ key: `x-${a.href}`, label: a.label, sub: a.sub, href: a.href, section: a.section, icon: a.icon }));
+    // 최근 본 화면(이 기기에만 남김): 찾는 말이 없을 때 맨 위에. 지금 메뉴 권한으로 갈 수 있는 곳만
+    const allowed = (href: string) => menus.some((m) => !m.external && (href === m.href || href.startsWith(`${m.href.split("?")[0]}/`)));
+    const recentRows: Hit[] = (k ? [] : recent).filter((r) => allowed(r.href)).slice(0, 6)
+      .map((r) => ({ key: `r-${r.href}`, label: r.title, sub: recentSub(r.href, r.at), href: r.href, section: sectionOf(r.href), icon: r.href.startsWith("/admin/docs/q/") ? "doc" : r.href.startsWith("/admin/docs/c/") ? "pen" : undefined }));
+    if (recentRows.length) out.push({ title: "최근 본 화면", rows: recentRows, clear: true });
     if (actRows.length) out.push({ title: "자주 하는 일", rows: actRows });
     if (menuRows.length) out.push({ title: "메뉴", rows: menuRows });
     if (!k || !data) return out;
@@ -108,7 +123,7 @@ export default function GlobalSearch({ open, onClose, menus }: { open: boolean; 
     pick("직원", data.people, (r) => (norm([str(r.name), str(r.phone), str(r.login)].join(" ")).includes(k) ? { key: `u-${r.id}`, label: str(r.name) || "직원", sub: [str(r.login), str(r.phone)].filter(Boolean).join(" · "), href: `/admin/staff/${r.id}`, section: "staff" } : null));
     pick("영업", data.sales, (r) => (norm([str(r.name), str(r.contact_name), str(r.phone), str(r.region)].join(" ")).includes(k) ? { key: `a-${r.id}`, label: str(r.name), sub: [str(r.contact_name), str(r.region)].filter(Boolean).join(" · "), href: `/admin/sales/${r.id}`, section: "sales" } : null));
     return out;
-  }, [q, data, menus]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [q, data, menus, recent]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const flat = hits.flatMap((g) => g.rows);
   // 찾는 말이 바뀌면 첫 줄부터
@@ -150,7 +165,10 @@ export default function GlobalSearch({ open, onClose, menus }: { open: boolean; 
           )}
           {hits.map((g) => (
             <section key={g.title} className="grid gap-2">
-              <h2 className="px-1 text-[14px] font-bold text-[#4e5968]">{g.title} <span className="font-medium text-[#8b95a1]">{g.total ?? g.rows.length}</span></h2>
+              <div className="flex items-center justify-between px-1">
+                <h2 className="text-[14px] font-bold text-[#4e5968]">{g.title} <span className="font-medium text-[#8b95a1]">{g.total ?? g.rows.length}</span></h2>
+                {g.clear && <button type="button" onClick={clearRecent} className="rounded-md px-2 py-1 text-[13px] font-semibold text-[#8b95a1] hover:bg-white">지우기</button>}
+              </div>
               <ul className="divide-y divide-[#f2f4f6] overflow-hidden rounded-2xl bg-white">
                 {g.rows.map((h) => {
                   const idx = flat.indexOf(h);

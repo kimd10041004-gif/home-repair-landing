@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { FieldLogSummary } from "@/lib/fieldLog";
-import { AddButton, crewText, Empty, FilterChips, Group, Notice, Page, PageHead, Row, SearchBox, Sheet, Skeleton, btnBlock, ghost, input, label, type ChipTone } from "../ds";
+import { crewHas } from "@/lib/orgShared";
+import { AddButton, Chip, crewText, Empty, FilterChips, Group, ListLayout, MiniChips, Notice, Page, PageHead, Row, SearchBox, Sheet, Skeleton, btnBlock, ghost, input, label, type ChipTone } from "../ds";
 
 const STATUS_CHIP: Record<string, ChipTone> = { scheduled: "warn", working: "accent", done: "neutral" };
 
@@ -25,7 +26,7 @@ const TABS: { id: string; label: string; match: (s: FieldLogSummary["status"]) =
   { id: "all", label: "전체", match: () => true },
 ];
 
-export default function SitesList({ canAdd = true }: { canAdd?: boolean }) {
+export default function SitesList({ canAdd = true, crew = null, linked = false }: { canAdd?: boolean; /** 팀장: 계약서 앱 일정의 내 이름 */ crew?: string | null; linked?: boolean }) {
   const router = useRouter();
   const [logs, setLogs] = useState<FieldLogSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -37,9 +38,13 @@ export default function SitesList({ canAdd = true }: { canAdd?: boolean }) {
   const [tab, setTab] = useState(() => (TABS.some((t) => t.id === params.get("tab")) ? (params.get("tab") as string) : "open"));
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(() => canAdd && params.get("new") === "1");
+  // 팀장은 처음부터 '내 현장'만(모두 보기로 바꿀 수 있음)
+  const [who, setWho] = useState<"mine" | "all">(() => (crew && params.get("mine") !== "0" ? "mine" : "all"));
+  const isMine = (l: FieldLogSummary) => Boolean(crew) && crewHas(l.crewName, crew);
   const t = TABS.find((x) => x.id === tab)!;
   const todayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
-  const shown = useMemo(() => (logs ?? []).filter((l) => t.match(l.status)).filter((l) => !q.trim() || [l.title, l.customer, l.crewName ?? "", l.contractNo ?? ""].some((v) => v.includes(q.trim()))), [logs, t, q]);
+  const pool = useMemo(() => (logs ?? []).filter((l) => who === "all" || isMine(l)), [logs, who, crew]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = useMemo(() => pool.filter((l) => t.match(l.status)).filter((l) => !q.trim() || [l.title, l.customer, l.crewName ?? "", l.contractNo ?? ""].some((v) => v.includes(q.trim()))), [pool, t, q]);
 
   useEffect(() => {
     fetch("/api/admin/sites")
@@ -73,14 +78,14 @@ export default function SitesList({ canAdd = true }: { canAdd?: boolean }) {
     }
   }
 
-  const count = (id: string) => (logs ?? []).filter((l) => TABS.find((x) => x.id === id)!.match(l.status)).length;
+  const count = (id: string) => pool.filter((l) => TABS.find((x) => x.id === id)!.match(l.status)).length;
   const late = (l: FieldLogSummary) => l.status !== "done" && Boolean(l.endDate) && (l.endDate as string) < todayKey;
   const lateCount = (logs ?? []).filter(late).length;
   const noCrew = (logs ?? []).filter((l) => l.status !== "done" && !l.crewName).length;
   const range = (l: FieldLogSummary) => siteRange(l.startDate, l.endDate);
 
   return (
-    <Page>
+    <Page wide>
       <PageHead section="sites"
         title="현장"
         sub={logs ? [`진행 중 ${count("open")}곳`, lateCount ? `예정일 지남 ${lateCount}` : "", noCrew ? `팀장 미정 ${noCrew}` : ""].filter(Boolean).join(" · ") : "계약한 현장마다 일지를 만들고 고객님께 소식을 보내요"}
@@ -107,14 +112,18 @@ export default function SitesList({ canAdd = true }: { canAdd?: boolean }) {
         {error && adding && <Notice tone="danger">{error}</Notice>}
       </Sheet>
 
-      <div className="grid gap-3">
+      <ListLayout side={<>
         <SearchBox value={q} onChange={setQ} placeholder="공사명·고객·팀장으로 찾기" label="현장 찾기" />
+        {crew && <MiniChips label="보기" value={who} onChange={setWho} items={[{ key: "mine", label: `내 현장 ${(logs ?? []).filter(isMine).length}` }, { key: "all", label: "우리 팀 모두" }]} />}
         <FilterChips label="현장 단계" value={tab} onChange={setTab} items={TABS.map((x) => ({ key: x.id, label: x.label, count: logs ? count(x.id) : undefined }))} />
-      </div>
+        {crew && !linked && who === "mine" && (
+          <Notice>계약서 앱 팀장 이름이 아직 연결되지 않아 직원 이름 &apos;{crew}&apos;(으)로 찾고 있어요. 계약서 앱에 다른 이름으로 적혀 있으면 안 보여요. 사장님께 &apos;직원 › 팀장 이름 연결&apos;을 부탁해 주세요.</Notice>
+        )}
+      </>}>
 
       {error && !adding && <Notice tone="danger">{error}</Notice>}
       {!logs && !error && <Skeleton rows={4} />}
-      {logs && shown.length === 0 && <Empty title={logs.length === 0 ? "아직 만든 현장이 없어요" : "해당하는 현장이 없어요"} text={logs.length === 0 && canAdd ? "오른쪽 위 '새 현장'을 눌러 시작해요" : undefined} />}
+      {logs && shown.length === 0 && <Empty title={logs.length === 0 ? "아직 만든 현장이 없어요" : who === "mine" && pool.length === 0 ? "내 이름이 적힌 현장이 없어요" : "해당하는 현장이 없어요"} text={logs.length === 0 && canAdd ? "오른쪽 위 '새 현장'을 눌러 시작해요" : who === "mine" && pool.length === 0 ? "'우리 팀 모두'를 누르면 팀 현장이 다 보여요" : undefined} />}
       {shown.length > 0 && (
         <Group>
           {shown.map((l) => {
@@ -124,12 +133,14 @@ export default function SitesList({ canAdd = true }: { canAdd?: boolean }) {
                 chip={{ text: STATUS[l.status], tone: STATUS_CHIP[l.status] }}
                 title={l.title}
                 sub={<>{l.customer || "고객 이름 없음"} · {range(l)}{late(l) ? <b className="font-semibold text-[#d22030]"> · 예정일 지남</b> : null}</>}
+                right={who === "all" && isMine(l) ? <Chip tone="accent">내 현장</Chip> : undefined}
                 meta={<>{l.crewName ? crewText(l.crewName) : <b className="font-semibold text-[#d22030]">팀장 미정</b>} · 공정 {ck.filter((c) => c.done).length}/{ck.length} · 현장 소식 {l.entryCount}개</>}
               />
             );
           })}
         </Group>
       )}
+      </ListLayout>
     </Page>
   );
 }

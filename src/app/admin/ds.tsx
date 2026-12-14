@@ -134,6 +134,19 @@ export function Page({ children, narrow, wide }: { children: React.ReactNode; na
   return <div className={`mx-auto grid ${narrow ? "max-w-lg" : wide ? "max-w-2xl lg:max-w-5xl" : "max-w-2xl"} gap-6 px-4 pb-32 pt-5 text-[#191f28]`}>{children}</div>;
 }
 
+/** PC에서 두 칸으로 넓게 쓰는 목록 화면(위 막대 폭도 이것에 맞춘다) */
+export const WIDE_SECTIONS = ["today", "leads", "sales", "sites", "schedule", "partners"] as const;
+
+/** 목록 화면 PC 배치: 왼쪽(찾기·거르기·요약, 스크롤해도 붙어 있음) / 오른쪽(목록). 휴대폰은 위아래 한 줄. */
+export function ListLayout({ side, children }: { side: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start lg:gap-8">
+      <aside className="grid min-w-0 gap-3 lg:sticky lg:top-[72px]">{side}</aside>
+      <div className="grid min-w-0 gap-6">{children}</div>
+    </div>
+  );
+}
+
 /** 화면 머리: (뒤로) · 구역 표시 · 큰 제목 · 회색 한 줄 · 오른쪽 작은 버튼.
  *  버튼 강조색은 진녹 하나. 어느 메뉴인지는 구역 색·아이콘으로: 목록 화면은 큰 제목 옆 아이콘 타일, 상세 화면은 '‹ 구역' 색 칩. */
 export function PageHead({ title, sub, back, right, eyebrow, section, badge }: { title: React.ReactNode; sub?: React.ReactNode; back?: { href: string; label: string }; right?: React.ReactNode; eyebrow?: React.ReactNode; section?: SectionKey; badge?: boolean }) {
@@ -244,7 +257,7 @@ export function Segmented<T extends string>({ items, value, onChange, label }: {
 /** 걸러 보기 칩(5개 이상이면 옆으로 넘김). 고른 칩은 진녹 */
 export function FilterChips<T extends string>({ items, value, onChange, label }: { items: { key: T; label: string; count?: number; hot?: boolean }[]; value: T; onChange: (k: T) => void; label: string }) {
   return (
-    <div role="tablist" aria-label={label} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] [mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]">
+    <div role="tablist" aria-label={label} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] [mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)] lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0 lg:[mask-image:none]">
       {items.map((t) => {
         const on = value === t.key;
         return (

@@ -45,7 +45,7 @@ export async function orgRpc(fn: `oa_${string}`, args: Record<string, unknown>, 
   }
 }
 
-type MeRow = { ok?: boolean; error?: string; ver?: number; person?: { name: string; members: { company: string; branch: string | null; team: string | null; role: string }[] }; roles?: Record<string, { name: string; perms: Perms }> };
+type MeRow = { ok?: boolean; error?: string; ver?: number; person?: { name: string; appName?: string | null; members: { company: string; branch: string | null; team: string | null; role: string }[] }; roles?: Record<string, { name: string; perms: Perms }> };
 
 /** DB의 oa_me 답을 세션에 담을 사본으로 줄인다 */
 export function toSnap(me: MeRow): ActorSnap | null {
@@ -53,7 +53,7 @@ export function toSnap(me: MeRow): ActorSnap | null {
   const m: MemberSnap[] = me.person.members.map((x) => ({ c: x.company, b: x.branch, t: x.team, r: x.role }));
   const r: Record<string, Perms> = {};
   for (const [id, role] of Object.entries(me.roles ?? {})) r[id] = role.perms;
-  return { n: me.person.name, m, r };
+  return { n: me.person.name, m, r, an: me.person.appName ?? null };
 }
 
 /** 직원 세션 사본 새로 받기. 막혔거나 세션 번호가 다르면 { gone: true } */

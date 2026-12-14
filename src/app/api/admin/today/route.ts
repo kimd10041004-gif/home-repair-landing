@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { actorOf } from "@/lib/actor";
 import { canSeeLead, maskLead } from "@/lib/leadAccess";
 import { canSeeSite, maskSite, siteCtx } from "@/lib/siteAccess";
-import { appRoleOf, canAt, DEFAULT_BRANCH, DEFAULT_COMPANY, hasAny } from "@/lib/orgShared";
+import { appRoleOf, canAt, DEFAULT_BRANCH, DEFAULT_COMPANY, hasAny, myCrewName } from "@/lib/orgShared";
 import { orgRpc } from "@/lib/orgApi";
 import { actorArg } from "@/lib/actor";
 import type { TodaySales } from "@/lib/todayShared";
@@ -64,10 +64,16 @@ export async function GET(req: NextRequest) {
     }),
   ]);
   // 영업: 오늘까지 연락할 곳(연락 거절·거래 시작·거절 빼고). 승인: 내가 승인할 것, 내 요청 중 기다리는 것.
-  const [sales, appr] = await Promise.all([
+  // 팀장 이름 연결: 직원을 고칠 수 있는 사람에게만(연결 안 된 현장 직원이 있으면 할 일 한 줄)
+  const seeLink = a.root || hasAny(a, "staff.edit");
+  const [sales, appr, roster] = await Promise.all([
     seeSales ? orgRpc("oa_sales_list", { p_actor: actorArg(a), p_filter: {} }) : Promise.resolve({ ok: true, items: [] }),
     orgRpc("oa_approval_list", { p_actor: actorArg(a), p_filter: { open: true } }),
+    seeLink ? orgRpc("oa_app_roster", { p_actor: actorArg(a) }) : Promise.resolve({ ok: true, roster: [], unlinked: [] }),
   ]);
+  const rosterFree = ((roster.roster as { linked: unknown }[]) ?? []).filter((r) => !r.linked).length;
+  const appLink = roster.ok && rosterFree ? ((roster.unlinked as { id: string; name: string }[]) ?? []) : [];
+  const addSite = canAt(a, "site.edit", { ...home });
   if (seeSales && !sales.ok) errors.push("sales");
   const salesDue: TodaySales[] = ((sales.items as (TodaySales & { dnc: boolean })[]) ?? [])
     .filter((x) => !x.dnc && x.next_at && x.next_at <= today && !["won", "refused", "paused"].includes(x.status))
@@ -109,14 +115,18 @@ export async function GET(req: NextRequest) {
     me: {
       root: a.root,
       name: a.name,
+      crew: myCrewName(a),
+      linked: !a.root && Boolean(a.appName),
+      leader: !a.root && seeSites && !addSite,
       can: {
-        leads: seeLeads, addLead: hasAny(a, "inq.edit"), sites: seeSites, addSite: canAt(a, "site.edit", { ...home }), sched: seeSched,
+        leads: seeLeads, addLead: hasAny(a, "inq.edit"), sites: seeSites, addSite, sched: seeSched,
         ptn: seePtn, sales: seeSales, addSales: hasAny(a, "sales.edit"), contractApp: a.root || appRoleOf(a) !== null, quote: a.root || appRoleOf(a) === "manager",
       },
     },
     sales: salesDue,
     approvals: items.filter((x) => x.canDecide).length,
     myRequests: items.filter((x) => x.mine && x.status === "pending").length,
+    appLink,
   };
   return NextResponse.json(data, { headers: { "Cache-Control": "no-store" } });
 }

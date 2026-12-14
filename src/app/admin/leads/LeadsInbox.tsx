@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LEAD_SOURCE_LABEL, LEAD_SOURCES, LEAD_STAGE_LABEL, leadSubStatus, leadSource, type Lead, type LeadSource, type LeadStatus } from "@/lib/leadShared";
 import { manwon } from "@/lib/pricing";
-import { AddButton, Empty, FilterChips, Group, Icon, MiniChips, Notice, Page, PageHead, Row, SearchBox, Sheet, Skeleton, btn, ghost, input as dsInput, label as dsLabel, textarea, type ChipTone, fmtPhone, phoneOk, shortDate } from "../ds";
+import { AddButton, Empty, FilterChips, Group, Icon, ListLayout, MiniChips, Notice, Page, PageHead, Row, SearchBox, Sheet, Skeleton, btn, ghost, input as dsInput, label as dsLabel, textarea, type ChipTone, fmtPhone, phoneOk, shortDate } from "../ds";
 
 /** 탭 순서 = 상담 흐름 순서. 관리자 홈 흐름 막대의 링크(?tab=)와 이름을 맞춘다. */
 const TABS: { id: string; label: string; match: (s: LeadStatus) => boolean }[] = [
@@ -167,7 +167,7 @@ export default function LeadsInbox({ base = "/admin" }: { base?: string }) {
   const multi = Boolean(staff && staff.people.length > 1);
 
   return (
-    <Page>
+    <Page wide>
       <PageHead section="leads"
         title="상담"
         sub={leads ? (newCount ? <>진행 중 {openCount}건 · <b className="font-semibold text-[#d22030]">새 문의 {newCount}건</b></> : `진행 중 ${openCount}건 · 새 문의 없음`) : "홈페이지 신청과 직접 넣은 문의가 함께 모여요"}
@@ -181,7 +181,7 @@ export default function LeadsInbox({ base = "/admin" }: { base?: string }) {
         <ManualForm onCancel={() => setAdding(false)} onDone={(id) => router.push(`${base}/leads/${id}`)} />
       </Sheet>
 
-      <div className="grid gap-3">
+      <ListLayout side={<>
         <SearchBox value={q} onChange={setQ} placeholder="지역·이름·전화번호·메모로 찾기" label="상담 찾기" />
         <FilterChips label="상담 단계" value={tab} onChange={setTab}
           items={TABS.map((x) => ({ key: x.id, label: x.label, count: leads ? count(x.id) : undefined, hot: x.id === "new" }))} />
@@ -189,7 +189,7 @@ export default function LeadsInbox({ base = "/admin" }: { base?: string }) {
           <MiniChips label="담당" value={owner} onChange={setOwner}
             items={[{ key: "all", label: "모두" }, { key: "me", label: "나" }, { key: "none", label: "담당 없음" }]} />
         )}
-      </div>
+      </>}>
 
       {error && <Notice tone="danger">{error}</Notice>}
       {!leads && !error && <Skeleton rows={5} />}
@@ -210,6 +210,7 @@ export default function LeadsInbox({ base = "/admin" }: { base?: string }) {
           })}
         </Group>
       )}
+      </ListLayout>
     </Page>
   );
 }

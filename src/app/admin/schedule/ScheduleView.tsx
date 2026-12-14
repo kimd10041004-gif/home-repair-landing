@@ -1,6 +1,7 @@
 import { shortDate, type FieldLogSummary } from "@/lib/fieldLog";
 import { siteTextOn } from "@/lib/todayShared";
-import { Chip, Group, Notice, Page, PageHead, Row } from "../ds";
+import { crewHas } from "@/lib/orgShared";
+import { Chip, crewText, Group, ListLayout, Notice, Page, PageHead, Row } from "../ds";
 
 const DAYS = 14;
 
@@ -13,12 +14,16 @@ function addDays(ymd: string, n: number): string {
 type DayRow = { log: FieldLogSummary; text: string };
 
 /** 2주 일정 화면. 서버 페이지와 예시 화면이 같이 쓴다. */
-export default function ScheduleView({ logs, today, failed }: { logs: FieldLogSummary[]; today: string; failed?: boolean }) {
+const WD = ["일", "월", "화", "수", "목", "금", "토"];
+const weekday = (ymd: string) => WD[new Date(`${ymd}T12:00:00+09:00`).getUTCDay()];
+
+export default function ScheduleView({ logs, today, failed, crew }: { logs: FieldLogSummary[]; today: string; failed?: boolean; /** 팀장: 계약서 앱 일정의 내 이름. 내 현장을 먼저 */ crew?: string | null }) {
+  const mine = (l: FieldLogSummary) => Boolean(crew) && crewHas(l.crewName, crew ?? null);
   const days = Array.from({ length: DAYS }, (_, i) => addDays(today, i));
   const overdue = logs.filter((l) => l.status !== "done" && l.endDate && l.endDate < today);
   const noCrew = logs.filter((l) => l.status !== "done" && !l.crewName);
 
-  const plan = days.map((day) => ({ day, rows: logs.map((log) => ({ log, text: siteTextOn(day, log) })).filter((r): r is DayRow => Boolean(r.text)) }));
+  const plan = days.map((day) => ({ day, rows: logs.map((log) => ({ log, text: siteTextOn(day, log) })).filter((r): r is DayRow => Boolean(r.text)).sort((a, b) => Number(mine(b.log)) - Number(mine(a.log))) }));
   const busyDays = plan.filter((d) => d.rows.length).length;
   // 빈 날은 한 줄로 묶는다(오늘은 늘 따로)
   const blocks: ({ kind: "day"; day: string; rows: DayRow[] } | { kind: "gap"; from: string; to: string })[] = [];
@@ -32,9 +37,29 @@ export default function ScheduleView({ logs, today, failed }: { logs: FieldLogSu
   }
 
   return (
-    <Page>
+    <Page wide>
       <PageHead section="schedule" title="일정" sub={`오늘부터 2주 · 현장 있는 날 ${busyDays}일`} />
       {failed && <Notice tone="danger">현장 목록을 불러오지 못했어요. 잠시 후 새로고침해 주세요.</Notice>}
+
+      <ListLayout side={<>
+      {/* 2주 한눈에: 칸을 누르면 그날로 */}
+      <section aria-label="2주 한눈에" className="grid gap-2 rounded-2xl bg-white p-3">
+        <ol className="grid grid-cols-7 gap-1">
+          {plan.map((d) => {
+            const n = d.rows.length;
+            const my = d.rows.some((r) => mine(r.log));
+            const cell = (
+              <span className={`flex h-14 flex-col items-center justify-center rounded-xl ${d.day === today ? "ring-2 ring-[#23392f]" : ""} ${n ? "bg-[#eef3ff]" : ""}`}>
+                <span className={`text-[11px] font-semibold ${["토", "일"].includes(weekday(d.day)) ? "text-[#d22030]" : "text-[#8b95a1]"}`}>{weekday(d.day)}</span>
+                <span className="text-[14px] font-bold tabular-nums text-[#191f28]">{Number(d.day.slice(8, 10))}</span>
+                <span className={`text-[11px] font-semibold tabular-nums ${n ? (my ? "text-[#23392f]" : "text-[#3a5bd9]") : "text-transparent"}`}>{n ? `${n}곳` : "·"}</span>
+              </span>
+            );
+            return <li key={d.day}>{n || d.day === today ? <a href={`#d-${d.day}`} aria-label={`${shortDate(d.day)} 현장 ${n}곳`} className="block active:opacity-70">{cell}</a> : cell}</li>;
+          })}
+        </ol>
+        <p className="px-1 text-[12px] text-[#8b95a1]">{crew ? "초록 숫자는 내 현장이 있는 날이에요. " : ""}칸을 누르면 그날로 가요.</p>
+      </section>
 
       {(overdue.length > 0 || noCrew.length > 0) && (
         <Group title="먼저 볼 것">
@@ -42,22 +67,24 @@ export default function ScheduleView({ logs, today, failed }: { logs: FieldLogSu
           {noCrew.map((l) => <Row key={`c-${l.id}`} tone="wait" title={l.title} sub="팀장이 정해지지 않았어요" href={`/admin/sites/${l.id}`} />)}
         </Group>
       )}
+      </>}>
 
       {blocks.map((b) => b.kind === "gap"
         ? <p key={`g-${b.from}`} className="-my-3 px-1 text-[13px] text-[#b0b8c1]">{b.from === b.to ? shortDate(b.from) : `${shortDate(b.from)} ~ ${shortDate(b.to)}`} · 일정 없음</p>
         : (
-          <Group key={b.day} title={<span className={b.day === today ? "text-[#23392f]" : undefined}>{shortDate(b.day)}{b.day === today ? " · 오늘" : ""}</span>}
+          <Group key={b.day} id={`d-${b.day}`} title={<span className={b.day === today ? "text-[#23392f]" : undefined}>{shortDate(b.day)}{b.day === today ? " · 오늘" : ""}</span>}
             aside={<span className="text-[13px] font-medium text-[#8b95a1]">{b.rows.length ? `현장 ${b.rows.length}곳` : "일정 없음"}</span>}>
             {b.rows.length === 0 ? <Row title={<span className="font-medium text-[#8b95a1]">오늘은 잡힌 현장이 없어요</span>} />
               : b.rows.map(({ log, text }) => {
                 const ck = log.checklist ?? [];
                 return (
                   <Row key={log.id} title={log.title} sub={text} meta={`공정 ${ck.filter((c) => c.done).length}/${ck.length}`} href={`/admin/sites/${log.id}`}
-                    right={log.crewName ? <span className="text-[14px] font-medium text-[#4e5968]">{log.crewName} 팀장</span> : <Chip tone="danger">팀장 미정</Chip>} />
+                    right={mine(log) ? <Chip tone="accent">내 현장</Chip> : log.crewName ? <span className="text-[14px] font-medium text-[#4e5968]">{crewText(log.crewName)}</span> : <Chip tone="danger">팀장 미정</Chip>} />
                 );
               })}
           </Group>
         ))}
+      </ListLayout>
     </Page>
   );
 }

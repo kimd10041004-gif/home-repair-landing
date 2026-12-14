@@ -46,10 +46,10 @@ export type Perms = Record<string, Scope>;
 
 /** 세션에 담는 소속 한 줄(짧은 이름: 쿠키 크기) */
 export type MemberSnap = { c: string; b: string | null; t: string | null; r: string };
-export type ActorSnap = { n: string; m: MemberSnap[]; r: Record<string, Perms> };
+export type ActorSnap = { n: string; m: MemberSnap[]; r: Record<string, Perms>; an?: string | null };
 
 /** 로그인한 사람. root는 사장님(모든 권한). */
-export type Actor = { root: true; id: "p-root"; name: string } | { root: false; id: string; name: string; m: MemberSnap[]; r: Record<string, Perms> };
+export type Actor = { root: true; id: "p-root"; name: string } | { root: false; id: string; name: string; m: MemberSnap[]; r: Record<string, Perms>; appName?: string | null };
 export const ROOT_ACTOR: Actor = { root: true, id: "p-root", name: "사장님" };
 
 /** 일 하나가 어디에 속하는지. owner는 맡은 사람(person id). */
@@ -289,4 +289,13 @@ export function appRoleOf(actor: Actor): AppRole {
     for (const [k, v] of Object.entries(actor.r[m.r] ?? {})) if (!merged[k] || order.indexOf(v) > order.indexOf(merged[k])) merged[k] = v;
   }
   return contractAppRole(merged);
+}
+
+/** 계약서 앱 일정에 적히는 '내 이름'(팀장 이름 연결이 있으면 그 이름, 없으면 직원 이름). 사장님은 없음. */
+export const myCrewName = (a: Actor): string | null => (a.root ? null : (a.appName || a.name || "").trim() || null);
+/** 현장 담당 칸(쉼표·공백으로 여러 명일 수 있음)에 그 이름이 들어 있는지 */
+export function crewHas(crew: string | undefined | null, name: string | null): boolean {
+  if (!crew || !name) return false;
+  if (crew.trim() === name) return true;
+  return crew.split(/[,·/\s]+/).map((x) => x.trim()).filter(Boolean).includes(name);
 }

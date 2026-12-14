@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { activeTab, MAIN_TABS } from "./adminLinks";
-import { DialogHost, Icon, SECTIONS, sectionOf, type IconName } from "./ds";
+import { DialogHost, Icon, SECTIONS, sectionOf, WIDE_SECTIONS, type IconName } from "./ds";
 import GlobalSearch, { type MenuEntry } from "./GlobalSearch";
 
 /** 관리자 메뉴. 휴대폰은 아래 탭, PC는 위 메뉴. 위 막대는 지금 있는 구역의 색·이름과 '찾기' 버튼. */
@@ -30,15 +30,15 @@ export default function AdminNav({ path: pathProp, tabs, staffName, menus }: { p
   const here = SECTIONS[sectionOf(path)];
   // 목록 화면(큰 제목이 구역 이름)에서만 처음에 숨긴다. 상세 화면은 제목이 사람·현장 이름이라 늘 보인다
   const topLevel = path.replace(/^\/admin-demo/, "/admin").split("/").filter(Boolean).length <= 2;
-  // 오늘은 PC에서 두 줄로 넓게 쓴다(위 막대 폭도 맞춘다)
-  const wide = topLevel && sectionOf(path) === "today";
+  // 오늘·상담·영업·현장·일정·업체 목록은 PC에서 두 칸으로 넓게 쓴다(위 막대 폭도 맞춘다)
+  const wide = topLevel && (WIDE_SECTIONS as readonly string[]).includes(sectionOf(path));
   const menuList: MenuEntry[] = menus ?? shown.map((t) => ({ label: t.label, href: t.href }));
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-[#e5e8eb]/70 bg-[#f2f4f6]/90 backdrop-blur-md">
         <div className={`mx-auto flex max-w-2xl ${wide ? "lg:max-w-5xl" : ""} items-center gap-2 px-4 py-1.5`}>
           <Link href="/admin" aria-label="다다 관리 처음으로" className="flex min-h-11 items-center gap-2">
-            <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#23392f] text-[11px] font-black text-white">DA</span>
+            <span className="grid h-8 w-9 place-items-center rounded-lg bg-[#23392f] text-[12px] font-black tracking-[-0.04em] text-white">다다</span>
           </Link>
           {/* 목록 화면에서 큰 제목이 위로 지나가면 구역 이름. 상세 화면은 '‹ 뒤로'가 있어 비워 둔다 */}
           {/* 지금 있는 메뉴: 그 구역 색 칩(아이콘 + 이름). 늘 보인다 */}

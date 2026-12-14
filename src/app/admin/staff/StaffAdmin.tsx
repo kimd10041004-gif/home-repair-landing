@@ -8,7 +8,7 @@ import { APP_ROLE_TEXT, COMPANY_KIND_LABEL, contractAppRole, LOG_LABEL, type Com
 import { Empty, Group, PageHead, Row, Segmented, Sheet } from "../partners/ui";
 import { btn, btnBlock, ghost, input, label } from "../partners/parts";
 import { call, errText, PermMatrix, PersonForm, personTone, roleSummary, SetupLinkView, useNames, useOrg, type PersonDraft } from "./shared";
-import { AddButton, Page, Skeleton } from "../ds";
+import { AddButton, Page, Skeleton, toast } from "../ds";
 
 type Tab = "people" | "roles" | "org" | "log";
 const TABS: { key: Tab; label: string }[] = [
@@ -71,18 +71,31 @@ function PeopleTab({ d, base, api, reload, addSignal }: { d: OrgData; base: stri
     setAdding(true);
   }
   // 계약서 앱 인원표 연결 현황(팀장 이름 ↔ 직원 계정)
-  const [roster, setRoster] = useState<{ name: string; linked: { id: string; name: string } | null }[] | null>(null);
+  type RosterAns = { roster: { name: string; role?: string; linked: { id: string; name: string } | null }[]; unlinked?: { id: string; name: string }[] };
+  const [roster, setRoster] = useState<RosterAns | null>(null);
   const [rmsg, setRmsg] = useState<string | null>(null);
-  useEffect(() => { call<{ roster: { name: string; linked: { id: string; name: string } | null }[] }>(`${api}/app`, "GET").then((r) => setRoster(r.roster ?? [])).catch(() => setRoster(null)); }, [api]);
+  const [picking, setPicking] = useState<{ id: string; name: string } | null>(null);
+  const loadRoster = () => call<RosterAns>(`${api}/app`, "GET").then(setRoster).catch(() => setRoster(null));
+  useEffect(() => { void loadRoster(); }, [api]); // eslint-disable-line react-hooks/exhaustive-deps
   async function autoLink() {
     setRmsg(null);
     try {
       const r = await call<{ linked: number }>(`${api}/app`, "POST", { action: "auto" });
-      setRmsg(r.linked ? `${r.linked}명을 이름이 같은 팀장 이름에 연결했어요.` : "이름이 똑같이 하나만 맞는 사람이 없어요. 직원을 눌러 직접 골라 주세요.");
-      const rr = await call<{ roster: { name: string; linked: { id: string; name: string } | null }[] }>(`${api}/app`, "GET");
-      setRoster(rr.roster ?? []);
+      setRmsg(r.linked ? `${r.linked}명을 이름이 같은 팀장 이름에 연결했어요.` : "이름이 똑같이 하나만 맞는 사람이 없어요. 사람을 눌러 직접 골라 주세요.");
+      await loadRoster();
     } catch (e) { setRmsg(errText(e)); }
   }
+  async function linkTo(person: { id: string; name: string }, name: string) {
+    try {
+      await call(`${api}/${person.id}`, "POST", { action: "app_link", name });
+      setPicking(null);
+      toast(`${person.name}님을 '${name}'(으)로 연결했어요.`);
+      await loadRoster();
+    } catch (e) { setRmsg(errText(e)); setPicking(null); }
+  }
+  const freeNames = roster?.roster.filter((r) => !r.linked) ?? [];
+  const unlinked = roster?.unlinked ?? [];
+  const sameName = (p: { name: string }) => freeNames.find((r) => r.name === p.name.trim());
   return (
     <>
       {root && (
@@ -102,12 +115,27 @@ function PeopleTab({ d, base, api, reload, addSignal }: { d: OrgData; base: stri
           </Group>
         );
       })}
-      {roster && roster.length > 0 && (
-        <Group title="계약서 앱 팀장 이름 연결" footer={rmsg ?? "계약서 앱 일정에 적는 팀장 이름을 직원 계정에 묶으면, 이름을 조금 다르게 적어도 그 사람 현장이 정확히 보여요."}>
-          <Row title={`팀장 이름 ${roster.length}개 중 ${roster.filter((r) => r.linked).length}개 연결됨`} sub={roster.filter((r) => !r.linked).map((r) => r.name).join(", ") || "모두 연결됐어요"} />
-          {roster.some((r) => !r.linked) && <Row title="이름이 같은 사람 한 번에 연결" sub="이름이 똑같이 하나만 맞을 때만 묶어요" onClick={() => void autoLink()} />}
+      {roster && roster.roster.length > 0 && (
+        <Group id="app-link" title="팀장 이름 연결" aside={<span className="text-[13px]">{roster.roster.filter((r) => r.linked).length}/{roster.roster.length} 연결됨</span>}
+          footer={rmsg ?? "계약서 앱 일정에 적는 팀장 이름을 직원 계정에 묶으면, 그 사람 휴대폰 '오늘'과 '현장'에 내 현장이 먼저 떠요."}>
+          {unlinked.length > 0 && freeNames.length > 0
+            ? unlinked.map((p) => {
+              const same = sameName(p);
+              return <Row key={p.id} tone="wait" title={p.name} sub={same ? `계약서 앱에 같은 이름 '${same.name}'이 있어요` : "아직 연결 안 됨 · 눌러서 계약서 앱 이름 고르기"}
+                right={<span className="text-[14px] font-semibold text-[#23392f]">{same ? "바로 연결" : "고르기"}</span>}
+                onClick={() => (same ? void linkTo(p, same.name) : setPicking(p))} />;
+            })
+            : <Row title={unlinked.length ? "연결할 계약서 앱 이름이 남지 않았어요" : "현장 직원은 모두 연결됐어요"} sub={unlinked.length ? "계약서 앱 설정의 인원에 이름을 더하면 여기서 고를 수 있어요" : undefined} tone="done" />}
+          {roster.roster.filter((r) => r.linked).map((r) => <Row key={r.name} title={r.linked!.name} sub={`계약서 앱 이름 '${r.name}'`} href={`${base}/staff/${r.linked!.id}`} />)}
+          {unlinked.some((p) => sameName(p)) && unlinked.filter((p) => sameName(p)).length > 1 && <Row title="이름이 같은 사람 한 번에 연결" sub="이름이 똑같이 하나만 맞을 때만 묶어요" onClick={() => void autoLink()} />}
         </Group>
       )}
+      <Sheet open={!!picking} title={picking ? `${picking.name}님의 계약서 앱 이름` : ""} onClose={() => setPicking(null)}>
+        <p className="-mt-2 text-[14px] text-[#6b7684]">계약서 앱 일정에 이 사람이 적히는 이름을 골라 주세요. 그 이름이 들어간 현장이 이 사람 &apos;내 현장&apos;이 돼요.</p>
+        <Group>
+          {freeNames.map((r) => <Row key={r.name} title={r.name} sub={r.role === "leader" ? "팀장" : undefined} onClick={() => picking && void linkTo(picking, r.name)} />)}
+        </Group>
+      </Sheet>
       {noMember.length > 0 && (
         <Group title="소속 없음">
           {noMember.map((p) => <Row key={p.id} href={`${base}/staff/${p.id}`} title={p.name} sub="소속이 없어 아무것도 못 봐요" tone="wait" />)}

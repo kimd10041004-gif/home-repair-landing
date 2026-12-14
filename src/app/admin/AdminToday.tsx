@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { siteTextOn, stages, todos, type TodayData } from "@/lib/todayShared";
+import { crewHas } from "@/lib/orgShared";
 import { CONTRACT_APP } from "./adminLinks";
 import { Chip, Empty, Group, Icon, Notice, Page, PageHead, Row, Skeleton, callBtn, crewText, type Tone } from "./ds";
 
@@ -77,14 +78,22 @@ export default function AdminToday() {
   const urgentCount = list.filter((t) => t.tone === "urgent").length + due.filter((x) => daysLate(x.next_at) > 0).length + approvals;
   const tomorrow = addDays(data.today, 1);
   const onDay = (day: string) => data.sites.map((s) => ({ s, text: siteTextOn(day, s) })).filter((x): x is { s: (typeof data.sites)[number]; text: string } => Boolean(x.text));
-  const todaySites = onDay(data.today);
-  const tomorrowSites = onDay(tomorrow);
+  // 팀장: 계약서 앱 일정에 내 이름이 들어간 현장이 '내 현장'. 오늘·내일 목록에서 먼저 보여 준다.
+  const leader = Boolean(me.leader && me.crew);
+  const isMine = (s: { crewName: string }) => leader && crewHas(s.crewName, me.crew ?? null);
+  const mineFirst = <T extends { s: { crewName: string } }>(xs: T[]) => [...xs].sort((a, b) => Number(isMine(b.s)) - Number(isMine(a.s)));
+  const todaySites = mineFirst(onDay(data.today));
+  const tomorrowSites = mineFirst(onDay(tomorrow));
+  const myOpen = data.sites.filter((s) => !s.schedOnly && s.status !== "done" && isMine(s));
+  const myToday = todaySites.find((x) => isMine(x.s));
   // 맨 위 큰 카드: 역할에 맞는 일. 영업 담당(현장 권한 없음)은 날짜 지난 내 연락처가 먼저
   const salesFirst = can.sales && !can.sites;
   const lateSales = due.filter((x) => daysLate(x.next_at) > 0).sort((a, b) => a.next_at.localeCompare(b.next_at));
   const heroSales = salesFirst ? lateSales[0] : undefined;
-  const top = heroSales ? undefined : list[0];
-  const rest = heroSales ? list : list.slice(1);
+  // 팀장: 급한 일이 아니면 '오늘 내 현장'을 맨 위에
+  const heroSite = !heroSales && leader && myToday && list[0]?.tone !== "urgent" ? myToday : undefined;
+  const top = heroSales || heroSite ? undefined : list[0];
+  const rest = heroSales || heroSite ? list : list.slice(1);
   const dueShown = heroSales ? due.filter((x) => x.id !== heroSales.id) : due;
   const showFlow = can.leads && can.sites;
 
@@ -108,6 +117,16 @@ export default function AdminToday() {
             <span className="block text-[15px] text-[#6b7684]">연락할 날이 {daysLate(heroSales.next_at)}일 지났어요</span>
           </Link>
           <Link href={`/admin/sales/${heroSales.id}`} className="inline-flex h-12 items-center justify-center rounded-xl bg-[#23392f] text-[15px] font-semibold text-white lg:justify-self-start lg:px-8">연락하고 기록 남기기</Link>
+        </div>
+      )}
+      {heroSite && (
+        <div className="grid gap-4 rounded-2xl bg-white p-5">
+          <Link href={`/admin/sites/${heroSite.s.id}`} className="grid gap-2">
+            <span><Chip tone="accent">오늘 내 현장</Chip></span>
+            <span className="block text-[20px] font-bold leading-snug tracking-[-0.01em] text-[#191f28]">{heroSite.s.title}</span>
+            <span className="block text-[15px] text-[#6b7684]">{heroSite.text}{heroSite.s.customer ? ` · ${heroSite.s.customer}` : ""}</span>
+          </Link>
+          <Link href={`/admin/sites/${heroSite.s.id}`} className="inline-flex h-12 items-center justify-center rounded-xl bg-[#23392f] text-[15px] font-semibold text-white lg:justify-self-start lg:px-8">현장 일지 열고 소식 올리기</Link>
         </div>
       )}
       {top && (can.leads || can.sites || can.ptn) && (
@@ -157,6 +176,15 @@ export default function AdminToday() {
     </section>
   );
 
+  const mineGroup = leader && (
+    <Group title="내 현장" aside={<SeeAll href="/admin/sites?mine=1" />}
+      footer={me.linked ? `계약서 앱 일정에 '${me.crew}'(으)로 적힌 현장이에요.` : `팀장 이름이 아직 연결되지 않아 직원 이름 '${me.crew}'(으)로 찾고 있어요. 계약서 앱에 다른 이름으로 적혀 있으면 안 보여요. 사장님께 '직원 › 팀장 이름 연결'을 부탁해 주세요.`}>
+      {myOpen.length === 0
+        ? <Row title="진행 중인 내 현장이 없어요" sub={me.linked ? undefined : "이름이 연결되면 여기에 떠요"} />
+        : myOpen.slice(0, 5).map((s) => <Row key={s.id} title={s.title} sub={`${s.startDate ? `${Number(s.startDate.slice(5, 7))}/${Number(s.startDate.slice(8, 10))}` : "날짜 미정"}${s.endDate && s.endDate !== s.startDate ? `~${Number(s.endDate.slice(5, 7))}/${Number(s.endDate.slice(8, 10))}` : ""} · 공정 ${s.done}/${s.total}`} href={`/admin/sites/${s.id}`} />)}
+    </Group>
+  );
+
   const work = (
     <>
       {/* 4. 나머지 할 일 */}
@@ -199,7 +227,7 @@ export default function AdminToday() {
               {rows.length === 0 ? <Row title={<span className="font-medium text-[#8b95a1]">일정 없음</span>} />
                 : rows.map(({ s, text }) => (
                   <Row key={s.id} title={s.title} sub={text} href={s.schedOnly ? undefined : `/admin/sites/${s.id}`}
-                    right={s.crewName ? <span className="text-[14px] font-medium text-[#4e5968]">{crewText(s.crewName)}</span> : <Chip tone="danger">팀장 미정</Chip>} />
+                    right={isMine(s) ? <Chip tone="accent">내 현장</Chip> : s.crewName ? <span className="text-[14px] font-medium text-[#4e5968]">{crewText(s.crewName)}</span> : <Chip tone="danger">팀장 미정</Chip>} />
                 ))}
             </Group>
           ))
@@ -229,7 +257,7 @@ export default function AdminToday() {
 
       {/* 휴대폰: 한 줄로. PC: 왼쪽(먼저 할 일·승인·단계·바로 하기) / 오른쪽(할 일 목록·연락·현장) */}
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
-        <div className="grid gap-6">{hero}{flow}{go && <div className="hidden lg:grid">{go}</div>}</div>
+        <div className="grid gap-6">{hero}{mineGroup}{flow}{go && <div className="hidden lg:grid">{go}</div>}</div>
         <div className="grid gap-6">{work}{go && <div className="grid lg:hidden">{go}</div>}</div>
       </div>
     </Page>

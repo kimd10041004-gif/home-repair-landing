@@ -9,7 +9,7 @@ export function actorFromPayload(p: SessionPayload | null): Actor | null {
   if (!p) return null;
   if (!p.p) return ROOT_ACTOR;
   if (!p.a) return null;
-  return { root: false, id: p.p, name: p.a.n, m: p.a.m, r: p.a.r };
+  return { root: false, id: p.p, name: p.a.n, m: p.a.m, r: p.a.r, appName: p.a.an ?? null };
 }
 
 /** API 경로에서: 요청 쿠키로 */

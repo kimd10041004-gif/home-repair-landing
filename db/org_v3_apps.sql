@@ -36,6 +36,21 @@ alter table public.org_people add column if not exists app_staff_name text     -
   constraint org_people_app_staff_name_len check (app_staff_name is null or char_length(app_staff_name) between 1 and 40);
 create unique index if not exists org_people_app_staff_name_uq on public.org_people(app_staff_name) where app_staff_name is not null and status <> 'left';
 
+-- 직원 정보에 '계약서 앱 팀장 이름'(appName)을 더한다. 홈페이지 '내 현장'이 이 이름으로 현장을 고른다(없으면 직원 이름).
+create or replace function public._org_person_json(p_person text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'id', p.id, 'login', p.login, 'name', p.name, 'phone', p.phone, 'status', p.status, 'root', p.is_root,
+    'hasPass', p.pass_hash is not null, 'setupOpen', p.setup_hash is not null and p.setup_exp > now(),
+    'setupExp', p.setup_exp, 'locked', p.locked_until is not null and p.locked_until > now(),
+    'lastLogin', p.last_login_at, 'createdAt', p.created_at, 'appName', p.app_staff_name,
+    'members', coalesce((
+      select jsonb_agg(jsonb_build_object('id', m.id, 'company', m.company_id, 'branch', m.branch_id, 'team', m.team_id,
+               'role', m.role_id, 'since', m.started_at) order by m.started_at)
+        from public.org_members m where m.person_id = p.id and m.status = 'active'), '[]'::jsonb))
+  from public.org_people p where p.id = p_person;
+$$;
+
 -- 다다철거(dada) 안에서 그 키를 어느 범위로든 가졌는지
 create function public._org_has_any(p_person text, p_perm text, p_company text) returns boolean
 language sql stable security definer set search_path = public as $$
@@ -203,7 +218,12 @@ begin
   if not public._pa_ok(p_key) then return jsonb_build_object('error', 'FORBIDDEN'); end if;
   if not (public._org_has_any(a, 'staff.view', 'dada') or public._org_has_any(a, 'staff.edit', 'dada') or exists(select 1 from public.org_people where id = a and is_root)) then
     return jsonb_build_object('error', 'NO_PERM'); end if;
-  return jsonb_build_object('ok', true, 'roster', public._org_app_roster());
+  -- unlinked: 현장을 보는(계약 작성은 안 하는) 직원 중 아직 팀장 이름이 안 묶인 사람. '오늘' 화면 할 일과 직원 화면 연결 목록에 쓴다.
+  return jsonb_build_object('ok', true, 'roster', public._org_app_roster(),
+    'unlinked', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name) order by p.name)
+                            from public.org_people p
+                           where p.status = 'active' and not p.is_root and p.app_staff_name is null
+                             and public._org_has_any(p.id, 'site.view', 'dada') and not public._org_has_any(p.id, 'contract.edit', 'dada')), '[]'::jsonb));
 end $$;
 
 -- 한 사람을 인원표 이름 하나에 묶기(p_name 빈 값이면 풀기). 그 사람을 고칠 수 있는 사람(staff.edit 범위)만.

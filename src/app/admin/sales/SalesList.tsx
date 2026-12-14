@@ -1,7 +1,7 @@
 "use client";
 
 // 영업 연락: 먼저 연락할 업체·고객사 목록. 첫 칸은 '오늘 연락할 곳'(다음 연락일이 오늘이거나 지난 곳).
-import { AddButton, FilterChips, Page, SearchBox, fmtPhone, phoneOk, Skeleton } from "../ds";
+import { AddButton, FilterChips, ListLayout, Page, SearchBox, fmtPhone, phoneOk, Skeleton } from "../ds";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SALES_KIND_LABEL, SALES_STATUS_LABEL, type SalesKind, type SalesTarget } from "@/lib/orgShared";
@@ -73,12 +73,12 @@ export default function SalesList({ base = "/admin" }: { base?: string }) {
   };
 
   return (
-    <Page>
+    <Page wide>
       <PageHead section="sales" title="영업 연락" sub="먼저 연락할 업체·고객사. 연락할 때마다 기록을 남기면 다음 연락일이 정해져요." right={<AddButton label="새 연락처" onClick={() => setAdding(true)} />} />
-      <div className="grid gap-3">
+      <ListLayout side={<>
         <SearchBox value={q} onChange={setQ} placeholder="이름·지역·전화로 찾기" label="영업 연락 찾기" />
         <FilterChips label="영업 칸" value={tab} onChange={go} items={TABS.map((t) => ({ key: t.key, label: t.label, count: counts[t.key], hot: t.key === "today" }))} />
-      </div>
+      </>}>
       {error && <p className="rounded-2xl bg-[#ffeeee] p-4 text-[15px] text-[#d22030]">{error}</p>}
       {!items && !error && <Skeleton />}
       {items && (
@@ -94,6 +94,7 @@ export default function SalesList({ base = "/admin" }: { base?: string }) {
           }) : <li><Empty title={tab === "today" ? "오늘 연락할 곳이 없어요" : "해당하는 곳이 없어요"} text={tab === "today" ? "새 연락처를 넣거나 '전체'에서 다음 연락일을 정해 보세요." : undefined} /></li>}
         </Group>
       )}
+      </ListLayout>
       <Sheet open={adding} title="새 연락처 넣기" onClose={() => setAdding(false)}>
         {adding && <SalesForm onSaved={(id) => router.push(`${base}/sales/${id}`)} />}
       </Sheet>

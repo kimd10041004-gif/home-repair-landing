@@ -3,6 +3,7 @@
 
 import type { LeadSource, LeadStatus } from "./leadShared";
 import type { FieldPlanItem, FieldStatus } from "./fieldLog";
+import { crewHas } from "./orgShared";
 
 export type TodayLead = {
   id: string;
@@ -37,10 +38,14 @@ export type TodayJob = { id: string; org: string; status: string; title: string;
 /** 업체 쪽 할 일 (가입 승인, 정산서, 이의 등). 업체 상세 화면 주소를 들고 온다. */
 export type TodayPtn = { id: string; tone: "urgent" | "normal" | "info"; title: string; detail: string; href: string };
 /** 로그인한 사람이 할 수 있는 일(오늘 화면에서 무엇을 보여 줄지) */
-export type TodayMe = { root: boolean; name: string; can: { leads: boolean; addLead: boolean; sites: boolean; addSite: boolean; sched: boolean; ptn: boolean; sales: boolean; addSales: boolean; contractApp: boolean; quote: boolean } };
+export type TodayMe = { root: boolean; name: string; can: { leads: boolean; addLead: boolean; sites: boolean; addSite: boolean; sched: boolean; ptn: boolean; sales: boolean; addSales: boolean; contractApp: boolean; quote: boolean };
+  /** 계약서 앱 일정에 적히는 내 이름(팀장 이름 연결 또는 직원 이름). 사장님은 없음 */ crew?: string | null;
+  /** 팀장 이름이 직원 계정에 묶였는지 */ linked?: boolean;
+  /** 맡은 현장 위주로 보는 사람(현장은 보지만 새 현장은 못 만듦) */ leader?: boolean };
 /** 오늘(또는 지난) 연락할 영업처 */
 export type TodaySales = { id: string; name: string; next_at: string; status: string; kind: string };
-export type TodayData = { today: string; leads: TodayLead[]; sites: TodaySite[]; jobs: TodayJob[]; ptn?: TodayPtn[]; errors: string[]; me?: TodayMe; sales?: TodaySales[]; approvals?: number; myRequests?: number };
+export type TodayData = { today: string; leads: TodayLead[]; sites: TodaySite[]; jobs: TodayJob[]; ptn?: TodayPtn[]; errors: string[]; me?: TodayMe; sales?: TodaySales[]; approvals?: number; myRequests?: number;
+  /** 팀장 이름 연결이 안 된 현장 직원(사장님·직원 관리자에게만) */ appLink?: { id: string; name: string }[] };
 
 export type StageKey = "new" | "talk" | "quoted" | "ready" | "working" | "done";
 export type Stage = { key: StageKey; label: string; count: number; href: string; hint: string };
@@ -106,6 +111,11 @@ export function todos(d: TodayData, now = Date.now()): Todo[] {
     out.push({ id: `job-${j.id}`, tone: "normal", title: `${j.org} 견적 요청`, detail: [j.title, j.addr].filter(Boolean).join(" · "), href: "/admin/partners" });
   }
   for (const t of d.ptn ?? []) out.push({ id: `ptn-${t.id}`, tone: t.tone, title: t.title, detail: t.detail, href: t.href });
+  const link = d.appLink ?? [];
+  if (link.length) out.push({ id: "applink-staff", tone: "info", title: `팀장 이름 연결 ${link.length}명 남음`, detail: `${link.slice(0, 3).map((x) => x.name).join(", ")}${link.length > 3 ? ` 외 ${link.length - 3}명` : ""} · 연결하면 그 사람 휴대폰에 '내 현장'이 바로 떠요`, href: "/admin/staff?tab=people#app-link" });
   const rank = { urgent: 0, normal: 1, info: 2 } as const;
-  return out.sort((a, b) => rank[a.tone] - rank[b.tone]);
+  // 팀장: 같은 급이면 내 현장 일이 먼저
+  const mine = new Set(d.me?.leader && d.me.crew ? d.sites.filter((s) => crewHas(s.crewName, d.me!.crew ?? null)).map((s) => s.id) : []);
+  const isMine = (t: Todo) => (mine.has(t.id.slice(t.id.indexOf("-") + 1)) ? 0 : 1);
+  return out.sort((a, b) => rank[a.tone] - rank[b.tone] || isMine(a) - isMine(b));
 }

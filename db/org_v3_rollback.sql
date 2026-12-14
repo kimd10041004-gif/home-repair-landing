@@ -1,6 +1,20 @@
 -- 직원·권한 3단계 되돌리기: 계약서 앱 로그인을 원래대로(사장님 + 예전 직원 계정만) 돌린다.
 -- 직원 계정으로 들어와 있던 계약서 앱 로그인은 끊긴다. 직원 계정·홈페이지 로그인은 그대로.
 delete from public.owner_sessions where uid in (select id from public.org_people);
+-- 직원 정보 모양을 2단계 그대로(appName 빼기)
+create or replace function public._org_person_json(p_person text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'id', p.id, 'login', p.login, 'name', p.name, 'phone', p.phone, 'status', p.status, 'root', p.is_root,
+    'hasPass', p.pass_hash is not null, 'setupOpen', p.setup_hash is not null and p.setup_exp > now(),
+    'setupExp', p.setup_exp, 'locked', p.locked_until is not null and p.locked_until > now(),
+    'lastLogin', p.last_login_at, 'createdAt', p.created_at,
+    'members', coalesce((
+      select jsonb_agg(jsonb_build_object('id', m.id, 'company', m.company_id, 'branch', m.branch_id, 'team', m.team_id,
+               'role', m.role_id, 'since', m.started_at) order by m.started_at)
+        from public.org_members m where m.person_id = p.id and m.status = 'active'), '[]'::jsonb))
+  from public.org_people p where p.id = p_person;
+$$;
 drop trigger if exists org_people_app_sessions_end on public.org_people;
 drop trigger if exists team_users_org_login_guard on public.team_users;
 drop function if exists public._org_app_sessions_end(), public._org_team_login_guard(), public._org_app_role(text), public._org_has_any(text, text, text);

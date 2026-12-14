@@ -27,14 +27,14 @@ import SalesDetail from "../admin/sales/[id]/SalesDetail";
 import ApprovalsInbox from "../admin/approvals/ApprovalsInbox";
 import StaffAdmin from "../admin/staff/StaffAdmin";
 import StaffPerson from "../admin/staff/[id]/StaffPerson";
-import { allowed, allowedTabs, appRoleOf, canAt, hasAny, routePerm, type Actor, type OrgData, type SalesTarget } from "@/lib/orgShared";
+import { allowed, allowedTabs, appRoleOf, canAt, hasAny, myCrewName, routePerm, type Actor, type OrgData, type SalesTarget } from "@/lib/orgShared";
 import { MAIN_TABS, MORE_GROUPS, menuEntries } from "../admin/adminLinks";
 import { KIND_LABEL, PARTNER_SITE, ptnTodoHref, ptnTodos, type PtnKind, type PtnList } from "@/lib/ptnShared";
 
 const BASE = "/admin-demo";
 // 예시 계약서 앱 인원표(팀장 이름). 직원 계정과 묶는 화면을 보여 주려고 둔다
 const demoRoster: { name: string; role: string; linked: { id: string; name: string } | null }[] = [
-  { name: "예시팀장", role: "leader", linked: null },
+  { name: "예시팀장", role: "leader", linked: { id: "pDemoLee01", name: "이예시" } },
   { name: "박기사", role: "leader", linked: null },
   { name: "김반장", role: "", linked: null },
 ];
@@ -42,12 +42,12 @@ type Db = { leads: Lead[]; sites: FieldLog[]; ptn: PtnList; log: Record<string, 
 let db: Db | null = null;
 
 // 보는 사람 바꾸기(?as=): 역할마다 아래 탭·더보기·오늘 화면이 어떻게 달라지는지 보여 준다
-const DEMO_AS: { key: string; label: string; role: string | null; name: string; team: string | null }[] = [
+const DEMO_AS: { key: string; label: string; role: string | null; name: string; team: string | null; person?: string }[] = [
   { key: "", label: "사장님", role: null, name: "사장님", team: null },
   { key: "manager", label: "실장", role: "r-manager", name: "김예시", team: null },
   { key: "inbound", label: "상담", role: "r-inbound", name: "박예시", team: null },
   { key: "outbound", label: "영업", role: "r-outbound", name: "정예시", team: null },
-  { key: "leader", label: "팀장", role: "r-leader", name: "이예시", team: "tm-field1" },
+  { key: "leader", label: "팀장", role: "r-leader", name: "이예시", team: "tm-field1", person: "pDemoLee01" },
 ];
 function demoAs(): (typeof DEMO_AS)[number] {
   if (typeof window === "undefined") return DEMO_AS[0];
@@ -60,9 +60,12 @@ function demoActor(): Actor {
   const w = demoAs();
   if (!w.role) return { root: true, id: "p-root", name: "사장님" };
   const r = demoOrg().roles.find((x) => x.id === w.role)!;
-  return { root: false, id: "pDemoAs", name: w.name, m: [{ c: "dada", b: "dada-main", t: w.team, r: r.id }], r: { [r.id]: r.perms } };
+  const appName = demoRoster.find((x) => w.person && x.linked?.id === w.person)?.name ?? null;
+  return { root: false, id: "pDemoAs", name: w.name, m: [{ c: "dada", b: "dada-main", t: w.team, r: r.id }], r: { [r.id]: r.perms }, appName };
 }
 
+// 현장을 보는(팀장 역할) 직원 중 팀장 이름이 안 묶인 사람
+const demoUnlinked = (d: Db) => d.org.people.filter((p) => p.status === "active" && !p.root && p.members.some((m) => m.role === "r-leader") && !demoRoster.some((r) => r.linked?.id === p.id)).map((p) => ({ id: p.id, name: p.name }));
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json" } });
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
 const summary = (s: FieldLog) => ({ ...s, entryCount: s.entries.length });
@@ -91,7 +94,8 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
       jobs: can.ptn ? [{ id: "J1", org: "예시 인테리어", status: "requested", title: "예시 상가 원상복구", addr: "예시 강남구", createdAt: new Date().toISOString() }] : [],
       ptn: can.ptn && ac.root ? ptnTodos(d.ptn, []).map((t) => ({ id: t.id, tone: t.tone, title: t.title, detail: t.detail, href: ptnTodoHref(t) })) : [],
       errors: [], sales: can.sales ? due : [], approvals: ac.root || canAt(ac, "pay.approve", { ...home, branch: null }) ? 1 : 0, myRequests: ac.root ? 0 : 1,
-      me: { root: ac.root, name: ac.name, can },
+      me: { root: ac.root, name: ac.name, can, crew: myCrewName(ac), linked: !ac.root && Boolean(ac.appName), leader: !ac.root && can.sites && !can.addSite },
+      appLink: ac.root ? demoUnlinked(d) : [],
     });
   }
   if (parts[0] === "me" && method === "GET") {
@@ -131,7 +135,7 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
   if (parts[0] === "partners") return partners(parts, method, b, u);
   if (parts[0] === "staff") {
     if (parts[1] === "log") return json({ ok: true, items: demoOrgLog().filter((x) => !u.searchParams.get("person") || x.actor === u.searchParams.get("person") || x.target === u.searchParams.get("person")) });
-    if (parts[1] === "app" && method === "GET") return json({ ok: true, roster: demoRoster });
+    if (parts[1] === "app" && method === "GET") return json({ ok: true, roster: demoRoster, unlinked: demoUnlinked(d) });
     if (parts[1] === "app" && method === "POST") {
       let n = 0;
       for (const r of demoRoster) if (!r.linked) { const p = d.org.people.find((x) => x.name === r.name && x.status === "active" && !x.root); if (p && !demoRoster.some((y) => y.linked?.id === p.id)) { r.linked = { id: p.id, name: p.name }; n++; } }
@@ -304,11 +308,14 @@ export default function DemoShell({ path, siteData }: { path: string[]; siteData
     else if (a === "leads" && b) {
       const l = db.leads.find((x) => x.id === b);
       screen = l ? <LeadDetail key={b} initial={l} /> : <p className="p-6">없는 예시 상담이에요.</p>;
-    } else if (a === "sites" && !b) screen = <SitesList canAdd={canAt(asActor, "site.edit", { company: "dada", branch: "dada-main", team: null, owner: null })} />;
+    } else if (a === "sites" && !b) {
+      const addSite = canAt(asActor, "site.edit", { company: "dada", branch: "dada-main", team: null, owner: null });
+      screen = <SitesList canAdd={addSite} crew={addSite ? null : myCrewName(asActor)} linked={!asActor.root && Boolean(asActor.appName)} />;
+    }
     else if (a === "sites" && b) {
       const s = db.sites.find((x) => x.id === b);
       screen = s ? <FieldLogEditor key={b} initial={s} /> : <p className="p-6">없는 예시 현장이에요.</p>;
-    } else if (a === "schedule") screen = <ScheduleView logs={db.sites.map(summary)} today={today()} />;
+    } else if (a === "schedule") screen = <ScheduleView logs={db.sites.map(summary)} today={today()} crew={canAt(asActor, "site.edit", { company: "dada", branch: "dada-main", team: null, owner: null }) ? null : myCrewName(asActor)} />;
     else if (a === "more") {
       const ac = demoActor();
       const groups = MORE_GROUPS.map((g) => ({ ...g, links: g.links.filter((l) => allowed(ac, l.perm ?? routePerm(l.href))) })).filter((g) => g.links.length);

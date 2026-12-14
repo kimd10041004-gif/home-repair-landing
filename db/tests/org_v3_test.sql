@@ -131,11 +131,15 @@ do $$ declare r jsonb; begin
   r := public.op_signin2('lee', pg_temp.pw(), 'phone');
   assert r #>> '{me,name}' = '박기사', 'contract app name follows link ' || r::text;
   assert public._who(r->>'session') ->> 'name' = '박기사', '_who name';
+  assert (public.oa_me(pg_temp.k(), pg_temp.id('lee'), (select session_ver from public.org_people where id = pg_temp.id('lee'))) #>> '{person,appName}') = '박기사', 'oa_me carries appName for 내 현장';
+  assert not exists(select 1 from jsonb_array_elements(public.oa_app_roster(pg_temp.k(), null)->'unlinked') x where x->>'id' = pg_temp.id('lee')), 'linked person not in unlinked';
   assert (public.oa_app_link(pg_temp.k(), null, pg_temp.id('han'), '없는이름') ->> 'error') = 'NOT_IN_ROSTER', 'not in roster';
   assert (public.oa_app_link(pg_temp.k(), null, pg_temp.id('han'), '김실장') ->> 'error') = 'NAME_TAKEN', 'taken';
   assert (public.oa_app_link(pg_temp.k(), pg_temp.id('park'), pg_temp.id('han'), '이팀장') ->> 'error') = 'NO_PERM', 'inbound cannot link';
   r := public.oa_app_link(pg_temp.k(), null, pg_temp.id('lee'), '');
   assert r->>'ok' = 'true' and (select app_staff_name from public.org_people where id = pg_temp.id('lee')) is null, 'unlink';
+  assert exists(select 1 from jsonb_array_elements(public.oa_app_roster(pg_temp.k(), null)->'unlinked') x where x->>'id' = pg_temp.id('lee')), 'unlinked lists site staff ' || (public.oa_app_roster(pg_temp.k(), null)->'unlinked')::text;
+  assert not exists(select 1 from jsonb_array_elements(public.oa_app_roster(pg_temp.k(), null)->'unlinked') x where x->>'id' = pg_temp.id('park')), 'inbound (no site.view) not listed';
   raise notice 'PASS 7 팀장 연결(이름 대신 계정)';
 end $$;
 

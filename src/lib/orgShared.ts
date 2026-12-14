@@ -178,12 +178,12 @@ export type OrgData = { me: string; root: boolean; companies: Company[]; branche
 export type LogItem = { id: number; at: string; actor: string | null; actorName: string | null; company: string | null; action: string; type: string; target: string; detail: Record<string, unknown> };
 
 export const COMPANY_KIND_LABEL: Record<Company["kind"], string> = { hq: "본사", direct: "직영", franchise: "가맹점", owner: "합류 사장님", partner: "업체 회사" };
-export const PERSON_STATUS_LABEL: Record<Person["status"], string> = { invited: "비밀번호 정하기 전", active: "쓰는 중", paused: "잠시 막음", left: "그만둠" };
+export const PERSON_STATUS_LABEL: Record<Person["status"], string> = { invited: "비밀번호 정하기 전", active: "사용 중", paused: "잠시 막음", left: "그만둠" };
 
 export const ORG_ERROR: Record<string, string> = {
   FORBIDDEN: "서버 설정이 아직 안 됐어요.",
   NO_PERM: "이 일을 할 권한이 없어요.",
-  NOT_IN_ROSTER: "계약서 앱 인원표에 없는 이름이에요. 계약서 앱 설정에서 먼저 넣어 주세요.",
+  NOT_IN_ROSTER: "계약서 앱 팀장 명단에 없는 이름이에요. 계약서 앱 설정에서 먼저 넣어 주세요.",
   NAME_TAKEN: "그 이름은 이미 다른 직원에게 연결돼 있어요.",
   ROLE_TOO_HIGH: "내가 가진 권한보다 넓은 역할은 줄 수 없어요.",
   NOT_SELF: "자기 역할은 스스로 바꿀 수 없어요.",
@@ -276,7 +276,7 @@ export function contractAppRole(perms: Perms): AppRole {
 }
 export const APP_ROLE_TEXT: Record<"manager" | "leader" | "none", { title: string; short: string; sub: string }> = {
   manager: { title: "실장으로 들어가요", short: "실장", sub: "계약서 작성·모든 현장·일정. 급여·세금 자료는 사장님만" },
-  leader: { title: "팀장으로 들어가요", short: "팀장", sub: "연결한 인원표 이름(없으면 직원 이름)이 현장 인원에 들어간 현장만 보여요" },
+  leader: { title: "팀장으로 들어가요", short: "팀장", sub: "연결한 팀장 이름(없으면 직원 이름)이 현장 인원에 들어간 현장만 보여요" },
   none: { title: "못 들어가요", short: "못 들어감", sub: "현장이나 계약 권한이 있어야 들어가요" },
 };
 

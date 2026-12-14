@@ -3,7 +3,7 @@
 // 영업 연락할 곳 하나: 전화·문자 → 결과 기록(다음 연락일 같이) → 기록 목록. 담당 바꾸기, 연락 거절, 거래 시작.
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { CHANNEL_LABEL, RESULT_LABEL, SALES_KIND_LABEL, SALES_STATUS_LABEL, type SalesStatus, type SalesTarget, type SalesTouch, type TouchChannel, type TouchResult } from "@/lib/orgShared";
+import { CHANNEL_LABEL, RESULT_LABEL, SALES_KIND_LABEL, SALES_STATUS_LABEL, type SalesTarget, type SalesTouch, type TouchChannel, type TouchResult } from "@/lib/orgShared";
 import { Empty, Group, NextCard, PageHead, Row, Sheet } from "../../partners/ui";
 import { btnBlock, ghost, input, label } from "../../partners/parts";
 import { call, errText } from "../../staff/shared";

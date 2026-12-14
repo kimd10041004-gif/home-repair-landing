@@ -1,6 +1,6 @@
 "use client";
 
-// 직원·권한: 직원 / 역할 / 조직 / 기록 네 칸.
+// 직원·권한: 직원 / 역할 / 회사·팀 / 기록 네 칸.
 // 처음부터 여러 회사(직영·지점·가맹)를 담을 수 있게 짰고, 지금은 다다철거 본점 하나만 켜져 있다.
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -8,13 +8,13 @@ import { APP_ROLE_TEXT, COMPANY_KIND_LABEL, contractAppRole, LOG_LABEL, type Com
 import { Empty, Group, PageHead, Row, Segmented, Sheet } from "../partners/ui";
 import { btn, btnBlock, ghost, input, label } from "../partners/parts";
 import { call, errText, PermMatrix, PersonForm, personTone, roleSummary, SetupLinkView, useNames, useOrg, type PersonDraft } from "./shared";
-import { Skeleton } from "../ds";
+import { AddButton, Page, Skeleton } from "../ds";
 
 type Tab = "people" | "roles" | "org" | "log";
 const TABS: { key: Tab; label: string }[] = [
   { key: "people", label: "직원" },
   { key: "roles", label: "역할" },
-  { key: "org", label: "조직" },
+  { key: "org", label: "회사·팀" },
   { key: "log", label: "기록" },
 ];
 
@@ -23,6 +23,8 @@ export default function StaffAdmin({ base = "/admin", api = "/api/admin/staff" }
   const params = useSearchParams();
   const [tab, setTab] = useState<Tab>(() => (TABS.some((t) => t.key === params.get("tab")) ? (params.get("tab") as Tab) : "people"));
   const { data: d, error, load } = useOrg(api);
+  // 위 '+ 새 직원' 버튼 → 직원 칸에서 추가 시트를 연다
+  const [addSignal, setAddSignal] = useState(0);
   const go = (t: Tab) => {
     setTab(t);
     router.replace(`${base}/staff?tab=${t}`, { scroll: false });
@@ -30,23 +32,24 @@ export default function StaffAdmin({ base = "/admin", api = "/api/admin/staff" }
   const counts = useMemo(() => ({ people: d?.people.filter((p) => p.status !== "left" && !p.root).length ?? 0, roles: d?.roles.filter((r) => r.status === "active").length ?? 0 }), [d]);
 
   return (
-    <div className="mx-auto grid max-w-2xl gap-5 px-4 py-6 pb-32 text-[#191f28]">
-      <PageHead section="staff" title="직원·권한" back={{ href: `${base}/more`, label: "전체" }} sub="누가 무엇을 볼 수 있고 할 수 있는지 정해요." />
+    <Page>
+      <PageHead section="staff" title="직원·권한" back={{ href: `${base}/more`, label: "전체" }} sub="누가 무엇을 볼 수 있고 할 수 있는지 정해요."
+        right={tab === "people" && d ? <AddButton label="새 직원" onClick={() => setAddSignal((n) => n + 1)} /> : undefined} />
       <div className="sticky top-[57px] z-30 -mx-4 bg-[#f2f4f6]/95 px-4 py-2 backdrop-blur">
         <Segmented label="직원·권한 칸" value={tab} onChange={go} items={TABS.map((t) => ({ ...t, quiet: true, count: t.key === "people" ? counts.people : t.key === "roles" ? counts.roles : undefined }))} />
       </div>
       {error && <p className="rounded-2xl bg-[#ffeeee] p-4 text-[15px] text-[#d22030]" role="alert">{error}</p>}
       {!d && !error && <Skeleton />}
-      {d && tab === "people" && <PeopleTab d={d} base={base} api={api} reload={load} />}
+      {d && tab === "people" && <PeopleTab d={d} base={base} api={api} reload={load} addSignal={addSignal} />}
       {d && tab === "roles" && <RolesTab d={d} reload={load} />}
       {d && tab === "org" && <OrgTab d={d} reload={load} />}
       {d && tab === "log" && <LogTab d={d} api={api} />}
-    </div>
+    </Page>
   );
 }
 
 // ── 직원 ─────────────────────────────────────────────────────────────────
-function PeopleTab({ d, base, api, reload }: { d: OrgData; base: string; api: string; reload: () => Promise<void> }) {
+function PeopleTab({ d, base, api, reload, addSignal }: { d: OrgData; base: string; api: string; reload: () => Promise<void>; addSignal: number }) {
   const { where } = useNames(d);
   const [adding, setAdding] = useState(false);
   const [made, setMade] = useState<{ name: string; login: string; url: string } | null>(null);
@@ -60,6 +63,13 @@ function PeopleTab({ d, base, api, reload }: { d: OrgData; base: string; api: st
   const byCompany = (c: Company) => staff.filter((p) => p.members.some((m) => m.company === c.id));
   const noMember = staff.filter((p) => !p.members.length);
   const [lastDraft, setLastDraft] = useState<PersonDraft>(draft);
+  // 위 버튼을 누를 때마다(신호 숫자가 바뀌면) 추가 시트를 연다
+  const [seenSignal, setSeenSignal] = useState(addSignal);
+  if (addSignal !== seenSignal) {
+    setSeenSignal(addSignal);
+    setLastDraft(draft);
+    setAdding(true);
+  }
   // 계약서 앱 인원표 연결 현황(팀장 이름 ↔ 직원 계정)
   const [roster, setRoster] = useState<{ name: string; linked: { id: string; name: string } | null }[] | null>(null);
   const [rmsg, setRmsg] = useState<string | null>(null);
@@ -68,16 +78,15 @@ function PeopleTab({ d, base, api, reload }: { d: OrgData; base: string; api: st
     setRmsg(null);
     try {
       const r = await call<{ linked: number }>(`${api}/app`, "POST", { action: "auto" });
-      setRmsg(r.linked ? `${r.linked}명을 이름이 같은 인원표 이름에 연결했어요.` : "이름이 똑같이 하나만 맞는 사람이 없어요. 직원을 눌러 직접 골라 주세요.");
+      setRmsg(r.linked ? `${r.linked}명을 이름이 같은 팀장 이름에 연결했어요.` : "이름이 똑같이 하나만 맞는 사람이 없어요. 직원을 눌러 직접 골라 주세요.");
       const rr = await call<{ roster: { name: string; linked: { id: string; name: string } | null }[] }>(`${api}/app`, "GET");
       setRoster(rr.roster ?? []);
     } catch (e) { setRmsg(errText(e)); }
   }
   return (
     <>
-      <button type="button" className={btnBlock} onClick={() => { setLastDraft(draft); setAdding(true); }}>직원 추가</button>
       {root && (
-        <Group title="주인">
+        <Group title="대표">
           <Row title={root.name} sub="모든 회사·모든 권한. 홈페이지 사장님 계정으로 로그인" tone="done" />
         </Group>
       )}
@@ -94,8 +103,8 @@ function PeopleTab({ d, base, api, reload }: { d: OrgData; base: string; api: st
         );
       })}
       {roster && roster.length > 0 && (
-        <Group title="계약서 앱 인원표 연결" footer={rmsg ?? "계약서 앱 일정에 적는 팀장 이름을 직원 계정에 묶으면, 이름을 조금 다르게 적어도 그 사람 현장이 정확히 보여요."}>
-          <Row title={`인원표 ${roster.length}명 중 ${roster.filter((r) => r.linked).length}명 연결됨`} sub={roster.filter((r) => !r.linked).map((r) => r.name).join(", ") || "모두 연결됐어요"} />
+        <Group title="계약서 앱 팀장 이름 연결" footer={rmsg ?? "계약서 앱 일정에 적는 팀장 이름을 직원 계정에 묶으면, 이름을 조금 다르게 적어도 그 사람 현장이 정확히 보여요."}>
+          <Row title={`팀장 이름 ${roster.length}개 중 ${roster.filter((r) => r.linked).length}개 연결됨`} sub={roster.filter((r) => !r.linked).map((r) => r.name).join(", ") || "모두 연결됐어요"} />
           {roster.some((r) => !r.linked) && <Row title="이름이 같은 사람 한 번에 연결" sub="이름이 똑같이 하나만 맞을 때만 묶어요" onClick={() => void autoLink()} />}
         </Group>
       )}

@@ -4,10 +4,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { APP_ROLE_TEXT, contractAppRole, PERSON_STATUS_LABEL, type Perms } from "@/lib/orgShared";
 import { Empty, Group, NextCard, PageHead, Row, Sheet } from "../../partners/ui";
-import { btnBlock, ghost, input, label } from "../../partners/parts";
+import { btnBlock, input, label } from "../../partners/parts";
 import { call, errText, PermMatrix, PersonForm, personTone, SetupLinkView, useNames, useOrg } from "../shared";
 import { LogList } from "../StaffAdmin";
-import { toast, Skeleton } from "../../ds";
+import { toast, Skeleton, ContactBar, MoreMenu, Page, smallGhost } from "../../ds";
 
 type SheetKind = "edit" | "link" | "pause" | "leave" | "handover" | "perms" | "appname" | null;
 type RosterRow = { name: string; role: string; linked: { id: string; name: string } | null };
@@ -84,33 +84,30 @@ export default function StaffPerson({ id, base = "/admin", api = "/api/admin/sta
 
   return (
     <Wrap base={base}>
-      <PageHead section="staff" title={p.name} back={{ href: `${base}/staff`, label: "직원·권한" }} sub={<>{where(p)}<br />{p.root ? "모든 권한" : `${PERSON_STATUS_LABEL[p.status]} · ${t.text}`}</>} right={p.phone && !p.root ? <a href={`tel:${p.phone}`} className={ghost}>전화</a> : undefined} />
+      <PageHead section="staff" title={p.name} back={{ href: `${base}/staff`, label: "직원·권한" }} sub={<>{where(p)}<br />{p.root ? "모든 권한" : `${PERSON_STATUS_LABEL[p.status]} · ${t.text}`}</>} right={!p.root && !isMe && p.status !== "left" ? <MoreMenu items={[
+          { label: "맡은 상담 넘기기", sub: "휴가·퇴사 때 다른 사람에게 한 번에", onClick: () => { setTo(""); setSheet("handover"); } },
+          p.status === "active" ? { label: "잠시 막기", sub: "휴가·조사 중. 로그인이 바로 끊기고 언제든 다시 열 수 있어요", onClick: () => setSheet("pause") } : null,
+          p.status === "paused" ? { label: "다시 열기", onClick: () => void act({ action: "status", status: "active" }, "다시 열었어요.") } : null,
+          { label: "그만둠 처리", sub: "로그인이 끊기고 다시 열 수 없어요. 한 일 기록은 남아요", danger: true, onClick: () => setSheet("leave") },
+        ]} /> : undefined} />
+      {p.phone && !p.root && <ContactBar phone={p.phone} />}
       {msg && <p className="rounded-xl bg-[#e5f6ec] p-3 text-[14px] text-[#0e7a3e]" role="status">{msg}</p>}
       {err && !sheet && <p className="rounded-xl bg-[#ffeeee] p-3 text-[14px] text-[#d22030]" role="alert">{err}</p>}
       {next && <NextCard title="다음 할 일" text={next.text} tone={next.tone} action={<button type="button" className={btnBlock} disabled={busy} onClick={next.go}>{next.label}</button>} />}
 
       {!p.root && (
         <Group title="계정">
-          <Row title="로그인 아이디" right={<span className="font-mono text-[14px]">{p.login}</span>} />
+          <Row title="로그인 아이디" right={<span className="text-[15px] font-semibold">{p.login}</span>} />
           <Row title="소속·역할" sub={p.members.map((x) => [n("c", x.company), n("b", x.branch), n("t", x.team), n("r", x.role)].filter(Boolean).join(" · ")).join(" / ") || "없음"} onClick={!isMe && p.status !== "left" ? () => setSheet("edit") : undefined} />
           <Row title="할 수 있는 일" sub="기능별 범위 보기" onClick={() => setSheet("perms")} />
           <Row title="계약서 앱" sub={app.short === "못 들어감" ? app.sub : `같은 아이디·비밀번호로 들어가요. ${app.sub}`} right={app.short} />
           {app.short !== "못 들어감" && roster && (() => {
             const mine = roster.find((r) => r.linked?.id === p.id);
-            return <Row title="계약서 앱 인원표 이름" sub={mine ? "이 이름이 들어간 현장이 이 사람 것으로 보여요" : `연결 안 됨 · 지금은 직원 이름(${p.name})과 같은 현장만 보여요`}
-              right={mine ? <span className="text-[15px] font-semibold text-[#191f28]">{mine.name}</span> : <span className="rounded-md bg-[#fff4e0] px-2 py-0.5 text-[12px] font-semibold text-[#a35c00]">연결하기</span>}
+            return <Row title="계약서 앱 팀장 이름" sub={mine ? "이 이름이 들어간 현장이 이 사람 것으로 보여요" : `연결 안 됨 · 지금은 직원 이름(${p.name})과 같은 현장만 보여요`}
+              right={mine ? <span className="text-[15px] font-semibold text-[#191f28]">{mine.name}</span> : <span className={`${smallGhost} pointer-events-none`}>연결하기</span>}
               onClick={!isMe && p.status !== "left" ? () => setSheet("appname") : undefined} />;
           })()}
           {p.status !== "left" && !isMe && <Row title={p.hasPass ? "비밀번호 다시 정하기 링크" : "비밀번호 정하기 링크"} sub={p.hasPass ? "잊어버렸을 때. 만들면 지금 로그인은 끊겨요" : "처음 로그인 전에 비밀번호를 정해요"} onClick={() => { setLink(null); setSheet("link"); }} />}
-        </Group>
-      )}
-
-      {!p.root && !isMe && p.status !== "left" && (
-        <Group title="일 넘기기·막기" footer="막거나 그만둠 처리하면 그 사람의 로그인이 바로 끊겨요. 한 일 기록은 그대로 남아요.">
-          <Row title="맡은 상담 넘기기" sub="휴가·퇴사 때 다른 사람에게 한 번에" onClick={() => { setTo(""); setSheet("handover"); }} />
-          {p.status === "active" && <Row title="잠시 막기" sub="휴가·조사 중. 언제든 다시 열 수 있어요" onClick={() => setSheet("pause")} />}
-          {p.status === "paused" && <Row title="다시 열기" onClick={() => void act({ action: "status", status: "active" }, "다시 열었어요.")} />}
-          <Row title={<span className="text-[#d22030]">그만둠 처리</span>} sub="다시 열 수 없어요. 다시 일하면 새로 추가해요" onClick={() => setSheet("leave")} />
         </Group>
       )}
 
@@ -122,7 +119,7 @@ export default function StaffPerson({ id, base = "/admin", api = "/api/admin/sta
       <Sheet open={sheet === "edit"} title="소속·역할 바꾸기" onClose={() => setSheet(null)}>
         {sheet === "edit" && <PersonForm d={d} submitLabel="저장" draft={{ id: p.id, name: p.name, login: p.login ?? "", phone: p.phone, company: m?.company ?? "", branch: m?.branch ?? "", team: m?.team ?? "", role: m?.role ?? "" }} onSaved={async () => { await load(); setSheet(null); toast("저장했어요. 역할이 바뀌었으면 다시 로그인해야 해요."); }} />}
       </Sheet>
-      <Sheet open={sheet === "appname"} title="계약서 앱 인원표 이름 고르기" onClose={() => setSheet(null)}>
+      <Sheet open={sheet === "appname"} title="계약서 앱 팀장 이름 고르기" onClose={() => setSheet(null)}>
         <p className="-mt-2 text-[14px] leading-snug text-[#6b7684]">계약서 앱 일정의 &lsquo;인원&rsquo;에 적는 이름이에요. 고르면 그 이름이 들어간 현장이 {p.name}님 계약서 앱에 보여요. 이름을 잘못 적어 현장이 안 보이는 일이 없어져요.</p>
         {roster && roster.length > 0 ? (
           <ul className="divide-y divide-[#f2f4f6] overflow-hidden rounded-2xl bg-white">
@@ -182,5 +179,5 @@ export default function StaffPerson({ id, base = "/admin", api = "/api/admin/sta
 
 function Wrap({ children, base }: { children: React.ReactNode; base: string }) {
   void base;
-  return <div className="mx-auto grid max-w-2xl gap-5 px-4 py-6 pb-32 text-[#191f28]">{children}</div>;
+  return <Page>{children}</Page>;
 }

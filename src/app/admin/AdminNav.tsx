@@ -42,10 +42,10 @@ export default function AdminNav({ path: pathProp, tabs, staffName, menus }: { p
           </Link>
           {/* 목록 화면에서 큰 제목이 위로 지나가면 구역 이름. 상세 화면은 '‹ 뒤로'가 있어 비워 둔다 */}
           {/* 지금 있는 메뉴: 그 구역 색 칩(아이콘 + 이름). 늘 보인다 */}
-          <span className="inline-flex min-w-0 items-center gap-1 rounded-full py-1 pl-2 pr-2.5 text-[14px] font-bold" style={{ background: here.tint, color: here.color }}>
+          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full py-1 pl-2 pr-2.5 text-[14px] font-bold" style={{ background: here.tint, color: here.color }}>
             <Icon name={here.icon} size={16} /><span className="truncate">{here.label}</span>
           </span>
-          <span className="hidden truncate rounded-md bg-white px-2 py-0.5 text-[12px] font-semibold text-[#4e5968] ring-1 ring-[#e5e8eb] min-[400px]:inline">{staffName ?? "사장님"}</span>
+          <span className="hidden truncate rounded-md bg-white px-2 py-0.5 text-[12px] font-semibold text-[#4e5968] ring-1 ring-[#e5e8eb] min-[400px]:inline md:hidden">{staffName ?? "사장님"}</span>
           <nav aria-label="관리자 메뉴" className="ml-auto hidden gap-1 md:flex">
             {shown.map((t) => (
               <Link key={t.href} href={t.href} aria-current={on === t.href ? "page" : undefined} className={`flex min-h-11 items-center gap-1.5 rounded-lg px-3.5 text-sm font-semibold ${on === t.href ? "bg-white text-[#191f28] shadow-[0_1px_2px_rgba(0,0,0,0.06)]" : "text-[#4e5968] hover:bg-white/60"}`}><span style={{ color: SECTIONS[TAB_SECTION[t.href] ?? "more"].color }}><Icon name={t.icon as IconName} size={17} /></span>{t.label}</Link>

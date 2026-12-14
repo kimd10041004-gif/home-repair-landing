@@ -268,7 +268,7 @@ export function ptnTodos(list: PtnList, jobs: { id: string; status: string; org_
     out.push({ id: `p-${p.id}-${a.kind}`, tone: a.kind === "objection" || a.kind === "approve" || late ? "urgent" : "normal", title: p.name, detail: a.text, partnerId: p.id, action: a.kind, month: "month" in a ? a.month : undefined });
   }
   for (const f of list.found)
-    out.push({ id: `found-${f.co}`, tone: "info", title: `미분류: ${f.co}`, detail: `일정에 일감 ${f.jobs}건이 있는데 명부에 없어요. 종류를 골라 등록해 주세요.`, action: "found" });
+    out.push({ id: `found-${f.co}`, tone: "info", title: `등록 안 된 업체: ${f.co}`, detail: `일정에 일감 ${f.jobs}건이 있는데 업체 목록에 없어요. 종류를 골라 등록해 주세요.`, action: "found" });
   return out;
 }
 

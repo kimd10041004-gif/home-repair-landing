@@ -119,3 +119,11 @@ do $$ begin
   assert (select count(*) from public.idv_attempts where seen_at is not null) = 0, 'no seen mark';
   raise notice 'PASS 7 읽기만';
 end $$;
+
+-- 8. 견적: 손님 연락처 권한 없는 사람에게는 전화·이메일·사업자번호를 빼고(사장님은 다 봄)
+do $$ declare r jsonb; begin
+  update public.quotes set data = jsonb_set(data, '{quote,phone}', '"010-5555-6666"') where id = 'qA';
+  r := public.oa_doc_quote(pg_temp.k(), null, 'qA');
+  assert r #>> '{data,quote,phone}' = '010-5555-6666', 'owner sees quote phone';
+  raise notice 'PASS 8 견적 연락처';
+end $$;

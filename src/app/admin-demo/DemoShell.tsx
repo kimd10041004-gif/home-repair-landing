@@ -248,12 +248,14 @@ function docs(parts: string[]): Response {
     if (!w || !c || !mine(c)) return json({ error: "찾을 수 없어요. 지워졌거나 볼 권한이 없을 수 있어요." }, 404);
     const lead = w.role === "leader";
     return json({ ok: true, role: w.role, status: c.status, updated: c.updated, data: cFor(w, c.data), ...c.extra,
+      requests: lead ? c.extra.requests.map((r) => ({ ...r, signer: null })) : c.extra.requests,
       idvLog: lead ? [] : c.extra.idvLog, changes: lead ? [] : c.extra.changes, papers: w.role === "owner" ? c.extra.papers : [] });
   }
   if (parts[1] === "q") {
     const q = d.quotes.find((x) => x.id === parts[2]);
     if (!canQ || !q) return json({ error: "찾을 수 없어요. 지워졌거나 볼 권한이 없을 수 있어요." }, 404);
-    return json({ ok: true, updated: q.updated, data: q.data });
+    const pii = ac.root || hasAny(ac, "cust.pii");
+    return json({ ok: true, updated: q.updated, data: pii ? q.data : { ...q.data, quote: { ...q.data.quote, phone: undefined, custEmail: undefined, custRegno: undefined } } });
   }
   return json({ error: "찾을 수 없어요." }, 404);
 }

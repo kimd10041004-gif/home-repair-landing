@@ -170,6 +170,8 @@ export default function ContractView({ id }: { id: string }) {
               </Group>
             )}
 
+          </Slot>
+          <Slot n={4}>
             <Group title="손님">
               <KV k="구분" v={client.kind ? CLIENT_KIND[client.kind] ?? client.kind : undefined} />
               <KV k="상호" v={client.bizname || c.fill?.bizname} />

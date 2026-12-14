@@ -133,6 +133,10 @@ begin
   select * into q from public.quotes where id = p_id;
   if not found then return jsonb_build_object('error', 'NOT_FOUND'); end if;
   d := q.data;
+  -- 손님 연락처 권한이 없으면 전화·이메일·사업자번호 빼기
+  if not root and not public._org_has_any(a, 'cust.pii', 'dada') and jsonb_typeof(d->'quote') = 'object' then
+    d := jsonb_set(d, '{quote}', (d->'quote') - 'phone' - 'custEmail' - 'custRegno');
+  end if;
   if jsonb_typeof(d->'quote'->'approval') = 'object' then
     d := jsonb_set(d, '{quote,approval}', jsonb_build_object('at', d->'quote'->'approval'->'at'));
   end if;

@@ -74,7 +74,7 @@ export default function QuoteView({ id }: { id: string }) {
             <div className="grid gap-1 rounded-2xl bg-white p-5 shadow-[0_1px_3px_rgba(17,24,39,0.05)]">
               <p className="text-[13px] font-semibold text-[#8b95a1]">견적 금액{vat ? ` · ${vat}` : ""}</p>
               <p className="text-[28px] font-bold leading-tight tabular-nums text-[#191f28]">{won(d.total) || "금액 없음"}</p>
-              <p className="text-[13px] text-[#8b95a1]">견적서 도구가 계산해 저장한 금액이에요.{q.roundDown ? " 만 원 아래 버림." : ""}{q.discount ? ` 할인 ${q.discount}` : ""}</p>
+              <p className="text-[13px] text-[#8b95a1]">견적서 도구가 계산해 저장한 금액이에요.{q.roundDown ? " 끝자리 버림 켜짐." : ""}{q.discount ? ` 할인 ${q.discount}` : ""}</p>
             </div>
             <NextCard tone={approved ? "done" : "none"} title={approved ? "대표 승인됨" : undefined}
               text={approved ? `${msText(q.approval?.at)}에 대표 승인·서명했어요. 손님께 보내고 계약서로 이어 가요.` : "아직 대표 승인 전이에요. 견적서 도구에서 내용을 확인하고 승인해요."}

@@ -256,10 +256,10 @@ function MonthTab({ list, base, reload }: { list: PtnList; base: string; reload:
       <div className="grid grid-cols-2 gap-2">
         <div className="rounded-xl border border-slate-200 bg-white p-3"><p className="text-xs text-slate-500">다다가 줄 수수료</p><p className="text-lg font-bold">{won(pay)}</p></div>
         {cli.length > 0 && <div className="rounded-xl border border-slate-200 bg-white p-3"><p className="text-xs text-slate-500">고객사에서 받을 돈</p><p className="text-lg font-bold">{won(receive)}</p></div>}
-        <div className="rounded-xl border border-slate-200 bg-white p-3">
+        <div className={`rounded-xl border border-slate-200 bg-white p-3 ${cli.length > 0 ? "col-span-2" : ""}`}>
           <p className="text-xs text-slate-500">정산서 보낸 곳</p>
-          <p className="text-lg font-bold">{sent} / {signedRows.length}곳</p>
-          {unsigned > 0 && <p className="text-xs text-slate-500">가입 서명 전 {unsigned}곳은 빼고 셌어요</p>}
+          {signedRows.length ? <p className="text-lg font-bold">{sent} / {signedRows.length}곳</p> : <p className="text-sm font-semibold">가입 서명한 업체가 아직 없어요</p>}
+          {unsigned > 0 && <p className="text-xs text-slate-500">가입 서명 전 {unsigned}곳은 정산서를 못 만들어서 빼고 셌어요</p>}
         </div>
       </div>
       {!over && <p className="rounded-lg bg-amber-50 p-2 text-sm text-amber-900">이번 달은 아직 진행 중이에요. 정산서는 달이 끝난 뒤 만들 수 있어요.</p>}

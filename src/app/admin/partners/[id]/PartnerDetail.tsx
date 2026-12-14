@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
-  KIND_DESC, KIND_LABEL, PORTAL_KINDS, addMonth, calcLabel, monthLabel, nextAction, partnerSteps, seoulMonth, settleRows, stmtUrl,
+  KIND_DESC, KIND_LABEL, PORTAL_KINDS, addMonth, calcLabel, monthLabel, nextAction, partnerSteps, seoulMonth, settleLine, settleRows, stmtUrl,
   type PtnPartner,
 } from "@/lib/ptnShared";
 import { AccountsPanel, Badge, ConnectCard, EditPanel, EvidencePanel, InvitePanel, JobRow, Section, StatementMaker, btn, call, date, errMsg, ghost, usePartners, won } from "../parts";
@@ -15,13 +15,13 @@ function Steps({ p }: { p: PtnPartner }) {
   const steps = partnerSteps(p);
   const cur = steps.findIndex((s) => !s.done);
   return (
-    <ol className="flex items-center gap-1 overflow-x-auto [scrollbar-width:none]" aria-label="진행 단계">
+    <ol className="flex flex-wrap items-center gap-1" aria-label="진행 단계">
       {steps.map((s, i) => (
         <li key={s.key} className="flex shrink-0 items-center gap-1">
           <span className={`flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-semibold ${s.done ? "bg-emerald-100 text-emerald-900" : i === cur ? "bg-[#23392f] text-white" : "bg-slate-100 text-slate-500"}`}>
             {s.done ? "✓ " : ""}{s.label}
           </span>
-          {i < steps.length - 1 && <span aria-hidden className="text-slate-300">—</span>}
+          {i < steps.length - 1 && <span aria-hidden className="text-slate-300">›</span>}
         </li>
       ))}
     </ol>
@@ -71,6 +71,12 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
   const months = Array.from({ length: 6 }, (_, i) => addMonth(cur, -i));
   const lbl = calcLabel(p.settle);
   const reload = () => void load();
+  // 업체가 맡긴 현장: 견적 요청이 와 있으면 맨 위로, 아니면 업체 계정 앞에
+  const jobsSection = (
+    <Section id="jobs" title={`맡긴 현장${myJobs.length ? ` ${myJobs.length}건` : ""}`}>
+      {myJobs.length ? <ul className="grid gap-2">{myJobs.map((j) => <JobRow key={j.id} j={j} onSaved={reload} startOpen={j.status === "requested"} />)}</ul> : <p className="text-sm text-slate-500">업체 계정으로 맡긴 현장이 아직 없어요.</p>}
+    </Section>
+  );
 
   async function approve() {
     try { await call("/api/admin/partners", "POST", { id: p!.id, status: "active" }); setNote("승인했어요."); reload(); } catch (e) { setNote(errMsg(e)); }
@@ -108,33 +114,7 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
         {note && <p className="text-sm text-slate-700">{note}</p>}
       </div>
 
-      <Section title="정산 조건" aside={!editing && <button type="button" className={ghost} onClick={() => setEditing(true)}>고치기</button>}>
-        {editing ? (
-          <EditPanel p={p} kinds={list.kinds} onClose={() => setEditing(false)} onSaved={(m) => { setEditing(false); setNote(m); reload(); }} />
-        ) : (
-          <>
-            <p className="text-sm text-slate-600">{KIND_DESC[p.kind]}</p>
-            <table className="w-full text-sm"><tbody>
-              {settleRows(p.settle).map(([k, v]) => <tr key={k} className="border-t border-slate-100 align-top"><th className="w-24 py-1.5 pr-2 text-left font-semibold text-slate-600">{k}</th><td className="py-1.5">{v}</td></tr>)}
-            </tbody></table>
-            {p.memo && <p className="rounded-lg bg-slate-50 p-2 text-sm">메모: {p.memo}</p>}
-          </>
-        )}
-      </Section>
-
-      <Section id="join" title="가입 (약관·정산 조건 서명)">
-        <p className="text-sm">
-          {!p.join ? "아직 가입 링크를 만들지 않았어요."
-            : signed ? `${date(p.join.signed_at)}에 서명했어요.${p.join.biz ? ` 국세청 조회: ${p.join.biz}.` : ""}${p.join.idv ? " 대표자 본인인증 완료." : ""}`
-            : `가입 링크를 ${date(p.join.expires_at)}까지 열어 두었어요. 업체가 ${p.join.views}번 열었고 아직 서명 전이에요.`}
-        </p>
-        {inviting ? <InvitePanel p={p} idvLive={!!list.idv_live} onDone={reload} /> : (
-          <div className="grid gap-1">
-            <button type="button" className={`${signed ? ghost : btn} justify-self-start`} onClick={() => setInviting(true)}>{signed ? "바뀐 조건으로 다시 서명 받기" : p.join ? "가입 링크 새로 만들기" : "가입 링크 만들기"}</button>
-            {signed && <p className="text-xs text-slate-500">정산 조건이나 약관을 바꿨을 때만 써요. 먼저 서명한 문서는 그대로 남아요.</p>}
-          </div>
-        )}
-      </Section>
+      {portal && reqJobs > 0 && jobsSection}
 
       <Section id="settle-month" title="월 정산">
         <p className="text-xs text-slate-500">일정(계약서 앱)에 적힌 이 업체 일감을 달마다 모았어요. {p.settle?.pay ? `지급: ${p.settle.pay}` : ""}</p>
@@ -162,6 +142,22 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
         )) : <p className="text-sm text-slate-500">가입 서명을 받은 뒤에 정산서를 만들 수 있어요.</p>}
       </Section>
 
+      <Section id="join" title="가입 (약관·정산 조건 서명)">
+        <p className="text-sm">
+          {!p.join ? "아직 가입 링크를 만들지 않았어요."
+            : signed ? `${date(p.join.signed_at)}에 서명했어요.${p.join.biz ? ` 국세청 조회: ${p.join.biz}.` : ""}${p.join.idv ? " 대표자 본인인증 완료." : ""}`
+            : `가입 링크를 ${date(p.join.expires_at)}까지 열어 두었어요. 업체가 ${p.join.views}번 열었고 아직 서명 전이에요.`}
+        </p>
+        {inviting ? <InvitePanel p={p} idvLive={!!list.idv_live} onDone={reload} /> : (
+          <div className="grid gap-1">
+            <button type="button" className={`${signed ? ghost : btn} justify-self-start`} onClick={() => setInviting(true)}>{signed ? "바뀐 조건으로 다시 서명 받기" : p.join ? "가입 링크 새로 만들기" : "가입 링크 만들기"}</button>
+            {signed && <p className="text-xs text-slate-500">정산 조건이나 약관을 바꿨을 때만 써요. 먼저 서명한 문서는 그대로 남아요.</p>}
+          </div>
+        )}
+      </Section>
+
+      {portal && reqJobs === 0 && jobsSection}
+
       {portal && (
         <Section id="accounts" title="업체 계정">
           <p className="text-sm text-slate-600">업체 담당자가 홈페이지 &quot;업체 전용&quot;에서 로그인해 현장을 맡기고 진행 상황을 봐요.</p>
@@ -169,11 +165,21 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
         </Section>
       )}
 
-      {portal && (
-        <Section id="jobs" title={`맡긴 현장${myJobs.length ? ` ${myJobs.length}건` : ""}`}>
-          {myJobs.length ? <ul className="grid gap-2">{myJobs.map((j) => <JobRow key={j.id} j={j} onSaved={reload} />)}</ul> : <p className="text-sm text-slate-500">업체 계정으로 맡긴 현장이 아직 없어요.</p>}
-        </Section>
-      )}
+      <Section title="정산 조건" aside={!editing && <button type="button" className={ghost} onClick={() => setEditing(true)}>고치기</button>}>
+        {editing ? (
+          <EditPanel p={p} kinds={list.kinds} onClose={() => setEditing(false)} onSaved={(m) => { setEditing(false); setNote(m); reload(); }} />
+        ) : (
+          <>
+            <p className="text-sm">{settleLine(p.settle)}</p>
+            <p className="text-sm text-slate-600">{KIND_DESC[p.kind]}</p>
+            <details className="text-sm"><summary className="cursor-pointer font-semibold text-slate-700">조건 자세히 보기</summary>
+            <table className="w-full text-sm"><tbody>
+              {settleRows(p.settle).map(([k, v]) => <tr key={k} className="border-t border-slate-100 align-top"><th className="w-24 py-1.5 pr-2 text-left font-semibold text-slate-600">{k}</th><td className="py-1.5">{v}</td></tr>)}
+            </tbody></table></details>
+            {p.memo && <p className="rounded-lg bg-slate-50 p-2 text-sm">메모: {p.memo}</p>}
+          </>
+        )}
+      </Section>
 
       <Section title="증거 기록" aside={<button type="button" className={ghost} onClick={() => setShowLog((v) => !v)}>{showLog ? "접기" : "보기"}</button>}>
         <p className="text-sm text-slate-600">가입 서명, 사업자 조회, 본인인증, 정산서, 계정 발급이 지울 수 없게 남아요. 다툼이 생기면 이 화면을 인쇄해 쓰면 돼요.</p>

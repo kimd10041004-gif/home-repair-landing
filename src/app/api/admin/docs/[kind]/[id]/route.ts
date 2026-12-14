@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { orgRpc } from "@/lib/orgApi";
 import { actorArg } from "@/lib/actor";
 import { needActor } from "@/lib/orgServer";
+import { listFieldLogs } from "@/lib/fieldLog";
+import { canSeeSite } from "@/lib/siteAccess";
+import { canAt, DEFAULT_BRANCH, DEFAULT_COMPANY } from "@/lib/orgShared";
 
 type Ctx = { params: Promise<{ kind: string; id: string }> };
 
@@ -17,6 +20,13 @@ export async function GET(req: NextRequest, { params }: Ctx) {
   const r = await orgRpc(kind === "c" ? "oa_doc_contract" : "oa_doc_quote", { p_actor: actorArg(a), p_id: id });
   if (r.error === "NOT_FOUND") return notFound();
   if (r.error) return NextResponse.json({ error: "계약서 앱 자료를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요." }, { status: 503 });
+  if (kind === "c") {
+    // 이 계약서로 만든 현장 일지(같은 계약 번호)와, 없으면 만들 수 있는지
+    const no = String(((r.data ?? {}) as { no?: unknown }).no ?? "");
+    const site = no ? await listFieldLogs().then((all) => all.find((l) => l.contractNo === no)).catch(() => undefined) : undefined;
+    return NextResponse.json({ ...r, site: site && canSeeSite(a, site) ? { id: site.id, title: site.title, status: site.status } : null,
+      canMakeSite: canAt(a, "site.edit", { company: DEFAULT_COMPANY, branch: DEFAULT_BRANCH, team: null }) });
+  }
   return NextResponse.json(r);
 }
 

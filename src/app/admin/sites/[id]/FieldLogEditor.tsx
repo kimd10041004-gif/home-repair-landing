@@ -182,7 +182,7 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
     <Page wide>
       <PageHead section="sites"
         back={{ href: "/admin/sites", label: "현장" }}
-        eyebrow={<span className="flex items-center gap-1.5"><Chip tone={ST_CHIP[log.status]}>{ST_TEXT[log.status]}</Chip>{log.contractNo ? <Chip>계약 {log.contractNo}</Chip> : null}</span>}
+        eyebrow={<span className="flex items-center gap-1.5"><Chip tone={ST_CHIP[log.status]}>{ST_TEXT[log.status]}</Chip>{log.contractNo ? <a href={`/admin/docs?q=${encodeURIComponent(log.contractNo)}`} className="inline-flex" title="계약서 보기"><Chip>계약 {log.contractNo} ›</Chip></a> : null}</span>}
         title={log.title}
         sub={[log.customer, siteRange(log.startDate, log.endDate), log.entries.length ? `현장 소식 ${log.entries.length}개` : ""].filter(Boolean).join(" · ")}
         right={<MoreMenu items={[

@@ -37,7 +37,12 @@ export type TodaySite = {
   plan: FieldPlanItem[];
   /** 일정만 볼 수 있는 현장(현장 일지 권한 없음): 오늘·내일 일정에만 보이고 할 일·단계 수에는 안 들어간다 */
   schedOnly?: boolean;
+  /** 계약서로 만든 현장이면 계약 번호 */
+  contractNo?: string;
 };
+/** 오늘 화면에 쓰는 계약서 요약(관리 화면 '계약·견적'). 사장님·실장만 받는다 */
+export type TodayDoc = { id: string; no: string; title: string; client: string; status: string; updated?: number; signedAt?: number; start?: string; done?: boolean;
+  req?: { status: string; created?: number | null; viewed?: number | null } | null; idvAlert?: number };
 export type TodayJob = { id: string; org: string; status: string; title: string; addr: string; createdAt: string };
 /** 업체 쪽 할 일 (가입 승인, 정산서, 이의 등). 업체 상세 화면 주소를 들고 온다. */
 export type TodayPtn = { id: string; tone: "urgent" | "normal" | "info"; title: string; detail: string; href: string };
@@ -49,6 +54,7 @@ export type TodayMe = { root: boolean; name: string; can: { leads: boolean; addL
 /** 오늘(또는 지난) 연락할 영업처 */
 export type TodaySales = { id: string; name: string; next_at: string; status: string; kind: string };
 export type TodayData = { today: string; leads: TodayLead[]; sites: TodaySite[]; jobs: TodayJob[]; ptn?: TodayPtn[]; errors: string[]; me?: TodayMe; sales?: TodaySales[]; approvals?: number; myRequests?: number;
+  /** 계약서(사장님·실장): 서명 요청 보내기·서명 기다림·현장 일지 만들기·본인인증 확인 */ docs?: TodayDoc[];
   /** 팀장 이름 연결이 안 된 현장 직원(사장님·직원 관리자에게만) */ appLink?: { id: string; name: string }[] };
 
 export type StageKey = "new" | "talk" | "quoted" | "ready" | "working" | "done";
@@ -118,6 +124,23 @@ export function todos(d: TodayData, now = Date.now()): Todo[] {
   }
   for (const s of d.sites.filter((x) => !x.schedOnly).filter((x) => x.status !== "done" && !x.crewName && x.startDate && daysSince(`${x.startDate}T00:00:00+09:00`, now) >= -3)) {
     out.push({ id: `crew-${s.id}`, tone: "normal", title: `${s.title} 팀장 정하기`, detail: s.startDate >= d.today ? `${s.startDate.slice(5).replace("-", "/")} 시작 예정` : "진행 중인데 팀장 미정", href: `/admin/sites/${s.id}` });
+  }
+  // 계약서: 본인인증이 계약서와 다름(급함) → 작성 중(서명 요청 보내기) → 서명 끝났는데 현장 일지 없음 → 서명 기다림 2일 넘음
+  const withSite = new Set(d.sites.map((s) => s.contractNo).filter(Boolean));
+  const t = (c: TodayDoc) => c.title || c.client || "계약서";
+  for (const c of d.docs ?? []) {
+    const href = `/admin/docs/c/${c.id}`;
+    const reqOpen = c.req && c.req.status !== "void" && c.req.status !== "signed" && c.req.status !== "expired";
+    if (c.idvAlert) out.push({ id: `idv-${c.id}`, tone: "urgent", title: `${t(c)} 본인인증 확인`, detail: `계약서와 다른 분이 인증한 기록 ${c.idvAlert}건 · 손님께 확인`, href });
+    if (c.status === "draft" && !reqOpen && (!c.updated || now - c.updated < 30 * DAY)) {
+      out.push({ id: `sign-${c.id}`, tone: "normal", title: `${t(c)} 서명 요청 보내기`, detail: ["작성 중 계약서", c.client].filter(Boolean).join(" · "), href });
+    } else if (reqOpen && c.req?.created && now - c.req.created >= 2 * DAY) {
+      out.push({ id: `wait-${c.id}`, tone: "info", title: `${t(c)} 서명 기다림`, detail: `요청 ${Math.floor((now - c.req.created) / DAY)}일째 · ${c.req.viewed ? "손님이 열어봤어요" : "손님이 아직 안 열었어요"}`, href });
+    }
+    const soon = c.start ? daysSince(`${c.start}T00:00:00+09:00`, now) >= -7 : Boolean(c.signedAt && now - c.signedAt < 14 * DAY);
+    if (c.status === "signed" && !c.done && c.no && !withSite.has(c.no) && soon && d.me?.can.addSite !== false) {
+      out.push({ id: `mksite-${c.id}`, tone: "normal", title: `${t(c)} 현장 일지 만들기`, detail: ["서명 끝남", c.start ? `공사 ${c.start.slice(5).replace("-", "/")} 시작` : ""].filter(Boolean).join(" · "), href });
+    }
   }
   for (const j of d.jobs.filter((x) => x.status === "requested")) {
     out.push({ id: `job-${j.id}`, tone: "normal", title: `${j.org} 견적 요청`, detail: [j.title, j.addr].filter(Boolean).join(" · "), href: "/admin/partners?tab=jobs" });

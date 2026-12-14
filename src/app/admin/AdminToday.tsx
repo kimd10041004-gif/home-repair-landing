@@ -9,7 +9,7 @@ import { visitText } from "@/lib/leadShared";
 import { CONTRACT_APP } from "./adminLinks";
 import { Chip, Empty, Group, Icon, Notice, Page, PageHead, Row, Skeleton, callBtn, crewText, type Tone } from "./ds";
 
-const ERR_TEXT: Record<string, string> = { leads: "상담 접수함", sites: "현장 일지", jobs: "업체 일감", partners: "업체 할 일", sales: "영업 연락" };
+const ERR_TEXT: Record<string, string> = { leads: "상담 접수함", sites: "현장 일지", jobs: "업체 일감", partners: "업체 할 일", sales: "영업 연락", docs: "계약서" };
 const ALL_CAN = { leads: true, addLead: true, sites: true, addSite: true, sched: true, ptn: true, sales: false, addSales: false, contractApp: true, quote: true };
 
 function addDays(ymd: string, n: number): string {
@@ -29,7 +29,7 @@ function fetchToday(): Promise<{ ok: boolean; data: unknown }> {
 
 const TODO_TONE: Record<string, Tone> = { urgent: "urgent", normal: "wait", info: "none" };
 /** 큰 카드 버튼 이름: '열기' 대신 할 일 그대로 */
-const OPEN_LABEL: Record<string, string> = { lead: "상담 열기", next: "상담 열기", quoted: "상담 열기", stale: "상담 열기", late: "완료 처리하기", crew: "팀장 정하기", job: "견적 요청 보기", ptn: "업체에서 보기" };
+const OPEN_LABEL: Record<string, string> = { lead: "상담 열기", next: "상담 열기", quoted: "상담 열기", stale: "상담 열기", late: "완료 처리하기", crew: "팀장 정하기", job: "견적 요청 보기", ptn: "업체에서 보기", idv: "계약서 열기", sign: "계약서 열기", wait: "계약서 열기", mksite: "계약서 열기" };
 const openLabel = (id: string) => OPEN_LABEL[id.split("-")[0]] ?? "열기";
 
 /** 묶음 오른쪽 '전체 보기 ›' (모든 묶음이 같은 모양) */
@@ -105,9 +105,10 @@ export default function AdminToday() {
   const shortcuts: { label: string; sub?: string; href: string; ext?: boolean }[] = [];
   if (can.addLead) shortcuts.push({ label: "새 상담 넣기", sub: "전화·당근·셀인해로 받은 문의", href: "/admin/leads?new=1" });
   if (can.addSales) shortcuts.push({ label: "새 연락처 넣기", sub: "영업 목록에 새로 넣어요", href: "/admin/sales?new=1" });
-  if (can.quote) shortcuts.push({ label: "새 견적서", sub: "지난 견적 항목을 불러와 바로 써요", href: "/admin/docs/q/new" });
+  if (can.quote) shortcuts.push({ label: "새 견적서", sub: "상담 화면에서 쓰면 손님 정보가 채워지고 그 상담에 이어져요", href: "/admin/docs/q/new" });
+  if (data.docs) shortcuts.push({ label: "계약·견적", sub: "작성 중 계약서, 서명 진행, 본인인증 기록", href: "/admin/docs" });
   if (can.addSite) shortcuts.push({ label: "새 현장 만들기", sub: "현장 목록에서 새로 만들어요", href: "/admin/sites?new=1" });
-  if (can.contractApp) shortcuts.push({ label: "계약서 앱", sub: me.root ? "견적서·계약서·인건비. 직원도 같은 아이디로 들어가요" : "이 아이디·비밀번호로 들어가요", href: CONTRACT_APP.home, ext: true });
+  if (can.contractApp) shortcuts.push({ label: "계약서 앱", sub: me.root ? "서명 요청·변경 계약·완료 확인·인건비" : "서명 요청·변경 계약·완료 확인. 이 아이디·비밀번호로 들어가요", href: CONTRACT_APP.home, ext: true });
   if (!me.root) shortcuts.push({ label: "내 계정", sub: "비밀번호·알림", href: "/admin/account" });
 
   const hero = (

@@ -7,7 +7,7 @@ import type { Approval, LogItem, OrgData, Perms, Role, SalesTarget, SalesTouch }
 import { PERM_KEYS } from "@/lib/orgShared";
 
 // fieldLog.ts는 서버 저장소 코드를 같이 불러오므로 체크리스트 기본값만 여기 둔다(같은 이름).
-const defaultChecklist = (): FieldCheckItem[] => ["엘리베이터·복도 보양", "철거 작업", "폐기물 반출", "현장 청소·정리", "철거 후 사진"].map((label, i) => ({ id: `c${i + 1}`, label, done: false }));
+export const defaultChecklist = (): FieldCheckItem[] => ["엘리베이터·복도 보양", "철거 작업", "폐기물 반출", "현장 청소·정리", "철거 후 사진"].map((label, i) => ({ id: `c${i + 1}`, label, done: false }));
 
 const ymd = (n: number) => {
   const d = new Date(Date.now() + n * 86400000);
@@ -28,13 +28,13 @@ export function demoLeads(): Lead[] {
   return [
     lead({ area: "예시 수원시 영통구 매탄동", status: "new", name: "예시 고객A", assignee: "pDemoPark1", phone: "010-0000-0001", wantDate: ymd(9), quote: { kind: "home", type: "아파트 전체", pyeong: 25, total: 1750000, pay: 1750000, subsidy: 0, summary: "- 아파트 전체 철거 (25평 × 7만원): 1,750,000원" } }, 0.5),
     lead({ area: "예시 인천 연수구 연수동", status: "new", source: "daangn", memo: "상가 20평 원상복구 문의, 채팅으로 사진 받음", consentAt: "" }, 6),
-    lead({ area: "예시 용인 수지구 풍덕천동", status: "quoted", source: "sellinhae", name: "예시 고객B", phone: "010-0000-0002", wantDate: ymd(25), consentAt: "", note: "33평, 엘베 있음. 견적 451만 보냄", quoteAmount: 4510000,
+    lead({ area: "예시 용인 수지구 풍덕천동", status: "quoted", source: "sellinhae", name: "예시 고객B", phone: "010-0000-0002", wantDate: ymd(25), consentAt: "", note: "33평, 엘베 있음. 견적 451만 보냄", quoteAmount: 4510000, docs: { quote: { id: "QDemo0001", no: "Q-2612-031", total: 4090000 }, contract: { id: "CDemo0004", no: "D-2612-004" } },
       log: [{ at: ago(118), ...by("root"), kind: "chat", text: "셀인해 채팅으로 평면도 받음" }, { at: ago(118), ...by("root"), kind: "status", text: "새 문의 → 연락함" }, { at: ago(80), ...by("root"), kind: "status", text: "연락함 → 견적 보냄" }] }, 120, 80),
     lead({ area: "예시 서울 관악구 신림동", status: "contacted", source: "phone", name: "예시 고객C", assignee: "pDemoPark1", phone: "010-0000-0003", consentAt: "", nextAt: seoulAt(-0.5),
       log: [{ at: ago(28), ...by("park"), kind: "call", text: "다음 주 방문 원함, 평면도 문자로 받기로" }, { at: ago(28), ...by("park"), kind: "status", text: "새 문의 → 연락함" }, { at: ago(4), ...by("park"), kind: "noanswer" }, { at: ago(4), ...by("park"), kind: "next", text: "오늘 저녁" }] }, 30, 4),
     lead({ area: "예시 성남 분당구 정자동", status: "visit", name: "예시 고객D", assignee: "pDemoPark1", phone: "010-0000-0004", wantDate: ymd(4), visitAt: `${ymd(1)}T14:00`,
       log: [{ at: ago(48), ...by("park"), kind: "call", text: "내일 오후 방문 약속" }, { at: ago(20), ...by("park"), kind: "visit", text: "내일 오후 2시" }] }, 50, 20),
-    lead({ area: "예시 화성 동탄", status: "won", source: "referral", name: "예시 고객E", phone: "010-0000-0005", consentAt: "" }, 200, 150),
+    lead({ area: "예시 화성 동탄", status: "won", source: "referral", name: "예시 고객E", phone: "010-0000-0005", consentAt: "", docs: { contract: { id: "CDemo0001", no: "D-2612-001" } } }, 200, 150),
     lead({ area: "예시 부천 중동", status: "lost", name: "예시 고객F", phone: "010-0000-0006" }, 400, 300),
   ];
 }
@@ -47,10 +47,10 @@ function site(title: string, o: Partial<FieldLog>): FieldLog {
 export function demoSites(): FieldLog[] {
   const done = defaultChecklist().map((c, i) => ({ ...c, done: i < 3 }));
   return [
-    site("예시 동탄 아파트 전체 철거", { customer: "예시 고객E 고객님", startDate: ymd(0), endDate: ymd(2), status: "working", crewName: "예시팀장", checklist: done, plan: [{ date: ymd(0), text: "보양·주방 철거" }, { date: ymd(1), text: "욕실 철거·반출" }, { date: ymd(2), text: "청소·사진" }] }),
+    site("예시 동탄 아파트 전체 철거", { contractNo: "D-2612-001", customer: "예시 고객E 고객님", startDate: ymd(0), endDate: ymd(2), status: "working", crewName: "예시팀장", checklist: done, plan: [{ date: ymd(0), text: "보양·주방 철거" }, { date: ymd(1), text: "욕실 철거·반출" }, { date: ymd(2), text: "청소·사진" }] }),
     site("예시 신림 상가 원상복구", { startDate: ymd(-6), endDate: ymd(-1), status: "working", crewName: "예시팀장" }),
     site("예시 정자동 욕실 철거", { startDate: ymd(2), endDate: ymd(2) }),
-    site("예시 영통 원룸 철거", { startDate: ymd(-8), endDate: ymd(-7), status: "done", completedAt: ymd(-7), crewName: "예시팀장", checklist: defaultChecklist().map((c) => ({ ...c, done: true })) }),
+    site("예시 영통 원룸 철거", { contractNo: "D-2611-014", startDate: ymd(-8), endDate: ymd(-7), status: "done", completedAt: ymd(-7), crewName: "예시팀장", checklist: defaultChecklist().map((c) => ({ ...c, done: true })) }),
   ];
 }
 

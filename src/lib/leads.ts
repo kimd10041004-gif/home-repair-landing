@@ -10,7 +10,7 @@
 
 import { del, list, put } from "@vercel/blob";
 
-import { LEAD_CONTACT_KINDS, LEAD_SOURCES, LEAD_STATUS_LABEL, visitText, type Lead, type LeadContactKind, type LeadLogItem, type LeadQuote, type LeadSource, type LeadState, type LeadStatus, type LeadSubmission } from "./leadShared";
+import { cleanDocInput, docLogText, LEAD_CONTACT_KINDS, LEAD_SOURCES, LEAD_STATUS_LABEL, visitText, type Lead, type LeadContactKind, type LeadLogItem, type LeadQuote, type LeadSource, type LeadState, type LeadStatus, type LeadSubmission } from "./leadShared";
 export { LEAD_STATUS_LABEL, type Lead, type LeadQuote, type LeadState, type LeadStatus, type LeadSubmission };
 
 const STATUSES = Object.keys(LEAD_STATUS_LABEL) as LeadStatus[];
@@ -174,6 +174,14 @@ export async function updateLeadState(id: string, input: unknown): Promise<Lead 
   if (state.status !== prev.status) add.push({ at, by, byName, kind: "status", text: `${LEAD_STATUS_LABEL[prev.status]} → ${LEAD_STATUS_LABEL[state.status]}` });
   if ((state.visitAt ?? "") !== (prev.visitAt ?? "")) add.push({ at, by, byName, kind: "visit", text: state.visitAt ? visitText(state.visitAt) : "약속 지움" });
   if (state.nextAt && state.nextAt !== prev.nextAt) add.push({ at, by, byName, kind: "next", text: visitText(state.nextAt) });
+  // 이어 둔 견적서·계약서: 보낸 것만 바꾸고 나머지는 그대로
+  const doc = cleanDocInput(r.doc);
+  const docs = { ...(prev.docs ?? {}), ...(doc ? { [doc.kind]: { id: doc.id, no: doc.no, ...(doc.total !== undefined ? { total: doc.total } : {}) } } : {}) };
+  if (docs.quote || docs.contract) state.docs = docs;
+  if (doc) {
+    const was = prev.docs?.[doc.kind];
+    if (!was || was.id !== doc.id || was.total !== doc.total) add.push({ at, by, byName, kind: "doc", text: docLogText(doc) });
+  }
   const log = [...(prev.log ?? []), ...add].slice(-60);
   if (log.length) state.log = log;
   await putJson(`${ROOT}${id}/s-${String(Date.now()).padStart(13, "0")}-${token(6)}.json`, state);

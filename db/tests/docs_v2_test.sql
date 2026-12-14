@@ -70,9 +70,19 @@ do $$ declare r jsonb; d jsonb; q text := pg_temp.id('q1'); begin
   raise notice 'PASS 2 대표 승인';
 end $$;
 
--- 3. 견적 권한: 상담(견적 고치기 '맡은 것만')은 못 씀, 실장은 씀, 이상한 입력은 막음, 연락처 권한 없으면 연락처 안 바뀜
-do $$ declare r jsonb; q text := pg_temp.id('q1'); begin
-  assert public.oa_doc_quote_save(pg_temp.k(), pg_temp.id('park2'), q, '{"title":"x"}') ->> 'error' = 'FORBIDDEN', 'inbound cannot';
+-- 3. 견적 권한: 상담(견적 고치기 '맡은 것만')은 새로 쓰고 내가 쓴 것만 고침, 실장은 다 씀, 이상한 입력은 막음, 연락처 권한 없으면 연락처 안 바뀜
+do $$ declare r jsonb; q text := pg_temp.id('q1'); mine text; begin
+  assert public.oa_doc_quote_save(pg_temp.k(), pg_temp.id('park2'), q, '{"title":"x"}') ->> 'error' = 'NOT_FOUND', 'inbound cannot touch others';
+  r := public.oa_doc_quote_save(pg_temp.k(), pg_temp.id('park2'), '', '{"title":"상담 견적","customer":"손님","phone":"010-2222-3333","items":[{"name":"철거","price":"100000","qty":"2"}]}');
+  assert r ->> 'ok' = 'true', 'inbound writes new ' || r::text;
+  mine := r ->> 'id';
+  assert (select data ->> 'by' from public.quotes where id = mine) = pg_temp.id('park2'), 'writer kept';
+  assert public.oa_doc_quote_save(pg_temp.k(), pg_temp.id('park2'), mine, '{"remarks":"고침"}') ->> 'ok' = 'true', 'inbound edits own';
+  assert public.oa_doc_quote_save(pg_temp.k(), null, mine, '{"remarks":"사장님"}') ->> 'ok' = 'true', 'owner edits it too';
+  assert (select data ->> 'by' from public.quotes where id = mine) = pg_temp.id('park2'), 'writer not replaced by later edit';
+  r := public.oa_doc_meta(pg_temp.k(), pg_temp.id('park2'));
+  assert r ->> 'canEditQuote' = 'true' and r ->> 'quoteOwn' = 'true' and r ->> 'canEditContract' = 'false', 'inbound meta ' || r::text;
+  delete from public.quotes where id = mine;
   assert public.oa_doc_quote_save(pg_temp.k(), pg_temp.id('lee2'), '', '{"title":"x"}') ->> 'error' = 'FORBIDDEN', 'leader cannot';
   r := public.oa_doc_quote_save(pg_temp.k(), pg_temp.id('kim2'), q, '{"remarks":"실장 메모"}');
   assert r ->> 'ok' = 'true', 'manager can';

@@ -28,7 +28,7 @@ export default function DocsList() {
   const [err, setErr] = useState<string | null>(null);
   const [tab, setTab] = useState<"c" | "q">(sp.get("tab") === "q" ? "q" : "c");
   const [stage, setStage] = useState<ContractStage | "all">(() => (STAGES.some((s) => s.key === sp.get("st")) ? (sp.get("st") as ContractStage) : "all"));
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(() => (sp.get("q") ?? "").slice(0, 40));
   const [meta, setMeta] = useState<DocMeta | null>(null);
 
   useEffect(() => {
@@ -63,6 +63,7 @@ export default function DocsList() {
       {!d && !err && <Skeleton rows={5} />}
       {d && !d.canContract && !d.canQuote && <Empty title="볼 수 있는 계약서·견적서가 없어요" text="계약 보기나 견적 보기 권한이 있는 사람만 볼 수 있어요." />}
 
+      {d?.quoteOwn && tab === "q" && <Notice>내가 쓴 견적서만 보여요. 상담 화면에서 &lsquo;견적서 쓰기&rsquo;로 쓰면 그 상담에 이어져요.</Notice>}
       {d && (d.canContract || d.canQuote) && (
         <ListLayout side={<>
           {d.canContract && d.canQuote && (

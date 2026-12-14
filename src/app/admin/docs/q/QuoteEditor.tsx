@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CLIENT_KIND, PROOF, PROOF_WHEN, SITE_TYPE, VAT_LABEL, num, quoteAutoTitle, quoteSum, won, type DocMeta, type QuoteBody, type QuoteDetail, type QuoteItem } from "@/lib/docsShared";
 import { ask, DetailLayout, ghostOnWhite, Slot, Icon, Notice, Page, PageHead, Sheet, Skeleton, smallGhost, toast, SearchBox } from "../../ds";
-import { Area, Card, Field, Num, Pick, rid, SaveBar, Text, Toggle, useBase, useLeaveGuard, withAs, Won } from "../form";
+import { Area, Card, Field, linkLeadDoc, Num, Pick, rid, SaveBar, Text, Toggle, useBase, useLeadParam, useLeaveGuard, withAs, Won } from "../form";
 
 const UNITS = ["식", "EA", "평", "m", "m2", "자", "set", "대", "면", "개"];
 const newItem = (p?: Partial<QuoteItem>): QuoteItem => ({ id: rid(), key: "", name: "", spec: "", qty: "1", unit: "식", price: "", areaLink: false, ...p });
@@ -29,6 +29,24 @@ export default function QuoteEditor({ id }: { id?: string }) {
   const [saving, setSaving] = useState(false);
   const [picker, setPicker] = useState(false);
   const [pq, setPq] = useState("");
+  const lead = useLeadParam();
+  // 상담에서 넘어왔으면 그 상담의 손님 정보·손님이 계산한 내용(참고)
+  const [from, setFrom] = useState<{ area: string; name: string; summary?: string; total?: number; memo?: string } | null>(null);
+  useEffect(() => {
+    if (!lead) return;
+    fetch(`/api/admin/leads/${lead}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((l) => {
+      if (!l) return;
+      setFrom({ area: l.area ?? "", name: l.name ?? "", summary: l.quote?.summary, total: l.quote?.total, memo: l.memo });
+      if (id) return; // 고치기는 견적서 내용 그대로
+      setQ((x) => {
+        if (!x) return x;
+        const pre: QuoteBody = { ...x, customer: x.customer || l.name || "", phone: x.phone || (l.piiHidden ? "" : l.phone || ""), site: x.site || l.area || "",
+          ...(l.quote?.kind === "store" ? { siteType: "store" } : {}), ...(l.quote?.pyeong && !x.area ? { area: String(l.quote.pyeong) } : {}) };
+        setOrig(JSON.stringify(pre));
+        return pre;
+      });
+    }).catch(() => undefined);
+  }, [lead, id]);
 
   useEffect(() => {
     fetch("/api/admin/docs/meta", { cache: "no-store" }).then((r) => r.json()).then((m: DocMeta) => setMeta(m)).catch(() => setMeta(null));
@@ -51,12 +69,12 @@ export default function QuoteEditor({ id }: { id?: string }) {
   const dirty = q !== null && JSON.stringify(q) !== orig;
   useLeaveGuard(dirty);
   const t = useMemo(() => (q ? quoteSum(q) : { sum: 0, discount: 0, total: 0 }), [q]);
-  const back = id ? { href: withAs(`/admin/docs/q/${id}`), label: "견적서" } : { href: withAs("/admin/docs?tab=q"), label: "계약·견적" };
+  const back = id ? { href: withAs(`/admin/docs/q/${id}${lead ? `?lead=${lead}` : ""}`), label: "견적서" } : lead ? { href: withAs(`/admin/leads/${lead}`), label: "상담" } : { href: withAs("/admin/docs?tab=q"), label: "계약·견적" };
   const head = <PageHead section="contract" back={back} title={id ? "견적서 고치기" : "새 견적서"} />;
 
   if (err) return <Page>{head}<Notice tone="danger">{err}</Notice></Page>;
   if (!q) return <Page>{head}<Skeleton rows={6} /></Page>;
-  if (meta && !meta.canEditQuote) return <Page>{head}<Notice tone="warn">견적서를 쓰고 고칠 권한이 없어요. 견적 고치기(회사 전체) 권한이 있는 사람이 할 수 있어요.</Notice></Page>;
+  if (meta && !meta.canEditQuote) return <Page>{head}<Notice tone="warn">견적서를 쓰고 고칠 권한이 없어요. 직원·권한에서 &lsquo;견적 고치기&rsquo;가 있는 역할만 쓸 수 있어요.</Notice></Page>;
 
   const set = (p: Partial<QuoteBody>) => setQ((x) => (x ? { ...x, ...p } : x));
   const setItem = (i: number, p: Partial<QuoteItem>) => setQ((x) => (x ? { ...x, items: (x.items ?? []).map((it, j) => (j === i ? { ...it, ...p } : it)) } : x));
@@ -114,8 +132,10 @@ export default function QuoteEditor({ id }: { id?: string }) {
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { toast(j.error ?? "저장하지 못했어요.", "danger"); return; }
       setOrig(JSON.stringify(q));
-      toast(j.approvalCleared ? "저장했어요. 내용이 바뀌어 대표 승인이 풀렸어요." : id ? "저장했어요." : `견적서 ${j.no ?? ""}를 만들었어요.`);
-      router.push(withAs(`${base}/docs/q/${j.id}`));
+      // 상담에서 쓴 견적서는 그 상담에 이어 둔다(상담 화면 '진행'에 견적서·금액이 보임)
+      const linked = lead ? await linkLeadDoc(lead, { kind: "quote", id: j.id, no: j.no ?? "", total: typeof j.total === "number" ? j.total : undefined }) : false;
+      toast(j.approvalCleared ? "저장했어요. 내용이 바뀌어 대표 승인이 풀렸어요." : id ? "저장했어요." : `견적서 ${j.no ?? ""}를 만들었어요.${linked ? " 상담에도 이어 뒀어요." : ""}`);
+      router.push(withAs(`${base}/docs/q/${j.id}${lead ? `?lead=${lead}` : ""}`));
     } finally { setSaving(false); }
   }
 
@@ -125,6 +145,7 @@ export default function QuoteEditor({ id }: { id?: string }) {
     <Page wide>
       {head}
       {approved && <Notice tone="warn">대표 승인된 견적서예요. 내용을 바꿔 저장하면 승인이 풀려요.</Notice>}
+      {from && !id && <Notice><span className="whitespace-pre-line">{from.area} 상담에서 손님 정보를 채웠어요. 저장하면 그 상담에 이 견적서가 이어져요.{from.summary ? `\n손님이 홈페이지에서 계산한 내용${from.total ? `(예상 ${Math.round(from.total / 10000).toLocaleString("ko-KR")}만 원)` : ""}: ${from.summary.split("\n").map((x) => x.replace(/^\s*[-•·]\s*/, "").trim()).filter(Boolean).join(" · ")}` : ""}{from.memo ? `\n손님 메모: ${from.memo}` : ""}</span></Notice>}
 
       <DetailLayout main={<>
         <Slot n={1}>

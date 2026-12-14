@@ -57,16 +57,18 @@ declare
   root boolean := exists(select 1 from public.org_people where id = a and is_root);
   -- 견적서는 아직 맡은 사람이 없어서 '회사 전체' 범위로 견적을 볼 수 있는 사람만(계약서 앱도 실장 이상만 봄)
   canq boolean := root or public._org_rank_at(a, 'quote.view', 'dada', null, null) >= 4 or public._org_rank_at(a, 'quote.edit', 'dada', null, null) >= 4;
+  -- '맡은 것만' 견적 권한(상담 직원): 내가 쓴 견적서(data.by)만
+  qown boolean := public._org_has_any(a, 'quote.view', 'dada') or public._org_has_any(a, 'quote.edit', 'dada');
 begin
   if not public._pa_ok(p_key) then return jsonb_build_object('error', 'FORBIDDEN'); end if;
-  return jsonb_build_object('ok', true, 'role', w->>'role', 'canContract', w is not null, 'canQuote', canq,
+  return jsonb_build_object('ok', true, 'role', w->>'role', 'canContract', w is not null, 'canQuote', canq or qown, 'quoteOwn', not canq and qown,
     'contracts', case when w is null then '[]'::jsonb else coalesce((select jsonb_agg(public._doc_csum(w, c) order by c.updated_at desc)
         from public.contracts c where public._mine(w, c.data)), '[]'::jsonb) end,
-    'quotes', case when not canq then '[]'::jsonb else coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+    'quotes', case when not (canq or qown) then '[]'::jsonb else coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
         'id', q.id, 'no', q.data->'no', 'title', q.data->'title', 'customer', q.data->'customer', 'site', q.data->'site', 'siteType', q.data->'siteType',
         'total', q.data->'total', 'vatLabel', q.data->'vatLabel', 'date', q.data->'date', 'updated', coalesce(q.data->'updatedAt', to_jsonb(public._ms(q.updated_at))),
         'approved', (q.data->'quote' ? 'approval'), 'sample', q.data->'quote'->'sample')) order by q.updated_at desc)
-        from (select * from public.quotes order by updated_at desc limit 300) q), '[]'::jsonb) end);
+        from (select * from public.quotes where canq or coalesce(data->>'by', '') = a order by updated_at desc limit 300) q), '[]'::jsonb) end);
 end $$;
 
 -- 계약서 한 장 자세히(+ 서명 요청·본인인증 기록·변경 계약·완료 확인·서류·현장 진입 정보·진행 공유·첨부 사진)
@@ -129,9 +131,12 @@ declare
   q public.quotes; d jsonb;
 begin
   if not public._pa_ok(p_key) then return jsonb_build_object('error', 'FORBIDDEN'); end if;
-  if not (root or public._org_rank_at(a, 'quote.view', 'dada', null, null) >= 4 or public._org_rank_at(a, 'quote.edit', 'dada', null, null) >= 4) then return jsonb_build_object('error', 'NOT_FOUND'); end if;
   select * into q from public.quotes where id = p_id;
   if not found then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  -- 회사 전체 견적 권한, 또는 '맡은 것만' 권한이면 내가 쓴 견적서(data.by)만
+  if not (root or public._org_rank_at(a, 'quote.view', 'dada', null, null) >= 4 or public._org_rank_at(a, 'quote.edit', 'dada', null, null) >= 4
+          or ((public._org_has_any(a, 'quote.view', 'dada') or public._org_has_any(a, 'quote.edit', 'dada')) and coalesce(q.data->>'by', '') = a)) then
+    return jsonb_build_object('error', 'NOT_FOUND'); end if;
   d := q.data;
   -- 손님 연락처 권한이 없으면 전화·이메일·사업자번호 빼기
   if not root and not public._org_has_any(a, 'cust.pii', 'dada') and jsonb_typeof(d->'quote') = 'object' then

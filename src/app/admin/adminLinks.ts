@@ -33,7 +33,7 @@ export const MORE_GROUPS: MoreGroup[] = [
   },
   {
     title: "견적·계약",
-    note: "견적서·계약서 쓰기는 여기서, 서명 요청·변경 계약·완료 확인은 계약서 앱에서 열려요. 직원은 관리 화면과 같은 아이디·비밀번호예요.",
+    note: "견적서는 상담 화면에서 쓰면 손님 정보가 채워지고 그 상담에 이어져요. 서명 요청·변경 계약·완료 확인은 계약서 앱에서 열려요(관리 화면과 같은 아이디·비밀번호).",
     links: [
       { href: "/admin/docs", label: "계약·견적 한눈에", short: "계약·견적", desc: "계약서·견적서 목록, 서명 진행, 본인인증 기록, 변경 계약·완료 확인", perm: "contract.view|contract.edit|quote.view|quote.edit|site.view", section: "contract", icon: "doc" },
       { href: "/admin/docs/q/new", label: "새 견적서", short: "견적서", desc: "견적서 쓰기, 지난 견적 항목 불러오기, 대표 승인", perm: "quote.edit", section: "contract", icon: "doc" },

@@ -16,7 +16,7 @@ export type QuoteSum = {
   total?: number; vatLabel?: string; date?: string; updated?: number; approved?: boolean; sample?: boolean;
 };
 
-export type DocList = { ok: boolean; role?: "owner" | "manager" | "leader" | null; canContract: boolean; canQuote: boolean; contracts: ContractSum[]; quotes: QuoteSum[] };
+export type DocList = { ok: boolean; role?: "owner" | "manager" | "leader" | null; canContract: boolean; canQuote: boolean; quoteOwn?: boolean; contracts: ContractSum[]; quotes: QuoteSum[] };
 
 export type ContractItem = { name?: string; desc?: string; qty?: string; unit?: string; price?: number; waste?: string };
 export type ContractData = {
@@ -54,10 +54,16 @@ export type ContractDetail = {
   access?: { status: string; created?: number; filled?: number; purge?: number; deleted?: number; reason?: string } | null;
   progress: { link?: { views: number; lastView?: number; created?: number } | null; posts: number };
   files: { kind: string; name?: string; size?: number; created?: number }[];
+  /** 이 계약서로 만든 현장 일지(같은 계약 번호). 볼 수 없으면 null */
+  site?: { id: string; title: string; status: string } | null;
+  /** 현장 일지를 만들 수 있는 사람인지 */
+  canMakeSite?: boolean;
 };
 
 export type QuoteItem = { id?: string; key?: string; name?: string; spec?: string; qty?: string; unit?: string; price?: string; areaLink?: boolean };
 export type QuoteData = {
+  /** 쓴 직원(새 화면에서 만든 견적서). '맡은 것만' 견적 권한이 자기 견적서를 찾을 때 */
+  by?: string;
   id?: string; no?: string; title?: string; customer?: string; site?: string; siteType?: string; total?: number; vatLabel?: string; date?: string; updatedAt?: number; device?: string;
   quote?: {
     title?: string; no?: string; date?: string; customer?: string; customerType?: string; custCeo?: string; custEmail?: string; custRegno?: string; phone?: string; bizKind?: string;
@@ -138,6 +144,7 @@ export function contractStage(c: ContractSum): ContractStage {
 /** 쓰기 화면에 필요한 것(db/docs_v2.sql oa_doc_meta) */
 export type DocMeta = {
   ok: boolean; canEditQuote: boolean; canEditContract: boolean; canApprove: boolean; hasSig: boolean; pii: boolean;
+  /** 견적 권한이 '맡은 것만'(상담 직원): 내가 쓴 견적서만 보고 고침 */ quoteOwn?: boolean;
   defaults: { dep?: number; late?: number; delay?: number; tFrom?: string; tTo?: string };
   presets: { name?: string; desc?: string; unit?: string; waste?: string; price?: number }[];
   crew: string[];

@@ -1,7 +1,7 @@
 "use client";
 
 // 견적서·계약서 쓰기 화면에 같이 쓰는 입력 조각
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { btn, fmtWonInput, input, label, textarea } from "../ds";
 
@@ -15,6 +15,23 @@ export function withAs(href: string): string {
   if (typeof window === "undefined" || !window.location.pathname.startsWith("/admin-demo")) return href;
   const as = new URLSearchParams(window.location.search).get("as");
   return as ? `${href}${href.includes("?") ? "&" : "?"}as=${encodeURIComponent(as)}` : href;
+}
+
+/** 상담에서 넘어온 화면이면 그 상담 id(주소 ?lead=…). 처음 그릴 때는 ""(서버 그림과 맞춤) */
+export function useLeadParam(): string {
+  return useSyncExternalStore(noSub, () => (new URLSearchParams(window.location.search).get("lead") ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40), () => "");
+}
+const noSub = () => () => undefined;
+
+/** 상담에 견적서·계약서를 이어 둔다(상담 화면 '진행'에 보이고 연락 기록에 남음). 실패해도 서류 저장은 그대로 */
+export async function linkLeadDoc(lead: string, doc: { kind: "quote" | "contract"; id: string; no: string; total?: number }): Promise<boolean> {
+  if (!lead) return false;
+  try {
+    const r = await fetch(`/api/admin/leads/${lead}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ doc }) });
+    return r.ok;
+  } catch {
+    return false;
+  }
 }
 
 export function Field({ k, hint, children, wide }: { k: string; hint?: string; children: React.ReactNode; wide?: boolean }) {

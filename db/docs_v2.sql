@@ -53,6 +53,12 @@ language sql stable security definer set search_path = public as $$
       or public._org_rank_at(a, 'quote.edit', 'dada', null, null) >= 4
 $$;
 
+-- '맡은 것만' 견적 고치기(상담 직원): 새 견적서를 쓰고, 내가 쓴 견적서(data.by)만 고친다
+create or replace function public._doc_qown(a text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public._org_has_any(a, 'quote.edit', 'dada')
+$$;
+
 -- 쓰기 화면에 필요한 것: 권한, 사장님 기본값(계약금 비율·작업 시간 등), 계약 항목 묶음(presets), 작업자 이름, 지난 견적에 자주 쓴 항목
 create or replace function public.oa_doc_meta(p_key text, p_actor text) returns jsonb
 language plpgsql stable security definer set search_path = public, extensions as $$
@@ -62,10 +68,11 @@ declare
   root boolean := exists(select 1 from public.org_people where id = a and is_root);
   s jsonb := coalesce((select settings from public.owner where id = 1), '{}'::jsonb);
   qe boolean := public._doc_qedit(a);
+  qo boolean := public._doc_qown(a);
   ce boolean := coalesce(w->>'role', '') in ('owner', 'manager');
 begin
   if not public._pa_ok(p_key) then return jsonb_build_object('error', 'FORBIDDEN'); end if;
-  return jsonb_build_object('ok', true, 'canEditQuote', qe, 'canEditContract', ce, 'canApprove', root,
+  return jsonb_build_object('ok', true, 'canEditQuote', qe or qo, 'quoteOwn', not qe and qo, 'canEditContract', ce, 'canApprove', root,
     'pii', root or public._org_has_any(a, 'cust.pii', 'dada'),
     'hasSig', root and coalesce(jsonb_typeof(s->'sig'), '') = 'array' and jsonb_array_length(s->'sig') > 0,
     'defaults', jsonb_strip_nulls(jsonb_build_object('dep', s->'dep', 'late', s->'late', 'delay', s->'delay', 'tFrom', s->'tFrom', 'tTo', s->'tTo')),
@@ -75,7 +82,7 @@ begin
     'crew', case when not ce then '[]'::jsonb else coalesce((select jsonb_agg(x->>'name') from jsonb_array_elements(case when jsonb_typeof(s->'staff') = 'array' then s->'staff' else '[]'::jsonb end) x
         where jsonb_typeof(x) = 'object' and coalesce(x->>'name', '') <> ''), '[]'::jsonb) end,
     -- 지난 견적서 항목: 같은 이름·단위끼리 묶어 가장 최근 단가, 많이 쓴 순
-    'quoteItems', case when not qe then '[]'::jsonb else coalesce((select jsonb_agg(jsonb_build_object('name', n, 'spec', sp, 'unit', u, 'price', pr, 'uses', c) order by c desc, n)
+    'quoteItems', case when not (qe or qo) then '[]'::jsonb else coalesce((select jsonb_agg(jsonb_build_object('name', n, 'spec', sp, 'unit', u, 'price', pr, 'uses', c) order by c desc, n)
         from (select it->>'name' n, it->>'unit' u, count(*) c,
                 (array_agg(it->>'price' order by q.updated_at desc))[1] pr, (array_agg(coalesce(it->>'spec', '') order by q.updated_at desc))[1] sp
               from (select * from public.quotes order by updated_at desc limit 100) q,
@@ -90,12 +97,12 @@ language plpgsql volatile security definer set search_path = public, extensions 
 declare
   a text := coalesce(p_actor, (select id from public.org_people where is_root));
   root boolean := exists(select 1 from public.org_people where id = a and is_root);
-  pii boolean;
+  pii boolean; qe boolean := public._doc_qedit(a);
   qid text := nullif(p_id, '');
   old public.quotes; oq jsonb := '{}'::jsonb; nq jsonb; d jsonb; vno text; today date := (now() at time zone 'Asia/Seoul')::date; pre text; kept boolean := false; isnew boolean := false;
 begin
   if not public._pa_ok(p_key) then return jsonb_build_object('error', 'FORBIDDEN'); end if;
-  if not public._doc_qedit(a) then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  if not (qe or public._doc_qown(a)) then return jsonb_build_object('error', 'FORBIDDEN'); end if;
   if jsonb_typeof(p_quote) <> 'object' or pg_column_size(p_quote) > 150000
      or (p_quote ? 'items' and (jsonb_typeof(p_quote->'items') <> 'array' or jsonb_array_length(p_quote->'items') > 200))
      or (p_quote ? 'stages' and (jsonb_typeof(p_quote->'stages') <> 'array' or jsonb_array_length(p_quote->'stages') > 10))
@@ -111,6 +118,8 @@ begin
   else
     select * into old from public.quotes where id = qid for update;
     if not found then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+    -- '맡은 것만'이면 내가 쓴 견적서만(남의 견적서는 있는지도 모르게)
+    if not qe and coalesce(old.data->>'by', '') <> a then return jsonb_build_object('error', 'NOT_FOUND'); end if;
     if jsonb_typeof(old.data->'quote') = 'object' then oq := old.data->'quote'; end if;
   end if;
   -- 견적 번호: 원래 번호 그대로, 새 견적서는 DD-날짜-순번(계약서 앱과 같은 모양)
@@ -129,7 +138,9 @@ begin
     'id', qid, 'no', vno, 'title', coalesce(nq->>'title', ''), 'customer', coalesce(nq->>'customer', ''), 'site', coalesce(nq->>'site', ''),
     'siteType', coalesce(nq->>'siteType', ''), 'date', nq->>'date', 'total', public._doc_quote_total(nq),
     'vatLabel', case when nq->>'vat' = 'incl' then '부가세 포함' else '부가세 별도' end,
-    'updatedAt', (extract(epoch from now()) * 1000)::bigint, 'device', 'admin', 'quote', nq);
+    'updatedAt', (extract(epoch from now()) * 1000)::bigint, 'device', 'admin', 'quote', nq)
+    -- 쓴 사람(새 견적서만): '맡은 것만' 권한이 자기 견적서를 찾을 때
+    || case when isnew then jsonb_build_object('by', a) else '{}'::jsonb end;
   insert into public.quotes(id, data, updated_at) values (qid, d, now())
     on conflict (id) do update set data = excluded.data, updated_at = now();
   perform public._org_log(a, 'dada', case when isnew then 'quote.add' else 'quote.edit' end, 'quote', qid,
@@ -231,7 +242,7 @@ begin
   return jsonb_build_object('ok', true, 'id', cid, 'no', d->'no', 'voided', nvoid);
 end $$;
 
-revoke execute on function public._doc_num(text), public._doc_quote_total(jsonb), public._doc_rand(int, boolean), public._doc_qedit(text) from public, anon, authenticated;
+revoke execute on function public._doc_num(text), public._doc_quote_total(jsonb), public._doc_rand(int, boolean), public._doc_qedit(text), public._doc_qown(text) from public, anon, authenticated;
 revoke execute on function public.oa_doc_meta(text, text), public.oa_doc_quote_save(text, text, text, jsonb), public.oa_doc_quote_approve(text, text, text, boolean),
   public.oa_doc_contract_save(text, text, text, jsonb) from public;
 grant execute on function public.oa_doc_meta(text, text), public.oa_doc_quote_save(text, text, text, jsonb), public.oa_doc_quote_approve(text, text, text, boolean),

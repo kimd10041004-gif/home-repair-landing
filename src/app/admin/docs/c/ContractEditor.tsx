@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CHECK_LABEL, CLIENT_KIND, CONTRACT_SITE_TYPES, VAT_LABEL, WASTE, contractFromQuote, contractSum, num, won, type ContractData, type ContractDetail, type ContractItem, type DocMeta, type QuoteDetail } from "@/lib/docsShared";
 import { ask, DetailLayout, ghostOnWhite, Slot, Icon, Notice, Page, PageHead, Sheet, Skeleton, smallGhost, toast } from "../../ds";
-import { Area, Card, Field, Num, Pick, SaveBar, Text, Toggle, useBase, useLeaveGuard, withAs, Won } from "../form";
+import { Area, Card, Field, Num, Pick, SaveBar, Text, Toggle, useBase, useLeaveGuard, withAs, Won, linkLeadDoc } from "../form";
 
 type Editable = Pick<ContractData, "title" | "client" | "site" | "work" | "items" | "vat" | "discount" | "pay" | "waste" | "wasteNote" | "keep" | "special" | "check" | "staff" | "schedMemo"> & { quoteId?: string };
 const KEYS: (keyof Editable)[] = ["title", "client", "site", "work", "items", "vat", "discount", "pay", "waste", "wasteNote", "keep", "special", "check", "staff", "schedMemo", "quoteId"];
@@ -20,6 +20,9 @@ export default function ContractEditor({ id }: { id?: string }) {
   const sp = useSearchParams();
   const base = useBase();
   const fromQuote = id ? null : sp.get("quote");
+  // 상담에서 이어 온 계약서면 저장할 때 그 상담에 이어 둔다
+  const lead = (sp.get("lead") ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
+  const lq = lead ? `lead=${lead}` : "";
   const [meta, setMeta] = useState<DocMeta | null>(null);
   const [c, setC] = useState<Editable | null>(null);
   const [full, setFull] = useState<ContractData | null>(null);
@@ -70,7 +73,7 @@ export default function ContractEditor({ id }: { id?: string }) {
   const dirty = c !== null && JSON.stringify(c) !== orig;
   useLeaveGuard(dirty && Boolean(id));
   const amount = useMemo(() => (c ? contractSum(c as ContractData) : 0), [c]);
-  const back = id ? { href: withAs(`/admin/docs/c/${id}`), label: "계약서" } : fromQuote ? { href: withAs(`/admin/docs/q/${fromQuote}`), label: "견적서" } : { href: withAs("/admin/docs"), label: "계약·견적" };
+  const back = id ? { href: withAs(`/admin/docs/c/${id}${lq ? `?${lq}` : ""}`), label: "계약서" } : fromQuote ? { href: withAs(`/admin/docs/q/${fromQuote}${lq ? `?${lq}` : ""}`), label: "견적서" } : lead ? { href: withAs(`/admin/leads/${lead}`), label: "상담" } : { href: withAs("/admin/docs"), label: "계약·견적" };
   const head = <PageHead section="contract" back={back} title={id ? "계약서 고치기" : "새 계약서"} sub={fromQuote ? "견적서 내용으로 채웠어요. 확인하고 고쳐 주세요." : undefined} />;
 
   if (err) return <Page>{head}<Notice tone="danger">{err}</Notice></Page>;
@@ -120,8 +123,9 @@ export default function ContractEditor({ id }: { id?: string }) {
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { toast(j.error ?? "저장하지 못했어요.", "danger"); return; }
       setOrig(JSON.stringify(c));
-      toast(j.voided ? "저장했어요. 보낸 서명 링크는 취소됐어요." : id ? "저장했어요." : `계약서 ${j.no ?? ""}를 만들었어요.`);
-      router.push(withAs(`${base}/docs/c/${j.id}`));
+      const linked = lead && !id ? await linkLeadDoc(lead, { kind: "contract", id: j.id, no: j.no ?? "" }) : false;
+      toast(j.voided ? "저장했어요. 보낸 서명 링크는 취소됐어요." : id ? "저장했어요." : `계약서 ${j.no ?? ""}를 만들었어요.${linked ? " 상담에도 이어 뒀어요." : ""}`);
+      router.push(withAs(`${base}/docs/c/${j.id}${lq ? `?${lq}` : ""}`));
     } finally { setSaving(false); }
   }
 

@@ -72,7 +72,30 @@ export type LeadState = {
   nextAt?: string;
   /** 연락·진행 기록(오래된 것부터, 최근 60개). 누가 언제 무엇을 했는지 */
   log?: LeadLogItem[];
+  /** 이 상담으로 쓴 견적서·계약서(관리 화면 '계약·견적'). 번호·금액은 적을 때 값 */
+  docs?: LeadDocs;
 };
+
+/** 상담에 이어 둔 견적서·계약서 */
+export type LeadDocLink = { id: string; no: string; total?: number };
+export type LeadDocs = { quote?: LeadDocLink; contract?: LeadDocLink };
+/** 상담에 이어 붙일 서류 하나(API로 보내는 모양) */
+export type LeadDocInput = { kind: "quote" | "contract"; id: string; no: string; total?: number };
+
+/** 서류 링크 모양 검사: 견적서 id는 q…, 계약서 id는 계약서 앱 것(영문·숫자) */
+export function cleanDocInput(v: unknown): LeadDocInput | null {
+  if (!v || typeof v !== "object") return null;
+  const r = v as Record<string, unknown>;
+  const kind = r.kind === "quote" || r.kind === "contract" ? r.kind : null;
+  const id = typeof r.id === "string" && /^[A-Za-z0-9_-]{4,40}$/.test(r.id) ? r.id : "";
+  const no = typeof r.no === "string" ? r.no.trim().slice(0, 40) : "";
+  if (!kind || !id) return null;
+  const total = typeof r.total === "number" && Number.isFinite(r.total) && r.total >= 0 && r.total < 1e11 ? Math.round(r.total) : undefined;
+  return { kind, id, no, ...(total !== undefined ? { total } : {}) };
+}
+export const DOC_KIND_LABEL = { quote: "견적서", contract: "계약서" } as const;
+/** 연락 기록에 남길 말: '견적서 DD-…(1,230,000원)' */
+export const docLogText = (d: LeadDocInput) => `${DOC_KIND_LABEL[d.kind]} ${d.no || "새로"}${d.total ? ` (${d.total.toLocaleString("ko-KR")}원)` : ""}`;
 
 /** 연락 기록 종류: 연락 결과 4가지 + 자동으로 남는 진행 기록 */
 export type LeadContactKind = "call" | "noanswer" | "sms" | "chat";
@@ -82,7 +105,7 @@ export type LeadLogItem = {
   at: string; // ISO
   by: string; // org_people.id 또는 p-root
   byName?: string;
-  kind: LeadContactKind | "status" | "visit" | "next";
+  kind: LeadContactKind | "status" | "visit" | "next" | "doc";
   text?: string;
 };
 

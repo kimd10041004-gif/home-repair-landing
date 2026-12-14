@@ -19,9 +19,9 @@ import AdminDashboard from "../admin/AdminDashboard";
 import type { SiteData } from "@/lib/siteData";
 import PartnersAdmin from "../admin/partners/PartnersAdmin";
 import PartnerDetail from "../admin/partners/[id]/PartnerDetail";
-import { LEAD_CONTACT_KINDS, LEAD_SOURCES, LEAD_STATUS_LABEL, visitText, type Lead, type LeadContactKind, type LeadLogItem, type LeadSource } from "@/lib/leadShared";
+import { cleanDocInput, docLogText, LEAD_CONTACT_KINDS, LEAD_SOURCES, LEAD_STATUS_LABEL, visitText, type Lead, type LeadContactKind, type LeadLogItem, type LeadSource } from "@/lib/leadShared";
 import type { FieldLog } from "@/lib/fieldLog";
-import { demoApprovals, demoContracts, demoKinds, demoLeads, demoOrg, demoOrgLog, demoPartners, demoQuotes, demoSales, demoSalesLog, demoSites, type DemoContract } from "./fixtures";
+import { defaultChecklist, demoApprovals, demoContracts, demoKinds, demoLeads, demoOrg, demoOrgLog, demoPartners, demoQuotes, demoSales, demoSalesLog, demoSites, type DemoContract } from "./fixtures";
 import { quoteSum, type ContractData, type ContractSum, type DocMeta, type QuoteBody, type QuoteData } from "@/lib/docsShared";
 import DocsList from "../admin/docs/DocsList";
 import QuoteEditor from "../admin/docs/q/QuoteEditor";
@@ -94,7 +94,7 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
     const can = {
       leads: hasAny(ac, "inq.view"), addLead: hasAny(ac, "inq.edit"), sites: hasAny(ac, "site.view"), addSite: canAt(ac, "site.edit", home),
       sched: hasAny(ac, "sched.view"), ptn: canAt(ac, "ptn.view", { ...home, branch: null }), sales: hasAny(ac, "sales.view"), addSales: hasAny(ac, "sales.edit"),
-      contractApp: ac.root || appRoleOf(ac) !== null, quote: ac.root || appRoleOf(ac) === "manager",
+      contractApp: ac.root || appRoleOf(ac) !== null, quote: ac.root || hasAny(ac, "quote.edit"),
     };
     const wide = (k: string) => ac.root || canAt(ac, k, { ...home, branch: null });
     const due = d.sales.filter((x) => !x.dnc && x.next_at && x.next_at <= today() && !["won", "refused", "paused"].includes(x.status))
@@ -104,12 +104,15 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
     return json({
       today: today(),
       leads: leads.map((l) => ({ id: l.id, area: l.area, name: l.name, phone: seePii(ac, l) ? l.phone : "", status: l.status, source: l.source ?? "web", createdAt: l.createdAt, updatedAt: l.updatedAt, wantDate: l.wantDate, total: l.quote?.total ?? 0, type: l.quote?.type ?? "", siteId: l.siteId, ...(l.visitAt && l.status === "visit" ? { visitAt: l.visitAt } : {}), ...(l.nextAt && l.status !== "won" && l.status !== "lost" ? { nextAt: l.nextAt } : {}) })),
-      sites: sites.map((s) => ({ id: s.id, title: s.title, customer: s.customer, status: s.status, startDate: s.startDate, endDate: s.endDate, completedAt: s.completedAt, crewName: s.crewName ?? "", done: (s.checklist ?? []).filter((c) => c.done).length, total: (s.checklist ?? []).length, plan: s.plan ?? [], ...("schedOnly" in s ? { schedOnly: true } : {}) })),
+      sites: sites.map((s) => ({ ...(s.contractNo ? { contractNo: s.contractNo } : {}), id: s.id, title: s.title, customer: s.customer, status: s.status, startDate: s.startDate, endDate: s.endDate, completedAt: s.completedAt, crewName: s.crewName ?? "", done: (s.checklist ?? []).filter((c) => c.done).length, total: (s.checklist ?? []).length, plan: s.plan ?? [], ...("schedOnly" in s ? { schedOnly: true } : {}) })),
       jobs: [], // 예시 업체 일감은 '시험' 업체 것이라 실제 서버처럼 오늘 화면에는 안 넣는다
       ptn: can.ptn && ac.root ? ptnTodos(d.ptn, []).map((t) => ({ id: t.id, tone: t.tone, title: t.title, detail: t.detail, href: ptnTodoHref(t) })) : [],
       errors: [], sales: can.sales ? due : [], approvals: ac.root || canAt(ac, "pay.approve", { ...home, branch: null }) ? 1 : 0, myRequests: demoAs().key === "manager" ? 1 : 0, // 예시 승인 요청은 실장(김예시)이 보낸 것
       me: { root: ac.root, name: ac.name, can, crew: myCrewName(ac), linked: !ac.root && Boolean(ac.appName), leader: !ac.root && can.sites && !can.addSite },
       appLink: ac.root ? demoUnlinked(d) : [],
+      // 계약서 할 일(사장님·실장): 실제 서버처럼 계약서 목록 요약
+      ...(ac.root || appRoleOf(ac) === "manager" ? { docs: d.contracts.filter((c) => c.status !== "void").map((c) => ({ id: c.id, no: c.data.no ?? "", title: c.data.title ?? "", client: c.data.client?.bizname || c.data.client?.name || "", status: c.status, updated: c.updated, signedAt: c.data.signedAt, start: c.data.work?.start, done: Boolean(c.data.done),
+        req: c.extra.requests.find((r) => r.status !== "void") ?? null, idvAlert: c.extra.idvLog.filter((x) => !x.seen && ["name_mismatch", "birth_mismatch", "used"].includes(x.result)).length || undefined })) } : {}),
     });
   }
   if (parts[0] === "me" && method === "GET") {
@@ -151,9 +154,42 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
       if (l.status !== was.status) add.push({ at, by, byName, kind: "status", text: `${LEAD_STATUS_LABEL[was.status]} → ${LEAD_STATUS_LABEL[l.status]}` });
       if ((l.visitAt ?? "") !== was.visitAt) add.push({ at, by, byName, kind: "visit", text: l.visitAt ? visitText(l.visitAt) : "약속 지움" });
       if (l.nextAt && l.nextAt !== was.nextAt) add.push({ at, by, byName, kind: "next", text: visitText(l.nextAt) });
+      const doc = cleanDocInput(b.doc);
+      if (doc) { l.docs = { ...(l.docs ?? {}), [doc.kind]: { id: doc.id, no: doc.no, ...(doc.total !== undefined ? { total: doc.total } : {}) } }; add.push({ at, by, byName, kind: "doc", text: docLogText(doc) }); }
       if (add.length) l.log = [...(l.log ?? []), ...add].slice(-60);
       return json(l);
     }
+  }
+  // 서명 끝난 계약서로 현장 일지 만들기(같은 계약 번호면 그 현장) — 상담 '계약 연결하기'와 계약서 화면이 함께 씀
+  const siteFromContract = (cid: string): { id: string; existed: boolean } | { error: string } => {
+    const c = d.contracts.find((x) => x.id === cid);
+    if (!c) return { error: "계약서를 찾을 수 없습니다." };
+    if (c.status !== "signed") return { error: "아직 서명이 끝나지 않은 계약서입니다. 손님 서명이 끝난 뒤 다시 넣어 주세요." };
+    const ex = d.sites.find((x) => x.contractNo === c.data.no);
+    if (ex) return { id: ex.id, existed: true };
+    const now = new Date().toISOString();
+    const ns: FieldLog = { id: `SDemoN${Date.now().toString(36)}`.padEnd(24, "x"), title: c.data.work?.name || c.data.title || "계약 현장", customer: c.data.client?.name ? `${c.data.client.name} 고객님` : "", scope: (c.data.items ?? []).map((it) => it.name).filter(Boolean).join("\n"),
+      startDate: c.data.work?.start ?? "", endDate: c.data.work?.end ?? c.data.work?.start ?? "", status: "scheduled", completedAt: "", plan: c.data.work?.start ? [{ date: c.data.work.start, text: "보양 · 철거 시작" }] : [], crewName: "", checklist: defaultChecklist(), crewKey: "demo", createdAt: now, updatedAt: now, entries: [], contractNo: c.data.no };
+    d.sites.unshift(ns);
+    return { id: ns.id, existed: false };
+  };
+  if (parts[0] === "leads" && parts[2] === "contract" && method === "POST") {
+    const l = d.leads.find((x) => x.id === parts[1]);
+    if (!l) return json({ error: "신청을 찾을 수 없습니다." }, 404);
+    if (typeof b.contractId !== "string") return json({ error: "예시 화면에서는 서명 링크로 연결할 수 없어요. 위 목록에서 계약서를 골라 주세요." }, 400);
+    const r = siteFromContract(b.contractId);
+    if ("error" in r) return json(r, 400);
+    const c = d.contracts.find((x) => x.id === b.contractId)!;
+    const by = demoActor();
+    l.status = "won"; l.siteId = r.id; l.nextAt = undefined; l.updatedAt = new Date().toISOString();
+    l.docs = { ...(l.docs ?? {}), contract: { id: c.id, no: c.data.no ?? "" } };
+    l.log = [...(l.log ?? []), { at: l.updatedAt, by: by.id, byName: by.root ? "사장님" : by.name, kind: "status" as const, text: "계약 연결" }].slice(-60);
+    return json({ siteId: r.id, contractNo: c.data.no });
+  }
+  if (parts[0] === "sites" && parts[1] === "from-contract" && method === "POST") {
+    if (typeof b.contractId !== "string") return json({ error: "예시 화면에서는 서명 링크로 만들 수 없어요." }, 400);
+    const r = siteFromContract(b.contractId);
+    return "error" in r ? json(r, 400) : json(r, r.existed ? 200 : 201);
   }
   if (parts[0] === "sites") {
     if (!parts[1] && method === "GET") return json(d.sites.map(summary));
@@ -252,6 +288,10 @@ function docs(parts: string[], method: string, b: Record<string, unknown>): Resp
   const w = docWho(ac);
   const canQ = ac.root || bestScope(ac, "quote.view") === "company" || bestScope(ac, "quote.edit") === "company";
   const qe = ac.root || bestScope(ac, "quote.edit") === "company";
+  // '맡은 것만' 견적 권한(상담 직원): 새로 쓰고, 내가 쓴 견적서(data.by)만 보고 고침(실제 DB와 같음)
+  const qo = !qe && hasAny(ac, "quote.edit");
+  const qOwnView = !canQ && (hasAny(ac, "quote.view") || hasAny(ac, "quote.edit"));
+  const seeQ = (q: { data: QuoteData }) => canQ || (qOwnView && q.data.by === ac.id);
   const ce = w?.role === "owner" || w?.role === "manager";
   const pii = ac.root || hasAny(ac, "cust.pii");
   const mine = (c: DemoContract) => !w || w.role !== "leader" || (Boolean(w.crew) && (c.data.staff ?? []).includes(w.crew as string));
@@ -265,21 +305,21 @@ function docs(parts: string[], method: string, b: Record<string, unknown>): Resp
       const o = agg.get(k);
       agg.set(k, o ? { ...o, uses: o.uses + 1 } : { name: it.name, spec: it.spec, unit: it.unit, price: it.price, uses: 1 });
     }
-    const m: DocMeta = { ok: true, canEditQuote: qe, canEditContract: ce, canApprove: ac.root, hasSig: ac.root, pii,
+    const m: DocMeta = { ok: true, canEditQuote: qe || qo, quoteOwn: qo, canEditContract: ce, canApprove: ac.root, hasSig: ac.root, pii,
       defaults: { dep: 30, late: 1, delay: 3, tFrom: "09:00", tTo: "17:00" },
       presets: ce ? [{ name: "주방 철거", desc: "상하부장·타일", unit: "식", price: 1200000, waste: "포함" }, { name: "욕실 철거", desc: "타일·도기·천장재", unit: "곳", price: 700000 }, { name: "바닥재 철거", desc: "강마루·장판", unit: "평", price: 30000 }] : [],
-      crew: ce ? ["예시팀장", "예시팀장2"] : [], quoteItems: qe ? [...agg.values()].sort((a, z) => z.uses - a.uses) : [] };
+      crew: ce ? ["예시팀장", "예시팀장2"] : [], quoteItems: qe || qo ? [...agg.values()].sort((a, z) => z.uses - a.uses) : [] };
     return json(m);
   }
   // 견적서 저장(실제 DB oa_doc_quote_save와 같은 규칙: 합계는 서버 계산, 내용 그대로면 대표 승인 남김)
   if (parts[1] === "q" && parts[2] && !parts[3] && method === "PUT") {
-    if (!qe) return json({ error: "고칠 권한이 없어요." }, 403);
+    if (!qe && !qo) return json({ error: "고칠 권한이 없어요." }, 403);
     const inp = { ...((b.quote ?? {}) as QuoteBody) };
     delete inp.approval; delete (inp as Record<string, unknown>).id; delete inp.no;
     if (!pii) { delete inp.phone; delete inp.custEmail; delete inp.custRegno; }
     const isNew = parts[2] === "new";
     const old = isNew ? null : d.quotes.find((x) => x.id === parts[2]);
-    if (!isNew && !old) return json({ error: "찾을 수 없어요." }, 404);
+    if (!isNew && (!old || (!qe && old.data.by !== ac.id))) return json({ error: "찾을 수 없어요." }, 404);
     const id = old?.id ?? `QDemoN${Date.now().toString(36)}`;
     const oq = old?.data.quote ?? {};
     const { approval: oa, ...oqRest } = oq;
@@ -288,7 +328,7 @@ function docs(parts: string[], method: string, b: Record<string, unknown>): Resp
     const kept = Boolean(oa) && same(oqRest, nq);
     if (kept) nq.approval = oa;
     const total = quoteSum(nq).total;
-    const data: QuoteData = { ...(old?.data ?? {}), id, no, title: nq.title ?? "", customer: nq.customer ?? "", site: nq.site ?? "", siteType: nq.siteType ?? "", date: nq.date, total, vatLabel: nq.vat === "incl" ? "부가세 포함" : "부가세 별도", updatedAt: Date.now(), device: "admin", quote: nq };
+    const data: QuoteData = { ...(old?.data ?? { by: ac.id }), id, no, title: nq.title ?? "", customer: nq.customer ?? "", site: nq.site ?? "", siteType: nq.siteType ?? "", date: nq.date, total, vatLabel: nq.vat === "incl" ? "부가세 포함" : "부가세 별도", updatedAt: Date.now(), device: "admin", quote: nq };
     if (old) { old.data = data; old.updated = Date.now(); } else d.quotes.unshift({ id, updated: Date.now(), data });
     return json({ ok: true, id, no, total, approvalCleared: Boolean(oa) && !kept });
   }
@@ -336,20 +376,22 @@ function docs(parts: string[], method: string, b: Record<string, unknown>): Resp
         req, idvAlert: w.role === "leader" ? undefined : c.extra.idvLog.filter((l) => !l.seen && ["name_mismatch", "birth_mismatch", "used"].includes(l.result)).length || undefined,
         changes: c.extra.changes.length || undefined, doneSign: c.extra.doneSigns[0]?.status, done: Boolean(x.done) };
     });
-    return json({ ok: true, role: w?.role ?? null, canContract: Boolean(w), canQuote: canQ, contracts,
-      quotes: canQ ? d.quotes.map((q) => ({ id: q.id, no: q.data.no, title: q.data.title, customer: q.data.customer, site: q.data.site, siteType: q.data.siteType, total: q.data.total, vatLabel: q.data.vatLabel, date: q.data.date, updated: q.updated, approved: Boolean(q.data.quote?.approval), sample: q.data.quote?.sample })) : [] });
+    return json({ ok: true, role: w?.role ?? null, canContract: Boolean(w), canQuote: canQ || qOwnView, quoteOwn: qOwnView, contracts,
+      quotes: d.quotes.filter(seeQ).map((q) => ({ id: q.id, no: q.data.no, title: q.data.title, customer: q.data.customer, site: q.data.site, siteType: q.data.siteType, total: q.data.total, vatLabel: q.data.vatLabel, date: q.data.date, updated: q.updated, approved: Boolean(q.data.quote?.approval), sample: q.data.quote?.sample })) });
   }
   if (parts[1] === "c") {
     const c = d.contracts.find((x) => x.id === parts[2]);
     if (!w || !c || !mine(c)) return json({ error: "찾을 수 없어요. 지워졌거나 볼 권한이 없을 수 있어요." }, 404);
     const lead = w.role === "leader";
+    const site = c.data.no ? d.sites.find((x) => x.contractNo === c.data.no) : undefined;
     return json({ ok: true, role: w.role, status: c.status, updated: c.updated, data: cFor(w, c.data), ...c.extra,
+      site: site ? { id: site.id, title: site.title, status: site.status } : null, canMakeSite: canAt(ac, "site.edit", { company: "dada", branch: "dada-main", team: null, owner: null }),
       requests: lead ? c.extra.requests.map((r) => ({ ...r, signer: null })) : c.extra.requests,
       idvLog: lead ? [] : c.extra.idvLog, changes: lead ? [] : c.extra.changes, papers: w.role === "owner" ? c.extra.papers : [] });
   }
   if (parts[1] === "q") {
     const q = d.quotes.find((x) => x.id === parts[2]);
-    if (!canQ || !q) return json({ error: "찾을 수 없어요. 지워졌거나 볼 권한이 없을 수 있어요." }, 404);
+    if (!q || !seeQ(q)) return json({ error: "찾을 수 없어요. 지워졌거나 볼 권한이 없을 수 있어요." }, 404);
     const pii = ac.root || hasAny(ac, "cust.pii");
     return json({ ok: true, updated: q.updated, data: pii ? q.data : { ...q.data, quote: { ...q.data.quote, phone: undefined, custEmail: undefined, custRegno: undefined } } });
   }

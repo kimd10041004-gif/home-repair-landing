@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LEAD_CONTACT_LABEL, LEAD_SOURCE_LABEL, LEAD_STAGE_LABEL, LEAD_STATUS_LABEL, leadSubStatus, leadSource, nextDue, noAnswerStreak, seoulNowMinute, visitText, type Lead, type LeadContactKind, type LeadLogItem, type LeadStatus } from "@/lib/leadShared";
 import { manwon } from "@/lib/pricing";
+import { contractStage, msText, won, type ContractSum, type DocList, type DocMeta } from "@/lib/docsShared";
 import { ago, STATUS_CHIP } from "../LeadsInbox";
 import { Chip, ContactBar, DetailLayout, Group, Slot, Icon, MoreMenu, NextCard, Notice, Page, PageHead, Row, Sheet, btn, btnBlock, ghost, ghostOnWhite, input, label, ask, useNotice, NoticeLine, shortDate } from "../../ds";
 
@@ -13,8 +14,8 @@ const FLOW: LeadStatus[] = ["new", "contacted", "visit", "quoted", "won", "lost"
 /** 지금 상태에서 다음에 할 일 한 줄 */
 const NEXT: Record<LeadStatus, string> = {
   new: "손님께 전화나 문자로 먼저 연락하고 '연락했어요'를 눌러 주세요.",
-  contacted: "방문 날짜를 잡거나, 사진으로 충분하면 견적서를 만들어 보낸 뒤 진행 상태를 '견적 보냄'으로 바꿔 주세요.",
-  visit: "방문 뒤 견적서를 만들어 보내고 '견적 보냈어요'를 눌러 주세요.",
+  contacted: "방문 날짜를 잡거나, 사진으로 충분하면 견적서를 써서 보낸 뒤 '견적 보냈어요'를 눌러 주세요.",
+  visit: "방문 뒤 견적서를 써서 손님께 보내고 '견적 보냈어요'를 눌러 주세요.",
   quoted: "손님 답을 기다리는 중이에요. 3일이 지나면 한 번 더 연락해 보세요.",
   won: "계약했어요. 현장 일지에서 날짜와 팀장을 정해 주세요.",
   lost: "보류·취소된 상담이에요. 다시 연락이 오면 상태를 바꾸면 돼요.",
@@ -44,7 +45,7 @@ function atText(iso: string): string {
   const h = Number(t.slice(11, 13));
   return `${Number(t.slice(5, 7))}/${Number(t.slice(8, 10))} ${h < 12 ? "오전" : "오후"} ${h % 12 || 12}:${t.slice(14, 16)}`;
 }
-const LOG_TITLE: Record<LeadLogItem["kind"], string> = { ...LEAD_CONTACT_LABEL, status: "진행 상태", visit: "방문", next: "다음 연락" };
+const LOG_TITLE: Record<LeadLogItem["kind"], string> = { ...LEAD_CONTACT_LABEL, status: "진행 상태", visit: "방문", next: "다음 연락", doc: "서류" };
 
 export default function LeadDetail({ initial, canEdit = true, canAssign = true, canDelete = true }: { initial: Lead; canEdit?: boolean; canAssign?: boolean; canDelete?: boolean }) {
   const [openedAt] = useState(() => Date.now()); // 견적 보낸 지 며칠(화면 연 때 기준)
@@ -75,6 +76,19 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
   const [visitTime, setVisitTime] = useState(() => (initial.visitAt ?? "").slice(11, 16) || "10:00");
   const [qAmount, setQAmount] = useState(() => (initial.quoteAmount ? String(initial.quoteAmount) : ""));
   const [ed, setEd] = useState(() => ({ name: initial.name, phone: initial.phone, area: initial.area, memo: initial.memo }));
+  // 견적서·계약서(관리 화면 '계약·견적'): 쓸 수 있는지, 계약 연결 때 고를 서명 끝난 계약서
+  const [dm, setDm] = useState<DocMeta | null>(null);
+  const [signed, setSigned] = useState<ContractSum[] | null>(null);
+  const [seeC, setSeeC] = useState(true); // 계약서를 볼 수 있는 사람인지(상담 직원은 못 봄)
+  useEffect(() => {
+    fetch("/api/admin/docs/meta", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((m) => setDm(m?.ok ? m : null)).catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    if (sheet !== "contract" || signed) return;
+    fetch("/api/admin/docs", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null))
+      .then((d: DocList | null) => { setSeeC(Boolean(d?.canContract)); setSigned((d?.contracts ?? []).filter((c) => contractStage(c) === "signed" || contractStage(c) === "done")); })
+      .catch(() => setSigned([]));
+  }, [sheet, signed]);
 
   async function save(patch: Record<string, unknown>, ok: string) {
     setBusy(true);
@@ -108,11 +122,11 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
   }
 
   // 서명 끝난 계약서 링크로 이 상담을 계약서와 잇고 현장 일지를 만든다.
-  async function connectContract() {
+  async function connectContract(contractId?: string) {
     setBusy(true);
     say.clear();
     try {
-      const r = await fetch(`/api/admin/leads/${lead.id}/contract`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ link }) });
+      const r = await fetch(`/api/admin/leads/${lead.id}/contract`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(contractId ? { contractId } : { link }) });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error);
       router.push(`/admin/sites/${d.siteId}`);
@@ -181,6 +195,16 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
     void save({ contact: { kind: ck, text: cText }, nextAt: cNext, ...(toContacted ? { status: "contacted" } : {}) },
       `'${LEAD_CONTACT_LABEL[ck]}'${particle(LEAD_CONTACT_LABEL[ck], "로")} 남겼어요.${toContacted ? " 상태가 '연락함'이 됐어요." : ""}${nextLabel}`);
   }
+  const docs = lead.docs ?? {};
+  const canQuote = canEdit && Boolean(dm?.canEditQuote);
+  const quoteNew = `/admin/docs/q/new?lead=${lead.id}`;
+  const quoteHref = docs.quote ? `/admin/docs/q/${docs.quote.id}?lead=${lead.id}` : "";
+  const contractHref = docs.contract ? `/admin/docs/c/${docs.contract.id}?lead=${lead.id}` : "";
+  // 견적 보냈어요: 이어 둔 견적서 금액을 미리 채운다
+  function openQuoteSheet() {
+    if (!qAmount && docs.quote?.total) setQAmount(String(docs.quote.total));
+    setSheet("quote");
+  }
   const dueNext = nextDue(lead.nextAt);
   const missed = noAnswerStreak(lead.log);
   // 상태마다 큰 버튼 하나
@@ -188,7 +212,7 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
     : dueNext ? { label: "연락 결과 남기기", run: () => openContact() }
     : lead.status === "new" ? { label: digits || lead.piiHidden ? "연락했어요" : `${LEAD_SOURCE_LABEL[leadSource(lead)]} 채팅으로 연락했어요`, run: () => openContact() }
     : lead.status === "contacted" ? { label: "방문 날짜 잡기", run: () => setSheet("visit") }
-    : lead.status === "visit" ? { label: "견적 보냈어요", run: () => setSheet("quote") }
+    : lead.status === "visit" ? (!docs.quote && canQuote ? { label: "견적서 쓰기", run: () => router.push(quoteNew) } : { label: "견적 보냈어요", run: openQuoteSheet })
     : lead.status === "quoted" ? { label: "계약 연결하기", run: () => setSheet("contract") }
     : lead.status === "won" ? (lead.siteId ? { label: "현장 일지 열기", run: () => router.push(`/admin/sites/${lead.siteId}`) } : { label: "현장 일지 만들기", run: () => void convert() })
     : { label: "다시 진행하기", run: () => void save({ status: "contacted" }, "'연락함'으로 바꿨어요.") };
@@ -230,7 +254,8 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
           : lead.nextAt && (lead.status === "new" || lead.status === "contacted") ? `${missed ? `${missed}번 안 받았어요. ` : ""}${visitText(lead.nextAt)}에 다시 연락해요. 그때 '오늘' 화면에 떠요.`
           : lead.status === "new" && !digits && !lead.piiHidden ? `${LEAD_SOURCE_LABEL[src]} 채팅으로 먼저 연락하고 '연락했어요'를 눌러 주세요.`
           : nudge ? `견적 보낸 지 ${quotedDays}일 지났어요. ${digits && !lead.piiHidden ? "위 전화로" : "채팅으로"} 한 번 더 연락하고, 계약하면 연결해 주세요.`
-          : lead.status === "visit" && lead.visitAt ? `${visitText(lead.visitAt)} 방문이에요. 다녀온 뒤 견적서를 보내고 '견적 보냈어요'를 눌러 주세요.` : NEXT[lead.status];
+          : lead.status === "visit" && docs.quote ? `견적서 ${docs.quote.no}${docs.quote.total ? `(${won(docs.quote.total)})` : ""}를 썼어요. 손님께 보냈으면 '견적 보냈어요'를 눌러 주세요.`
+          : lead.status === "visit" && lead.visitAt ? `${visitText(lead.visitAt)} 방문이에요. 다녀온 뒤 견적서를 써서 보내고 '견적 보냈어요'를 눌러 주세요.` : NEXT[lead.status];
         // 전화는 위 연락처 칸의 큰 버튼 하나로(같은 버튼 두 개 안 둠). 여기서는 계약 연결을 옆으로
         const action = nudge && nextAction
           ? <button type="button" disabled={busy} onClick={nextAction.run} className={`${ghost} w-full`}>{nextAction.label}</button>
@@ -288,12 +313,15 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
           right={<span className={`text-[15px] font-medium ${dueNext ? "text-[#d22030]" : lead.nextAt ? "text-[#191f28]" : "text-[#8b95a1]"}`}>{lead.nextAt ? visitText(lead.nextAt) : "안 정함"}</span>} />}
         {(lead.visitAt || lead.status === "visit") && <Row title="방문 약속" onClick={canEdit ? () => setSheet("visit") : undefined}
           right={<span className={`text-[15px] font-medium ${lead.visitAt ? "text-[#191f28]" : "text-[#8b95a1]"}`}>{lead.visitAt ? visitText(lead.visitAt) : "날짜 안 정함"}</span>} />}
-        {lead.quoteAmount ? <Row title="보낸 견적" onClick={canEdit ? () => setSheet("quote") : undefined} right={<span className="text-[15px] font-medium text-[#191f28]">{lead.quoteAmount.toLocaleString("ko-KR")}원</span>} /> : null}
+        {docs.quote ? <Row title="견적서" sub={`${docs.quote.no}${docs.quote.total ? ` · ${won(docs.quote.total)}` : ""}`} href={quoteHref} right={<Chip tone="accent">보기</Chip>} />
+          : canQuote && lead.status !== "won" && lead.status !== "lost" ? <Row title="견적서" sub="손님 정보를 채워 바로 써요" href={quoteNew} right={<Chip>쓰기</Chip>} /> : null}
+        {docs.contract ? <Row title="계약서" sub={docs.contract.no} href={contractHref} right={<Chip tone="accent">보기</Chip>} /> : null}
+        {lead.quoteAmount ? <Row title="보낸 견적" onClick={canEdit ? openQuoteSheet : undefined} right={<span className="text-[15px] font-medium text-[#191f28]">{lead.quoteAmount.toLocaleString("ko-KR")}원</span>} /> : null}
         <Row title="담당" onClick={canAssign && people && people.length > 0 ? () => setSheet("assign") : undefined}
           right={<span className={`text-[15px] font-medium ${lead.assignee ? "text-[#191f28]" : "text-[#8b95a1]"}`}>{lead.assignee ? who(lead.assignee) : "담당 없음"}</span>} />
         {lead.siteId
           ? <Row title="현장 일지" sub="이 상담으로 만든 현장" href={`/admin/sites/${lead.siteId}`} right={<Chip tone="accent">있음</Chip>} />
-          : <Row title="계약·현장 일지" sub="서명 링크 연결 또는 바로 만들기" onClick={() => setSheet("contract")} right={<Chip>아직</Chip>} />}
+          : <Row title="계약·현장 일지" sub="서명 끝난 계약서 고르기 또는 바로 만들기" onClick={canEdit ? () => setSheet("contract") : undefined} right={<Chip>아직</Chip>} />}
       </Group>
 
           </Slot>
@@ -362,7 +390,7 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
       </Sheet>
 
       <Sheet open={sheet === "quote"} title="견적 보냈어요" onClose={() => setSheet(null)}>
-        <p className="-mt-2 text-[14px] text-[#6b7684]">금액은 적지 않아도 돼요. 적으면 상담·오늘 화면에서 바로 보여요.</p>
+        <p className="-mt-2 text-[14px] text-[#6b7684]">{docs.quote?.total ? `견적서 ${docs.quote.no} 금액을 채워 뒀어요. 손님께 다른 금액을 말했다면 고쳐 주세요.` : "금액은 적지 않아도 돼요. 적으면 상담·오늘 화면에서 바로 보여요."}</p>
         <label className={label}>견적 금액 (선택)<input inputMode="numeric" className={input} placeholder="예: 1,750,000" value={qAmount ? Number(qAmount).toLocaleString("ko-KR") : ""} onChange={(e) => setQAmount(e.target.value.replace(/[^0-9]/g, "").slice(0, 10))} /></label>
         <button type="button" className={btnBlock} disabled={busy} onClick={() => { setSheet(null); void save({ status: lead.status === "visit" || lead.status === "contacted" || lead.status === "new" ? "quoted" : lead.status, quoteAmount: qAmount ? Number(qAmount) : null }, lead.status === "quoted" ? "견적 금액을 고쳤어요." : "'견적 보냄'으로 바꿨어요."); }}>{lead.status === "quoted" ? "금액 저장" : "견적 보냄으로 바꾸기"}</button>
       </Sheet>
@@ -395,25 +423,43 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
       </Sheet>
 
       <Sheet open={sheet === "contract"} title="계약 연결하기" onClose={() => setSheet(null)}>
-        <ol className="grid gap-3 rounded-2xl bg-white p-4 text-[15px] leading-snug">
-          {["계약서 앱 견적서 도구에서 견적서를 만들고 '이 견적으로 계약서 만들기'로 보내요.", "손님이 본인 확인 뒤 서명하면, 손님께 보낸 서명 링크를 아래에 붙여 넣어요.", "계약서 내용으로 현장 일지가 만들어지고 이 상담은 '계약'이 돼요."].map((t, i) => (
-            <li key={i} className="flex gap-3"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#eaf1ec] text-[13px] font-bold text-[#23392f]">{i + 1}</span><span>{t}</span></li>
-          ))}
-        </ol>
-        <div className="grid grid-cols-2 gap-2">
-          <a href="https://admin.bandeutjipsuri.co.kr/quote/" target="_blank" rel="noopener noreferrer" className={ghostOnWhite}>견적서 도구<Icon name="ext" size={16} /></a>
-          <button type="button" onClick={() => void copyForContract()} className={ghostOnWhite}>옮길 내용 복사</button>
-        </div>
-        <label className={label} htmlFor="lead-contract-link">서명 끝난 계약서 링크
-          <input id="lead-contract-link" value={link} onChange={(e) => setLink(e.target.value)} inputMode="url" placeholder="https://sign.bandeutjipsuri.co.kr/s/?t=…" className={input} />
-        </label>
-        <button type="button" disabled={busy || !link.trim()} onClick={() => void connectContract()} className={btnBlock}>계약서 연결하고 현장 일지 만들기</button>
-        {!lead.siteId && (
-          <div className="grid gap-2 border-t border-[#e5e8eb] pt-4">
-            <p className="text-[14px] text-[#6b7684]">계약서 링크 없이 계약했다면, 현장 일지를 바로 만들 수 있어요. 지역·작업 범위·희망 날짜가 채워지고 상태가 &lsquo;계약&rsquo;이 돼요.</p>
-            <button type="button" disabled={busy} onClick={() => void convert()} className={ghost}>링크 없이 현장 일지 만들기</button>
-          </div>
+        <p className="-mt-2 text-[14px] text-[#6b7684]">손님 서명이 끝난 계약서를 고르면 계약서 내용으로 현장 일지가 만들어지고, 이 상담은 &lsquo;계약&rsquo;이 돼요.</p>
+        {(() => {
+          // 이 상담에 이어 둔 계약서 → 이름·지역이 같은 계약서 → 나머지(최근 것부터)
+          const nm = (lead.name || "").replace(/\s/g, "");
+          const ar = (lead.area || "").split(/\s+/).filter((x) => x.length >= 2);
+          const score = (c: ContractSum) => (c.id === docs.contract?.id ? 0 : nm && (c.client ?? "").replace(/\s/g, "").includes(nm) ? 1 : ar.some((w) => (c.addr ?? "").includes(w)) ? 2 : 3);
+          const list = [...(signed ?? [])].sort((a, b) => score(a) - score(b)).slice(0, 8);
+          if (signed === null) return <p className="py-2 text-center text-[14px] text-[#8b95a1]">서명 끝난 계약서를 찾는 중…</p>;
+          return list.length ? (
+            <ul className="divide-y divide-[#f2f4f6] overflow-hidden rounded-2xl bg-white">
+              {list.map((c) => (
+                <Row key={c.id} title={c.title || c.addr || "계약서"} sub={[c.client, c.no, c.signedAt ? `서명 ${msText(c.signedAt)}` : ""].filter(Boolean).join(" · ")}
+                  onClick={busy ? undefined : () => void connectContract(c.id)} right={score(c) < 3 ? <Chip tone="accent">{score(c) === 0 ? "이 상담" : "비슷함"}</Chip> : undefined} />
+              ))}
+            </ul>
+          ) : (
+            <Notice>{!seeC ? "계약서는 실장·사장님이 써서 서명을 받아요. 손님이 계약하겠다고 하면 실장·사장님께 알려 주세요. 서명이 끝나면 그분이 이 상담과 계약서를 이어요." : `아직 서명 끝난 계약서가 없어요.${dm?.canEditContract ? " 계약서를 써서 계약서 앱에서 서명 요청을 보내 주세요." : ""}`}</Notice>
+          );
+        })()}
+        {dm?.canEditContract && !docs.contract && (
+          <a href={docs.quote ? `/admin/docs/c/new?quote=${docs.quote.id}&lead=${lead.id}` : `/admin/docs/c/new?lead=${lead.id}`} className={ghostOnWhite}>{docs.quote ? `견적서 ${docs.quote.no}로 계약서 쓰기` : "계약서 쓰기"}</a>
         )}
+        <details className="group rounded-2xl bg-white p-4">
+          <summary className="cursor-pointer list-none text-[15px] font-semibold text-[#4e5968]">다른 방법 <span className="font-normal text-[#8b95a1]">서명 링크 붙여 넣기 · 계약서 없이</span></summary>
+          <div className="mt-3 grid gap-3">
+            <label className={label} htmlFor="lead-contract-link">손님께 보낸 서명 링크(서명 끝난 것)
+              <input id="lead-contract-link" value={link} onChange={(e) => setLink(e.target.value)} inputMode="url" placeholder="https://sign.bandeutjipsuri.co.kr/s/?t=…" className={input} />
+            </label>
+            <button type="button" disabled={busy || !link.trim()} onClick={() => void connectContract()} className={btnBlock}>링크로 연결하고 현장 일지 만들기</button>
+            {!lead.siteId && (
+              <div className="grid gap-2 border-t border-[#e5e8eb] pt-3">
+                <p className="text-[14px] text-[#6b7684]">계약서 없이 계약했다면, 현장 일지를 바로 만들 수 있어요. 지역·작업 범위·희망 날짜가 채워지고 상태가 &lsquo;계약&rsquo;이 돼요.</p>
+                <button type="button" disabled={busy} onClick={() => void convert()} className={ghost}>계약서 없이 현장 일지 만들기</button>
+              </div>
+            )}
+          </div>
+        </details>
       </Sheet>
     </Page>
   );

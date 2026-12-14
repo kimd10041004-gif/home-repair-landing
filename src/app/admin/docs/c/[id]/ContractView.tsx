@@ -3,12 +3,13 @@
 // 계약서 한 장: 계약서 앱의 계약 내용과 서명 진행(서명 요청·본인인증 기록·변경 계약·완료 확인·서류)을 한 화면에.
 // 작성 중 계약서는 '고치기'(새 화면)로, 서명 요청·변경 계약·완료 확인은 계약서 앱 버튼으로.
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { CONTRACT_APP } from "../../../adminLinks";
 import {
   ACCESS_STATUS, CHECK_LABEL, CLIENT_KIND, CONTRACT_STATUS, IDV_RESULT, PAPER_KIND, PAY_KIND, REQ_STATUS, VAT_LABEL,
   contractSum, dayShort, msText, num, reqText, won, type ContractDetail, type ContractData, type DocMeta,
 } from "@/lib/docsShared";
-import { withAs } from "../../form";
+import { useBase, useLeadParam, withAs } from "../../form";
 import { Chip, ContactBar, DetailLayout, Empty, Group, Icon, MoreMenu, NextCard, Notice, Page, PageHead, Row, Skeleton, Slot, btn, ghostOnWhite, smallGhost, useNotice, NoticeLine, type ChipTone } from "../../../ds";
 
 /** 이름: 값 한 줄(값이 없으면 안 그림) */
@@ -28,7 +29,12 @@ export default function ContractView({ id }: { id: string }) {
   const [r, setR] = useState<ContractDetail | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [meta, setMeta] = useState<DocMeta | null>(null);
+  const [making, setMaking] = useState(false);
   const say = useNotice();
+  const router = useRouter();
+  const base = useBase();
+  const lead = useLeadParam();
+  const back = lead ? { href: `/admin/leads/${lead}`, label: "상담" } : { href: "/admin/docs", label: "계약·견적" };
   useEffect(() => {
     fetch("/api/admin/docs/meta", { cache: "no-store" }).then((x) => x.json()).then(setMeta).catch(() => undefined);
     fetch(`/api/admin/docs/c/${id}`, { cache: "no-store" })
@@ -37,8 +43,8 @@ export default function ContractView({ id }: { id: string }) {
       .catch(() => setErr("계약서를 불러오지 못했어요. 인터넷 연결을 확인해 주세요."));
   }, [id]);
 
-  if (err) return <Page><PageHead section="contract" back={{ href: "/admin/docs", label: "계약·견적" }} title="계약서" /><Notice tone="danger">{err}</Notice></Page>;
-  if (!r) return <Page><PageHead section="contract" back={{ href: "/admin/docs", label: "계약·견적" }} title="계약서" /><Skeleton rows={5} /></Page>;
+  if (err) return <Page><PageHead section="contract" back={back} title="계약서" /><Notice tone="danger">{err}</Notice></Page>;
+  if (!r) return <Page><PageHead section="contract" back={back} title="계약서" /><Skeleton rows={5} /></Page>;
 
   const c: ContractData = r.data;
   const lim = r.role === "leader";
@@ -55,12 +61,29 @@ export default function ContractView({ id }: { id: string }) {
 
   // 지금 할 일 한 줄
   const next = alerts ? { tone: "urgent" as const, text: `계약서와 다른 분이 본인인증한 기록이 ${alerts}건 있어요. 아래 '본인인증 기록'을 보고 손님께 확인해 주세요. 확인 표시는 계약서 앱에서 해요.` }
-    : r.status === "signed" && !c.done ? { tone: "none" as const, text: "서명이 끝난 계약이에요. 공사가 끝나면 계약서 앱에서 완료 확인 서명을 받아요." }
+    : r.status === "signed" && !c.done ? (r.site
+        ? { tone: "none" as const, text: "서명이 끝난 계약이에요. 공사 소식·사진은 현장 일지에 올리고, 공사가 끝나면 계약서 앱에서 완료 확인 서명을 받아요." }
+        : { tone: r.canMakeSite ? "urgent" as const : "none" as const, text: r.canMakeSite ? "서명이 끝났어요. 현장 일지를 만들면 공사 일정·팀장·사진을 이어서 챙길 수 있어요." : "서명이 끝난 계약이에요. 현장 일지는 현장을 맡은 분이 만들어요." })
     : c.done ? { tone: "done" as const, text: `공사 완료 확인이 끝났어요${c.done.date ? ` (${dayShort(c.done.date)})` : ""}.` }
     : req ? { tone: "wait" as const, text: req.viewed ? "손님이 서명 링크를 열어봤어요. 서명을 기다리는 중이에요." : "손님이 아직 서명 링크를 열지 않았어요. 필요하면 다시 알려 주세요." }
     : { tone: "wait" as const, text: "작성 중인 계약서예요. 내용을 확인하고 계약서 앱에서 손님께 서명 요청을 보내요." };
   const canEdit = Boolean(meta?.canEditContract) && r.status !== "signed" && r.status !== "void";
   const editHref = withAs(`/admin/docs/c/${id}/edit`);
+
+  // 서명 끝난 계약서로 현장 일지 만들기(같은 계약 번호 현장이 있으면 그 현장으로)
+  async function makeSite() {
+    setMaking(true);
+    say.clear();
+    try {
+      const x = await fetch("/api/admin/sites/from-contract", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contractId: id }) });
+      const d = await x.json();
+      if (!x.ok) throw new Error(d.error);
+      router.push(withAs(`${base}/sites/${d.id}`));
+    } catch (e) {
+      say.err(e instanceof Error && e.message ? e.message : "현장 일지를 만들지 못했어요.");
+      setMaking(false);
+    }
+  }
 
   async function copyLink() {
     if (!c.reqLink) return;
@@ -69,7 +92,7 @@ export default function ContractView({ id }: { id: string }) {
 
   return (
     <Page wide>
-      <PageHead section="contract" back={{ href: "/admin/docs", label: "계약·견적" }}
+      <PageHead section="contract" back={back}
         eyebrow={<span className="flex items-center gap-1.5"><Chip tone={statusChip(r.status).tone}>{statusChip(r.status).text}</Chip>{c.vat && !lim ? <Chip>{VAT_LABEL[c.vat] ?? c.vat}</Chip> : null}{c.no ? <span className="text-[13px] text-[#8b95a1]">No. {c.no}</span> : null}</span>}
         title={c.title || c.site?.addr || "계약서"}
         sub={[shownName, period ? `공사 ${period}` : "", c.date ? `계약일 ${dayShort(c.date)}` : ""].filter(Boolean).join(" · ")}
@@ -86,6 +109,8 @@ export default function ContractView({ id }: { id: string }) {
             {phone ? <ContactBar phone={phone} name={shownName ? `${shownName}${client.kind === "biz" ? "" : " 손님"}` : "손님"} /> : null}
             <NextCard tone={next.tone} text={next.text} action={
               <div className="grid gap-2">
+                {r.status === "signed" && r.site && <a href={withAs(`${base}/sites/${r.site.id}`)} className={`${btn} w-full`}>현장 일지 열기</a>}
+                {r.status === "signed" && !r.site && r.canMakeSite && <button type="button" disabled={making} onClick={() => void makeSite()} className={`${btn} w-full`}>{making ? "만드는 중…" : "현장 일지 만들기"}</button>}
                 {canEdit && !req && <a href={editHref} className={`${btn} w-full`}>계약서 고치기</a>}
                 <a href={CONTRACT_APP.home} target="_blank" rel="noopener noreferrer" className={`${ghostOnWhite} w-full`}>{canEdit && !req ? "계약서 앱에서 서명 요청 보내기" : "계약서 앱에서 열기"}<Icon name="ext" size={16} /></a>
               </div>} />

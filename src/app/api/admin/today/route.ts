@@ -10,7 +10,7 @@ import { listLeads } from "@/lib/leads";
 import { listFieldLogs } from "@/lib/fieldLog";
 import { partnerAdminRpc } from "@/lib/partnerApi";
 import { ptnTodoHref, ptnTodos, type PtnList } from "@/lib/ptnShared";
-import type { TodayData, TodayJob, TodayPtn } from "@/lib/todayShared";
+import type { TodayData, TodayDoc, TodayJob, TodayPtn } from "@/lib/todayShared";
 
 // 관리자 홈 '오늘' 화면에 필요한 것을 한 번에 모은다. 인증은 middleware.ts가 처리한다.
 // 한 곳이 실패해도 나머지는 보여 준다(실패한 곳은 errors에 이름을 남긴다).
@@ -66,11 +66,21 @@ export async function GET(req: NextRequest) {
   // 영업: 오늘까지 연락할 곳(연락 거절·거래 시작·거절 빼고). 승인: 내가 승인할 것, 내 요청 중 기다리는 것.
   // 팀장 이름 연결: 직원을 고칠 수 있는 사람에게만(연결 안 된 현장 직원이 있으면 할 일 한 줄)
   const seeLink = a.root || hasAny(a, "staff.edit");
-  const [sales, appr, roster] = await Promise.all([
+  // 계약서 할 일(서명 요청·서명 기다림·현장 일지·본인인증)은 계약서를 고치는 사람(사장님·실장)에게만
+  const seeDocs = a.root || appRoleOf(a) === "manager";
+  const [sales, appr, roster, docList] = await Promise.all([
     seeSales ? orgRpc("oa_sales_list", { p_actor: actorArg(a), p_filter: {} }) : Promise.resolve({ ok: true, items: [] }),
     orgRpc("oa_approval_list", { p_actor: actorArg(a), p_filter: { open: true } }),
     seeLink ? orgRpc("oa_app_roster", { p_actor: actorArg(a) }) : Promise.resolve({ ok: true, roster: [], unlinked: [] }),
+    seeDocs ? orgRpc("oa_doc_list", { p_actor: actorArg(a) }) : Promise.resolve({ ok: true, contracts: [] } as Record<string, unknown>),
   ]);
+  if (seeDocs && !docList.ok && docList.error !== "NOT_CONFIGURED") errors.push("docs");
+  const docs: TodayDoc[] = ((docList.contracts as Record<string, unknown>[] | undefined) ?? []).filter((c) => c.status !== "void").slice(0, 200).map((c) => ({
+    id: String(c.id), no: String(c.no ?? ""), title: String(c.title ?? ""), client: String(c.client ?? ""), status: String(c.status ?? ""),
+    updated: typeof c.updated === "number" ? c.updated : undefined, signedAt: typeof c.signedAt === "number" ? c.signedAt : undefined,
+    start: typeof c.start === "string" ? c.start : undefined, done: Boolean(c.done),
+    req: c.req && typeof c.req === "object" ? (c.req as TodayDoc["req"]) : null, idvAlert: typeof c.idvAlert === "number" ? c.idvAlert : undefined,
+  }));
   const rosterFree = ((roster.roster as { linked: unknown }[]) ?? []).filter((r) => !r.linked).length;
   const appLink = roster.ok && rosterFree ? ((roster.unlinked as { id: string; name: string }[]) ?? []) : [];
   const addSite = canAt(a, "site.edit", { ...home });
@@ -109,10 +119,12 @@ export async function GET(req: NextRequest) {
       done: (s.checklist ?? []).filter((c) => c.done).length,
       total: (s.checklist ?? []).length,
       plan: s.plan ?? [],
+      ...(s.contractNo ? { contractNo: s.contractNo } : {}),
       ...(s.schedOnly ? { schedOnly: true } : {}),
     })),
     jobs,
     ptn,
+    ...(seeDocs ? { docs } : {}),
     errors,
     me: {
       root: a.root,
@@ -122,7 +134,7 @@ export async function GET(req: NextRequest) {
       leader: !a.root && seeSites && !addSite,
       can: {
         leads: seeLeads, addLead: hasAny(a, "inq.edit"), sites: seeSites, addSite, sched: seeSched,
-        ptn: seePtn, sales: seeSales, addSales: hasAny(a, "sales.edit"), contractApp: a.root || appRoleOf(a) !== null, quote: a.root || appRoleOf(a) === "manager",
+        ptn: seePtn, sales: seeSales, addSales: hasAny(a, "sales.edit"), contractApp: a.root || appRoleOf(a) !== null, quote: a.root || hasAny(a, "quote.edit"),
       },
     },
     sales: salesDue,

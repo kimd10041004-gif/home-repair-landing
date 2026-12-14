@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { CONTRACT_APP } from "../../../adminLinks";
 import { CLIENT_KIND, PROOF, PROOF_WHEN, SITE_TYPE, VAT_LABEL, dayShort, msText, num, quoteSum, won, type DocMeta, type QuoteDetail } from "@/lib/docsShared";
 import { ask, btn, Chip, ContactBar, DetailLayout, Group, Icon, MoreMenu, NextCard, Notice, Page, PageHead, Row, Skeleton, Slot, ghostOnWhite, smallGhost, toast, useNotice, NoticeLine } from "../../../ds";
-import { withAs } from "../../form";
+import { useLeadParam, withAs } from "../../form";
 
 function KV({ k, v, sub }: { k: string; v?: React.ReactNode; sub?: React.ReactNode }) {
   if (v === undefined || v === null || v === "") return null;
@@ -33,6 +33,8 @@ export default function QuoteView({ id }: { id: string }) {
   const [meta, setMeta] = useState<DocMeta | null>(null);
   const [busy, setBusy] = useState(false);
   const [tick, setTick] = useState(0);
+  const lead = useLeadParam();
+  const back = lead ? { href: `/admin/leads/${lead}`, label: "상담" } : { href: "/admin/docs?tab=q", label: "계약·견적" };
   const say = useNotice();
   useEffect(() => {
     fetch("/api/admin/docs/meta", { cache: "no-store" }).then((x) => x.json()).then(setMeta).catch(() => undefined);
@@ -44,7 +46,7 @@ export default function QuoteView({ id }: { id: string }) {
       .catch(() => setErr("견적서를 불러오지 못했어요. 인터넷 연결을 확인해 주세요."));
   }, [id, tick]);
 
-  const head = <PageHead section="contract" back={{ href: "/admin/docs?tab=q", label: "계약·견적" }} title="견적서" />;
+  const head = <PageHead section="contract" back={back} title="견적서" />;
   if (err) return <Page>{head}<Notice tone="danger">{err}</Notice></Page>;
   if (!r) return <Page>{head}<Skeleton rows={5} /></Page>;
 
@@ -57,8 +59,8 @@ export default function QuoteView({ id }: { id: string }) {
   const phone = q.phone ?? "";
 
   const calc = quoteSum(q);
-  const editHref = withAs(`/admin/docs/q/${id}/edit`);
-  const toContract = withAs(`/admin/docs/c/new?quote=${id}`);
+  const editHref = withAs(`/admin/docs/q/${id}/edit${lead ? `?lead=${lead}` : ""}`);
+  const toContract = withAs(`/admin/docs/c/new?quote=${id}${lead ? `&lead=${lead}` : ""}`);
   async function approve(on: boolean) {
     if (!on && !(await ask({ title: "대표 승인을 풀까요?", text: "손님께 이미 보냈다면 승인된 견적서로 남아 있어요. 다시 승인할 수 있어요.", ok: "승인 풀기", danger: true }))) return;
     if (on && !(await ask({ title: "이 견적서를 대표 승인할까요?", text: `${won(d.total)} ${vat ?? ""} · 사장님 서명이 견적서에 들어가요.`, ok: "승인" }))) return;
@@ -79,7 +81,7 @@ export default function QuoteView({ id }: { id: string }) {
 
   return (
     <Page wide>
-      <PageHead section="contract" back={{ href: "/admin/docs?tab=q", label: "계약·견적" }}
+      <PageHead section="contract" back={back}
         eyebrow={<span className="flex items-center gap-1.5"><Chip tone={approved ? "success" : "neutral"}>{approved ? "대표 승인" : "승인 전"}</Chip>{q.sample ? <Chip>예시 견적</Chip> : null}{(q.no || d.no) ? <span className="text-[13px] text-[#8b95a1]">No. {q.no || d.no}</span> : null}</span>}
         title={q.title || d.title || q.site || "견적서"}
         sub={[customer, q.date || d.date ? `견적일 ${dayShort(q.date || d.date)}` : "", r.updated ? `저장 ${msText(r.updated)}` : ""].filter(Boolean).join(" · ")}
@@ -111,7 +113,9 @@ export default function QuoteView({ id }: { id: string }) {
                   : <p className="text-[13px] text-[#a35c00]">사장님 서명이 아직 없어 승인할 수 없어요. 계약서 앱 설정에서 서명을 한 번 그려 두세요.</p>)}
                 {meta?.canEditContract && approved && <a href={toContract} className={`${btn} w-full`}>이 견적으로 계약서 만들기</a>}
                 <a href={CONTRACT_APP.quote} target="_blank" rel="noopener noreferrer" className={`${ghostOnWhite} w-full`}>견적서 도구에서 손님용 보기·PDF<Icon name="ext" size={16} /></a>
+                {lead && <a href={withAs(`/admin/leads/${lead}`)} className={`${ghostOnWhite} w-full`}>상담으로 돌아가기</a>}
               </div>} />
+            {lead && <p className="-mt-1 px-1 text-[13px] text-[#8b95a1]">손님께 보냈다면 상담 화면에서 &lsquo;견적 보냈어요&rsquo;를 눌러 주세요. 금액이 미리 채워져 있어요.</p>}
           </Slot>
           <Slot n={3}>
             <Group title={<>항목 <span className="font-medium text-[#8b95a1]">{items.length}개</span></>} footer="줄 금액은 단가 × 수량이에요.">

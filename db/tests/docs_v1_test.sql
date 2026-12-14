@@ -95,10 +95,18 @@ do $$ declare r jsonb; begin
   raise notice 'PASS 4 팀장은 내 현장만, 금액 없이';
 end $$;
 
--- 5. 상담(견적 '맡은 것만'): 계약서도 견적서도 안 보임 / 업체 관리(계약 보기): 팀장처럼
+-- 5. 상담(견적 '맡은 것만'): 계약서는 안 보이고, 견적서는 내가 쓴 것(data.by)만 / 업체 관리(계약 보기): 팀장처럼
 do $$ declare r jsonb; begin
   r := public.oa_doc_list(pg_temp.k(), pg_temp.id('park'));
-  assert r ->> 'canContract' = 'false' and r ->> 'canQuote' = 'false' and jsonb_array_length(r -> 'contracts') = 0, 'inbound nothing ' || r::text;
+  assert r ->> 'canContract' = 'false' and r ->> 'canQuote' = 'true' and r ->> 'quoteOwn' = 'true' and jsonb_array_length(r -> 'contracts') = 0
+     and jsonb_array_length(r -> 'quotes') = 0, 'inbound sees no one else''s quotes ' || r::text;
+  insert into public.quotes(id, data) values ('qMINE01', jsonb_build_object('id', 'qMINE01', 'no', 'DD-000000-99', 'title', '내 견적', 'by', pg_temp.id('park'), 'quote', '{"phone":"010-0000-1111"}'::jsonb));
+  r := public.oa_doc_list(pg_temp.k(), pg_temp.id('park'));
+  assert jsonb_array_length(r -> 'quotes') = 1 and r #>> '{quotes,0,id}' = 'qMINE01', 'inbound sees own quote';
+  assert public.oa_doc_quote(pg_temp.k(), pg_temp.id('park'), 'qMINE01') ->> 'ok' = 'true', 'inbound opens own quote';
+  assert public.oa_doc_quote(pg_temp.k(), pg_temp.id('park'), (select id from public.quotes where id <> 'qMINE01' limit 1)) ->> 'error' = 'NOT_FOUND', 'inbound cannot open others';
+  assert public.oa_doc_quote(pg_temp.k(), pg_temp.id('lee'), 'qMINE01') ->> 'error' = 'NOT_FOUND', 'leader still cannot';
+  delete from public.quotes where id = 'qMINE01';
   assert (public.oa_doc_contract(pg_temp.k(), pg_temp.id('park'), 'cA') ->> 'error') = 'NOT_FOUND', 'inbound no contract';
   r := public.oa_doc_list(pg_temp.k(), pg_temp.id('han'));
   assert r ->> 'role' = 'leader', 'partner mgr leader-like';

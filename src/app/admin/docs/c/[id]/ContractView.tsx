@@ -1,14 +1,15 @@
 "use client";
 
 // 계약서 한 장: 계약서 앱의 계약 내용과 서명 진행(서명 요청·본인인증 기록·변경 계약·완료 확인·서류)을 한 화면에.
-// 읽기만 한다. 고치기·서명 요청은 계약서 앱 버튼으로.
+// 작성 중 계약서는 '고치기'(새 화면)로, 서명 요청·변경 계약·완료 확인은 계약서 앱 버튼으로.
 import { useEffect, useState } from "react";
 import { CONTRACT_APP } from "../../../adminLinks";
 import {
   ACCESS_STATUS, CHECK_LABEL, CLIENT_KIND, CONTRACT_STATUS, IDV_RESULT, PAPER_KIND, PAY_KIND, REQ_STATUS, VAT_LABEL,
-  dayShort, msText, num, reqText, won, type ContractDetail, type ContractData,
+  contractSum, dayShort, msText, num, reqText, won, type ContractDetail, type ContractData, type DocMeta,
 } from "@/lib/docsShared";
-import { Chip, ContactBar, DetailLayout, Empty, Group, Icon, MoreMenu, NextCard, Notice, Page, PageHead, Row, Skeleton, Slot, ghostOnWhite, useNotice, NoticeLine, type ChipTone } from "../../../ds";
+import { withAs } from "../../form";
+import { Chip, ContactBar, DetailLayout, Empty, Group, Icon, MoreMenu, NextCard, Notice, Page, PageHead, Row, Skeleton, Slot, btn, ghostOnWhite, smallGhost, useNotice, NoticeLine, type ChipTone } from "../../../ds";
 
 /** 이름: 값 한 줄(값이 없으면 안 그림) */
 function KV({ k, v, sub }: { k: string; v?: React.ReactNode; sub?: React.ReactNode }) {
@@ -26,8 +27,10 @@ const statusChip = (s: string): { text: string; tone: ChipTone } => ({ text: CON
 export default function ContractView({ id }: { id: string }) {
   const [r, setR] = useState<ContractDetail | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [meta, setMeta] = useState<DocMeta | null>(null);
   const say = useNotice();
   useEffect(() => {
+    fetch("/api/admin/docs/meta", { cache: "no-store" }).then((x) => x.json()).then(setMeta).catch(() => undefined);
     fetch(`/api/admin/docs/c/${id}`, { cache: "no-store" })
       .then(async (x) => ({ ok: x.ok, body: await x.json().catch(() => null) }))
       .then(({ ok, body }) => (ok && body ? setR(body as ContractDetail) : setErr(body?.error ?? "계약서를 불러오지 못했어요.")))
@@ -55,7 +58,9 @@ export default function ContractView({ id }: { id: string }) {
     : r.status === "signed" && !c.done ? { tone: "none" as const, text: "서명이 끝난 계약이에요. 공사가 끝나면 계약서 앱에서 완료 확인 서명을 받아요." }
     : c.done ? { tone: "done" as const, text: `공사 완료 확인이 끝났어요${c.done.date ? ` (${dayShort(c.done.date)})` : ""}.` }
     : req ? { tone: "wait" as const, text: req.viewed ? "손님이 서명 링크를 열어봤어요. 서명을 기다리는 중이에요." : "손님이 아직 서명 링크를 열지 않았어요. 필요하면 다시 알려 주세요." }
-    : { tone: "none" as const, text: "아직 서명 요청을 보내지 않은 계약서예요. 계약서 앱에서 보내요." };
+    : { tone: "wait" as const, text: "작성 중인 계약서예요. 내용을 확인하고 계약서 앱에서 손님께 서명 요청을 보내요." };
+  const canEdit = Boolean(meta?.canEditContract) && r.status !== "signed" && r.status !== "void";
+  const editHref = withAs(`/admin/docs/c/${id}/edit`);
 
   async function copyLink() {
     if (!c.reqLink) return;
@@ -68,10 +73,10 @@ export default function ContractView({ id }: { id: string }) {
         eyebrow={<span className="flex items-center gap-1.5"><Chip tone={statusChip(r.status).tone}>{statusChip(r.status).text}</Chip>{c.vat && !lim ? <Chip>{VAT_LABEL[c.vat] ?? c.vat}</Chip> : null}{c.no ? <span className="text-[13px] text-[#8b95a1]">No. {c.no}</span> : null}</span>}
         title={c.title || c.site?.addr || "계약서"}
         sub={[shownName, period ? `공사 ${period}` : "", c.date ? `계약일 ${dayShort(c.date)}` : ""].filter(Boolean).join(" · ")}
-        right={<MoreMenu items={[
+        right={<span className="flex items-center gap-2">{canEdit && <a href={editHref} className={smallGhost}>고치기</a>}<MoreMenu items={[
           { label: "계약서 앱에서 열기", sub: "고치기·서명 요청·변경 계약·완료 확인", onClick: () => window.open(CONTRACT_APP.home, "_blank", "noopener") },
           !lim && !!c.reqLink && { label: "서명 링크 복사", sub: "손님께 다시 보낼 때", onClick: () => void copyLink() },
-        ]} />}
+        ]} /></span>}
       />
       <NoticeLine n={say.notice} />
 
@@ -79,7 +84,11 @@ export default function ContractView({ id }: { id: string }) {
         main={<>
           <Slot n={1}>
             {phone ? <ContactBar phone={phone} name={shownName ? `${shownName}${client.kind === "biz" ? "" : " 손님"}` : "손님"} /> : null}
-            <NextCard tone={next.tone} text={next.text} action={<a href={CONTRACT_APP.home} target="_blank" rel="noopener noreferrer" className={`${ghostOnWhite} w-full`}>계약서 앱에서 열기<Icon name="ext" size={16} /></a>} />
+            <NextCard tone={next.tone} text={next.text} action={
+              <div className="grid gap-2">
+                {canEdit && !req && <a href={editHref} className={`${btn} w-full`}>계약서 고치기</a>}
+                <a href={CONTRACT_APP.home} target="_blank" rel="noopener noreferrer" className={`${ghostOnWhite} w-full`}>{canEdit && !req ? "계약서 앱에서 서명 요청 보내기" : "계약서 앱에서 열기"}<Icon name="ext" size={16} /></a>
+              </div>} />
           </Slot>
 
           <Slot n={3}>
@@ -99,6 +108,7 @@ export default function ContractView({ id }: { id: string }) {
               )) : <li className="px-4 py-4 text-[14px] text-[#8b95a1]">항목이 없어요.</li>}
               {!lim && items.length > 0 && <Row title="항목 합계" strong right={won(sum)} rightSub={c.vat ? VAT_LABEL[c.vat] : undefined} />}
               {!lim && c.discount ? <Row title="할인" right={`-${won(c.discount)}`} /> : null}
+              {!lim && c.discount ? <Row title="할인 뒤 금액" strong right={won(contractSum(c))} rightSub="참고" /> : null}
             </Group>
 
             {!lim && (

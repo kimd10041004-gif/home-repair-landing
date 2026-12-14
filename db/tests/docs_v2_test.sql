@@ -1,0 +1,145 @@
+-- 계약·견적 2단계(docs_v2) 시험: 견적서 쓰기·합계·대표 승인, 계약서 쓰기·서명 끝난 계약서 보호(로컬 시험 DB 전용)
+\set ON_ERROR_STOP on
+create temp table t2(name text primary key, v text);
+create function pg_temp.k() returns text language sql as $$ select repeat('k', 40) $$;
+create function pg_temp.id(n text) returns text language sql as $$ select v from t2 where name = n $$;
+
+-- 0. 준비: 직원 3명(실장·팀장·상담), 사장님 설정(공급자·기본 조건·서명 없음)
+do $$ declare r jsonb; n text; begin
+  if not exists(select 1 from public.org_teams where id = 'dada-f9') then
+    assert (public.oa_unit_save(pg_temp.k(), null, 'team', '{"id":"dada-f9","name":"현장 9팀","company":"dada","branch":"dada-main"}') ->> 'ok') = 'true', 'team';
+  end if;
+  foreach n in array array['kim2:김실장2:r-manager:', 'lee2:이팀장2:r-leader:dada-f9', 'park2:박상담2:r-inbound:'] loop
+    r := public.oa_person_save(pg_temp.k(), null, jsonb_build_object('name', split_part(n, ':', 2), 'login', split_part(n, ':', 1), 'company', 'dada',
+      'branch', 'dada-main', 'team', nullif(split_part(n, ':', 4), ''), 'role', split_part(n, ':', 3)));
+    assert r ->> 'ok' = 'true', 'add ' || n || r::text;
+    insert into t2 values (split_part(n, ':', 1), r ->> 'id');
+    assert (public.oa_setup_set(pg_temp.k(), r ->> 'setup', 'test-pass-1234') ->> 'ok') = 'true', 'pw ' || n;
+  end loop;
+  insert into public.owner(id, pass_hash, settings) values (1, 'x', '{}') on conflict (id) do nothing;
+  update public.owner set settings = '{"name":"다다철거","rep":"대표","bizno":"000-00-00000","bank":"은행","acct":"111","holder":"다다","dep":40,"late":7,"delay":0.3,
+    "tFrom":"09:00","tTo":"17:00","presets":[{"name":"주방 철거","desc":"상하부장","price":500000,"unit":"식","waste":"incl"}],
+    "staff":[{"name":"권팀장","phone":"010-0000-0000","acct":"비밀계좌","wage":200000}]}' where id = 1;
+  raise notice 'PASS 0 준비';
+end $$;
+
+-- 1. 견적서 새로 만들기: 번호·합계(단가×수량 − 할인, 만 원 아래 버림)·부가세 표시·기록
+do $$ declare r jsonb; d jsonb; begin
+  r := public.oa_doc_quote_save(pg_temp.k(), null, '', '{"title":"시험 견적","customer":"시험손님","phone":"010-1234-5678","site":"시험구 1","siteType":"apt","vat":"excl",
+    "discount":"200000","roundDown":true,"items":[{"name":"보양","price":"5000","qty":"10","unit":"EA"},{"name":"철거","price":"1800","qty":"16","unit":"평"},
+    {"name":"싱크대","price":"2154300","qty":"1","unit":"식"}],"stages":[{"name":"계약금","pct":"30","when":"계약 시"},{"name":"잔금","pct":"70","when":"작업 완료 후"}],
+    "approval":{"at":1},"no":"가짜번호"}');
+  assert r ->> 'ok' = 'true', 'create ' || r::text;
+  insert into t2 values ('q1', r ->> 'id');
+  select data into d from public.quotes where id = r ->> 'id';
+  -- 50,000 + 28,800 + 2,154,300 = 2,233,100 − 200,000 = 2,033,100 → 2,030,000
+  assert (d ->> 'total')::bigint = 2030000, 'total ' || (d ->> 'total');
+  assert d ->> 'no' ~ '^DD-[0-9]{6}-01$' and d #>> '{quote,no}' = d ->> 'no', 'number ' || (d ->> 'no');
+  assert d ->> 'vatLabel' = '부가세 별도' and d ->> 'device' = 'admin' and d ->> 'customer' = '시험손님', 'outer fields';
+  assert d #> '{quote,approval}' is null, 'approval cannot be set by save';
+  assert exists(select 1 from public.org_log where action = 'quote.add' and target_id = r ->> 'id'), 'logged';
+  -- 버림 끄면 그대로, 비율 할인
+  assert public._doc_quote_total('{"items":[{"price":"70000","qty":"23.6"}],"discount":"10%","roundDown":false}') = 1486800, 'pct discount';
+  assert public._doc_quote_total('{"items":[{"price":"1,000","qty":"x"}],"discount":"abc"}') = 0, 'bad numbers read as 0';
+  -- 10% 할인 뒤 만 원 아래 버림(가짜 숫자)
+  assert public._doc_quote_total('{"items":[{"price":"1000000","qty":"3.5"}],"discount":"350000","roundDown":true}') = 3150000, 'discount then round';
+  assert public._doc_quote_total('{"items":[{"price":"1234567","qty":"1"}],"roundDown":true}') = 1230000, 'round down';
+  raise notice 'PASS 1 견적서 만들기·합계';
+end $$;
+
+-- 2. 대표 승인: 서명 없으면 NO_SIG, 사장님만, 내용 그대로면 승인 남고 바뀌면 지워짐, 입력에 없는 칸은 남음
+do $$ declare r jsonb; d jsonb; q text := pg_temp.id('q1'); begin
+  assert public.oa_doc_quote_approve(pg_temp.k(), null, q, true) ->> 'error' = 'NO_SIG', 'no sig';
+  update public.owner set settings = settings || '{"sig":[[1,2,3]]}' where id = 1;
+  assert public.oa_doc_quote_approve(pg_temp.k(), pg_temp.id('kim2'), q, true) ->> 'error' = 'FORBIDDEN', 'manager cannot approve';
+  assert public.oa_doc_quote_approve(pg_temp.k(), null, q, true) ->> 'ok' = 'true', 'approve';
+  -- 계약서 앱이 쓴 다른 칸(tpl 등) 넣어 두기
+  update public.quotes set data = jsonb_set(data, '{quote,tpl}', '"full"') || '{"extraOuter":"keep"}' where id = q;
+  update public.quotes set data = jsonb_set(data, '{quote,approval}', (data #> '{quote,approval}')) where id = q;
+  -- 같은 내용 저장 → 승인 남음 (tpl은 입력에 없어도 남음)
+  select data -> 'quote' into d from public.quotes where id = q;
+  r := public.oa_doc_quote_save(pg_temp.k(), null, q, (d - 'approval' - 'tpl'));
+  assert r ->> 'ok' = 'true' and r ->> 'approvalCleared' = 'false', 'same content ' || r::text;
+  select data into d from public.quotes where id = q;
+  assert d #> '{quote,approval,at}' is not null and d #>> '{quote,tpl}' = 'full' and d ->> 'extraOuter' = 'keep', 'approval and unknown keys kept';
+  -- 금액 바꾸면 승인 지워짐
+  r := public.oa_doc_quote_save(pg_temp.k(), null, q, '{"discount":"0"}');
+  assert r ->> 'approvalCleared' = 'true' and (r ->> 'total')::bigint = 2230000, 'changed ' || r::text;
+  select data into d from public.quotes where id = q;
+  assert d #> '{quote,approval}' is null and d #>> '{quote,customer}' = '시험손님' and jsonb_array_length(d #> '{quote,items}') = 3, 'approval cleared, rest kept';
+  raise notice 'PASS 2 대표 승인';
+end $$;
+
+-- 3. 견적 권한: 상담(견적 고치기 '맡은 것만')은 못 씀, 실장은 씀, 이상한 입력은 막음, 연락처 권한 없으면 연락처 안 바뀜
+do $$ declare r jsonb; q text := pg_temp.id('q1'); begin
+  assert public.oa_doc_quote_save(pg_temp.k(), pg_temp.id('park2'), q, '{"title":"x"}') ->> 'error' = 'FORBIDDEN', 'inbound cannot';
+  assert public.oa_doc_quote_save(pg_temp.k(), pg_temp.id('lee2'), '', '{"title":"x"}') ->> 'error' = 'FORBIDDEN', 'leader cannot';
+  r := public.oa_doc_quote_save(pg_temp.k(), pg_temp.id('kim2'), q, '{"remarks":"실장 메모"}');
+  assert r ->> 'ok' = 'true', 'manager can';
+  assert (select data #>> '{quote,remarks}' from public.quotes where id = q) = '실장 메모', 'saved';
+  assert public.oa_doc_quote_save(pg_temp.k(), null, q, '{"items":"x"}') ->> 'error' = 'BAD_INPUT', 'items must be array';
+  assert public.oa_doc_quote_save(pg_temp.k(), null, 'bad id!', '{}') ->> 'error' = 'BAD_INPUT', 'bad id';
+  assert public.oa_doc_quote_save(pg_temp.k(), null, 'qNOPE', '{}') ->> 'error' = 'NOT_FOUND', 'missing';
+  assert public.oa_doc_quote_save('wrong', null, q, '{}') ->> 'error' = 'FORBIDDEN', 'key';
+  raise notice 'PASS 3 견적 권한';
+end $$;
+
+-- 4. 계약서 새로 만들기: 기본값·공급자·번호·최근 계약서 조건, 서명 관련 칸은 못 넣음, 실장은 원가·인건비 못 넣음, 팀장·상담은 못 씀
+do $$ declare r jsonb; d jsonb; begin
+  insert into public.contracts(id, status, data, updated_at) values ('cTERMS', 'signed', '{"title":"조건 본보기","cancel":{"days":9,"after":8},"tol":4}', now() + interval '1 hour');
+  r := public.oa_doc_contract_save(pg_temp.k(), null, '', '{"title":"시험 계약","client":{"kind":"person","name":"계약손님","phone":"010-2222-3333"},
+    "items":[{"name":"주방 철거","desc":"상하부장","qty":"1","unit":"식","price":500000}],"staff":["권팀장"],"costs":[{"label":"폐기물","amount":1}],
+    "sigs":{"client":[[1]]},"hash":"FAKE","status":"signed","signedAt":1,"sup":{"name":"가짜"},"quoteId":"qX"}');
+  assert r ->> 'ok' = 'true' and r ->> 'voided' = '0', 'create ' || r::text;
+  insert into t2 values ('c1', r ->> 'id');
+  select data into d from public.contracts where id = r ->> 'id';
+  assert (select status from public.contracts where id = r ->> 'id') = 'draft' and d ->> 'status' = 'draft', 'draft';
+  assert d ->> 'no' ~ '^DD-[0-9]{6}-[A-Z0-9]{4}$' and (d ->> 'tv')::int = 3, 'no/tv';
+  assert d #>> '{sup,name}' = '다다철거' and d #>> '{sup,acct}' = '111', 'supplier from settings';
+  assert d #> '{sigs,client}' = 'null'::jsonb and coalesce(d ->> 'hash', '') = '' and d ->> 'signedAt' is null, 'no fake signature';
+  assert (d #>> '{pay,dep}')::numeric = 40 and (d #>> '{pay,bal}')::numeric = 60 and (d ->> 'late')::numeric = 7, 'default pay/late from settings';
+  assert d -> 'cancel' = '{"days":9,"after":8}'::jsonb and (d ->> 'tol')::int = 4, 'terms copied from latest contract';
+  assert d #>> '{work,tFrom}' = '09:00' and d #>> '{check,elev}' = 'false', 'defaults 2';
+  assert d #>> '{costs,0,label}' = '폐기물' and d ->> 'quoteId' = 'qX', 'owner sets costs; extra keys kept';
+  assert exists(select 1 from public.org_log where action = 'contract.add' and target_id = r ->> 'id'), 'logged';
+  -- 실장: 원가 못 바꿈(원래 값 남음)
+  r := public.oa_doc_contract_save(pg_temp.k(), pg_temp.id('kim2'), pg_temp.id('c1'), '{"title":"실장이 고침","costs":[]}');
+  assert r ->> 'ok' = 'true', 'manager edit ' || r::text;
+  select data into d from public.contracts where id = pg_temp.id('c1');
+  assert d ->> 'title' = '실장이 고침' and jsonb_array_length(d -> 'costs') = 1, 'manager cannot clear costs';
+  assert d #>> '{client,name}' = '계약손님' and d #>> '{client,phone}' = '010-2222-3333', 'client kept when not sent';
+  assert public.oa_doc_contract_save(pg_temp.k(), pg_temp.id('lee2'), '', '{}') ->> 'error' = 'FORBIDDEN', 'leader cannot';
+  assert public.oa_doc_contract_save(pg_temp.k(), pg_temp.id('park2'), '', '{}') ->> 'error' = 'FORBIDDEN', 'inbound cannot';
+  assert public.oa_doc_contract_save(pg_temp.k(), null, '', '{"items":{}}') ->> 'error' = 'BAD_INPUT', 'bad items';
+  raise notice 'PASS 4 계약서 만들기';
+end $$;
+
+-- 5. 계약서 고치기: 손님 칸은 합쳐짐, 보낸 서명 링크는 취소, 서명 끝난 계약서는 SIGNED(그대로 둠)
+do $$ declare r jsonb; d jsonb; c text := pg_temp.id('c1'); begin
+  insert into public.sign_requests(token, contract_id, status, snapshot, hash) values ('PENDTOKEN000000000000000', c, 'pending', '{}', 'AAAA-BBBB-CCCC');
+  r := public.oa_doc_contract_save(pg_temp.k(), null, c, '{"client":{"addr":"새 주소"}}');
+  assert r ->> 'voided' = '1', 'pending link voided ' || r::text;
+  assert (select status from public.sign_requests where token = 'PENDTOKEN000000000000000') = 'void', 'void';
+  select data into d from public.contracts where id = c;
+  assert d #>> '{client,addr}' = '새 주소' and d #>> '{client,name}' = '계약손님', 'client merged';
+  insert into public.contracts(id, status, data) values ('cSIGNED1', 'signed', '{"title":"서명끝","sigs":{"client":[[1]]},"items":[{"name":"a","price":1}]}');
+  assert public.oa_doc_contract_save(pg_temp.k(), null, 'cSIGNED1', '{"title":"바꾸기"}') ->> 'error' = 'SIGNED', 'signed protected';
+  assert (select data ->> 'title' from public.contracts where id = 'cSIGNED1') = '서명끝', 'signed untouched';
+  assert public.oa_doc_contract_save(pg_temp.k(), null, 'cNOPE1', '{}') ->> 'error' = 'NOT_FOUND', 'missing';
+  raise notice 'PASS 5 계약서 고치기·서명 끝난 계약서 보호';
+end $$;
+
+-- 6. 쓰기 화면 정보: 작업자 이름만(계좌·일당 안 나감), 지난 견적 항목, 권한 표시
+do $$ declare r jsonb; t text; begin
+  r := public.oa_doc_meta(pg_temp.k(), null);
+  t := r::text;
+  assert r ->> 'canEditQuote' = 'true' and r ->> 'canEditContract' = 'true' and r ->> 'canApprove' = 'true' and r ->> 'hasSig' = 'true', 'owner meta ' || t;
+  assert r -> 'crew' = '["권팀장"]'::jsonb and position('비밀계좌' in t) = 0 and position('200000' in t) = 0, 'crew names only';
+  assert jsonb_array_length(r -> 'presets') = 1 and jsonb_array_length(r -> 'quoteItems') >= 3, 'presets and quote items';
+  assert position('[[1,2,3]]' in t) = 0, 'no signature strokes';
+  r := public.oa_doc_meta(pg_temp.k(), pg_temp.id('lee2'));
+  assert r ->> 'canEditQuote' = 'false' and r ->> 'canEditContract' = 'false' and jsonb_array_length(r -> 'crew') = 0 and jsonb_array_length(r -> 'quoteItems') = 0, 'leader meta ' || r::text;
+  r := public.oa_doc_meta(pg_temp.k(), pg_temp.id('kim2'));
+  assert r ->> 'canEditQuote' = 'true' and r ->> 'canEditContract' = 'true' and r ->> 'canApprove' = 'false' and r ->> 'hasSig' = 'false', 'manager meta';
+  raise notice 'PASS 6 쓰기 화면 정보';
+end $$;

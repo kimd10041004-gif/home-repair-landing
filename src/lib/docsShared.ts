@@ -64,13 +64,14 @@ export type QuoteData = {
     site?: string; siteType?: string; area?: string; floor?: string; elevator?: string; parking?: string; workTime?: string; schedule?: string;
     items?: QuoteItem[]; stages?: { id?: string; name?: string; pct?: string; when?: string }[];
     vat?: string; discount?: string; roundDown?: boolean; validDays?: string; include?: string; exclude?: string; remarks?: string;
-    proof?: string; proofWhen?: string; account?: string; tpl?: string; sample?: boolean; approval?: { at?: number };
+    proof?: string; proofWhen?: string; account?: string; tpl?: string; sample?: boolean; titleAuto?: boolean; approval?: { at?: number };
   };
 };
 export type QuoteDetail = { ok: boolean; updated?: number; data: QuoteData };
 
 /** 계약서 상태 */
-export const CONTRACT_STATUS: Record<string, string> = { draft: "작성 중", sent: "서명 대기", signed: "서명 완료", void: "취소", done: "공사 끝" };
+// draft·request·signed는 계약서 앱 저장 함수(op_save)가 받는 세 가지(12/14 DB 함수에서 확인)
+export const CONTRACT_STATUS: Record<string, string> = { draft: "작성 중", request: "서명 대기", sent: "서명 대기", signed: "서명 완료", void: "취소", done: "공사 끝" };
 /** 서명 요청·완료 확인·변경 계약 상태 */
 export const REQ_STATUS: Record<string, string> = { pending: "서명 대기", sent: "서명 대기", viewed: "손님이 열어봄", signed: "서명 완료", void: "취소", expired: "기한 지남" };
 export const reqText = (r?: DocReq | null): string => (!r ? "" : r.status === "pending" && r.viewed ? "손님이 열어봄" : REQ_STATUS[r.status] ?? r.status);
@@ -96,12 +97,13 @@ export const ACCESS_STATUS: Record<string, string> = { pending: "손님 입력 �
 
 /** 원본 화면 코드를 못 봐서 이름을 짐작한 것들(보고서에 그대로 적는다) */
 export const UNVERIFIED = [
-  "계약서 상태 이름(작성 중·서명 대기·공사 끝): 실제 자료에는 '서명 완료'만 있어 나머지는 짐작",
   "결제 종류 'ext'를 '추가 공사'로 표시",
   "현장 확인 항목 10개 이름(엘리베이터 사용 등): 항목 키만 있고 원래 문구는 화면 코드에 있음",
   "동의 항목(c3·c11·c15·c18): 무슨 조항인지 원래 문구를 못 봐서 번호로만 표시",
   "계약 금액 합계: 항목 금액을 더한 값. 부가세·할인을 어떻게 더하는지는 원본 계산을 못 봐서 따로 계산하지 않음",
-  "견적 금액: 견적서 도구가 저장한 합계를 그대로 표시(다시 계산하지 않음)",
+  "견적 항목의 '평수 따라'(areaLink): 켜면 수량이 면적을 따라가는 것으로 짐작(운영 견적서에는 켜진 항목이 없음)",
+  "현장 유형·증빙 코드 이름: apt(아파트)·cash(현금영수증)·tax(세금계산서)·final만 운영 자료에서 봄, 나머지는 짐작",
+  "새 계약서의 계약 금액(항목 합 − 할인)은 참고용. 계약서 앱이 부가세·대금 금액을 어떻게 나눠 적는지는 본체 코드를 못 봐서 따라 하지 않음",
   "취소·지체·하자·확인 기간 숫자의 단위(%·일·개월): 이름으로 짐작",
 ];
 
@@ -132,3 +134,58 @@ export function contractStage(c: ContractSum): ContractStage {
   if (c.req && c.req.status !== "void") return "wait";
   return "other";
 }
+
+/** 쓰기 화면에 필요한 것(db/docs_v2.sql oa_doc_meta) */
+export type DocMeta = {
+  ok: boolean; canEditQuote: boolean; canEditContract: boolean; canApprove: boolean; hasSig: boolean; pii: boolean;
+  defaults: { dep?: number; late?: number; delay?: number; tFrom?: string; tTo?: string };
+  presets: { name?: string; desc?: string; unit?: string; waste?: string; price?: number }[];
+  crew: string[];
+  quoteItems: { name: string; spec?: string; unit?: string; price?: string; uses: number }[];
+};
+export type QuoteBody = NonNullable<QuoteData["quote"]>;
+
+/** 견적 현장 유형 코드(apt는 운영 자료에서 봄, 나머지는 짐작) */
+export const SITE_TYPE: Record<string, string> = { apt: "아파트", villa: "빌라", house: "주택", store: "상가", office: "사무실", etc: "기타" };
+/** 계약서 현장 유형(계약서에는 한글로 적혀 있음: 상가·기타 등) */
+export const CONTRACT_SITE_TYPES = ["아파트", "빌라", "주택", "상가", "사무실", "기타"];
+export const PROOF: Record<string, string> = { cash: "현금영수증", tax: "세금계산서", none: "필요 없음" };
+export const PROOF_WHEN: Record<string, string> = { final: "잔금 받을 때", each: "받을 때마다" };
+export const WASTE: Record<string, string> = { incl: "폐기물 처리 포함", sep: "폐기물 처리 따로" };
+
+/** 견적 합계: 항목 단가×수량 합 − 할인, '만 원 아래 버림'이면 만 원 아래 버림 (서버 _doc_quote_total과 같은 식) */
+export function quoteSum(q: QuoteBody): { sum: number; discount: number; total: number } {
+  const sum = (q.items ?? []).reduce((s, it) => s + num(it.price) * num(it.qty), 0);
+  const dt = q.discount ?? "";
+  const discount = /%/.test(dt) ? Math.round((sum * num(dt)) / 100) : num(dt);
+  let total = Math.max(sum - discount, 0);
+  if (q.roundDown) total = Math.floor(total / 10000) * 10000;
+  return { sum, discount, total: Math.round(total) };
+}
+/** 견적 제목 자동: "주소 유형 철거" */
+export const quoteAutoTitle = (q: QuoteBody) => [q.site?.trim(), q.siteType ? SITE_TYPE[q.siteType] ?? "" : ""].filter(Boolean).join(" ") + " 철거";
+
+/** 견적서 → 새 계약서 초안(서버가 기본 조건·공급자를 채움) */
+export function contractFromQuote(qid: string, d: QuoteData): ContractData & { quoteId: string } {
+  const q = d.quote ?? {};
+  const s = quoteSum(q);
+  const stage = (re: RegExp) => (q.stages ?? []).find((x) => re.test(x.name ?? ""));
+  const dep = num(stage(/계약/)?.pct), mid = num(stage(/중도/)?.pct), bal = num(stage(/잔금/)?.pct);
+  const okPay = dep + mid + bal === 100;
+  const biz = q.customerType === "biz";
+  return {
+    quoteId: qid,
+    title: q.title || d.title || "",
+    client: { kind: biz ? "biz" : "person", name: biz ? q.custCeo || "" : q.customer || d.customer || "", bizname: biz ? q.customer || "" : "", bizno: q.custRegno || "", phone: q.phone || "", addr: "" },
+    site: { addr: q.site || d.site || "", type: q.siteType ? SITE_TYPE[q.siteType] ?? "기타" : "", py: q.area || "" },
+    work: { name: q.title || "", start: "", end: "" },
+    items: (q.items ?? []).filter((it) => (it.name ?? "").trim()).map((it) => ({
+      name: it.name ?? "", desc: it.spec ?? "", qty: it.qty ?? "", unit: it.unit ?? "", price: Math.round(num(it.price) * num(it.qty)), waste: "",
+    })),
+    vat: q.vat === "incl" ? "incl" : "excl",
+    discount: s.discount + (q.roundDown ? s.sum - s.discount - s.total : 0),
+    ...(okPay ? { pay: { dep, mid, bal, midWhen: stage(/중도/)?.when ?? "", balDays: 0 } } : {}),
+  };
+}
+/** 계약 금액(참고): 항목 금액 합 − 할인 */
+export const contractSum = (c: ContractData) => Math.max((c.items ?? []).reduce((s, it) => s + (typeof it.price === "number" ? it.price : num(it.price as unknown as string)), 0) - (c.discount ?? 0), 0);

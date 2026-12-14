@@ -1,10 +1,11 @@
 "use client";
 
-// 견적서 한 장: 견적서 도구가 저장한 내용을 그대로 보여 준다(다시 계산하지 않음). 고치기·대표 승인은 견적서 도구에서.
+// 견적서 한 장. 고치기·대표 승인·계약서 만들기는 새 화면에서, 손님께 보내는 모양(PDF)은 견적서 도구에서.
 import { useEffect, useState } from "react";
 import { CONTRACT_APP } from "../../../adminLinks";
-import { CLIENT_KIND, VAT_LABEL, dayShort, msText, num, won, type QuoteDetail } from "@/lib/docsShared";
-import { Chip, ContactBar, DetailLayout, Group, Icon, MoreMenu, NextCard, Notice, Page, PageHead, Row, Skeleton, Slot, ghostOnWhite, useNotice, NoticeLine } from "../../../ds";
+import { CLIENT_KIND, PROOF, PROOF_WHEN, SITE_TYPE, VAT_LABEL, dayShort, msText, num, quoteSum, won, type DocMeta, type QuoteDetail } from "@/lib/docsShared";
+import { ask, btn, Chip, ContactBar, DetailLayout, Group, Icon, MoreMenu, NextCard, Notice, Page, PageHead, Row, Skeleton, Slot, ghostOnWhite, smallGhost, toast, useNotice, NoticeLine } from "../../../ds";
+import { withAs } from "../../form";
 
 function KV({ k, v, sub }: { k: string; v?: React.ReactNode; sub?: React.ReactNode }) {
   if (v === undefined || v === null || v === "") return null;
@@ -29,13 +30,19 @@ function Lines({ title, text }: { title: string; text?: string }) {
 export default function QuoteView({ id }: { id: string }) {
   const [r, setR] = useState<QuoteDetail | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [meta, setMeta] = useState<DocMeta | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [tick, setTick] = useState(0);
   const say = useNotice();
+  useEffect(() => {
+    fetch("/api/admin/docs/meta", { cache: "no-store" }).then((x) => x.json()).then(setMeta).catch(() => undefined);
+  }, []);
   useEffect(() => {
     fetch(`/api/admin/docs/q/${id}`, { cache: "no-store" })
       .then(async (x) => ({ ok: x.ok, body: await x.json().catch(() => null) }))
       .then(({ ok, body }) => (ok && body ? setR(body as QuoteDetail) : setErr(body?.error ?? "견적서를 불러오지 못했어요.")))
       .catch(() => setErr("견적서를 불러오지 못했어요. 인터넷 연결을 확인해 주세요."));
-  }, [id]);
+  }, [id, tick]);
 
   const head = <PageHead section="contract" back={{ href: "/admin/docs?tab=q", label: "계약·견적" }} title="견적서" />;
   if (err) return <Page>{head}<Notice tone="danger">{err}</Notice></Page>;
@@ -49,6 +56,22 @@ export default function QuoteView({ id }: { id: string }) {
   const customer = q.customer || d.customer || "";
   const phone = q.phone ?? "";
 
+  const calc = quoteSum(q);
+  const editHref = withAs(`/admin/docs/q/${id}/edit`);
+  const toContract = withAs(`/admin/docs/c/new?quote=${id}`);
+  async function approve(on: boolean) {
+    if (!on && !(await ask({ title: "대표 승인을 풀까요?", text: "손님께 이미 보냈다면 승인된 견적서로 남아 있어요. 다시 승인할 수 있어요.", ok: "승인 풀기", danger: true }))) return;
+    if (on && !(await ask({ title: "이 견적서를 대표 승인할까요?", text: `${won(d.total)} ${vat ?? ""} · 사장님 서명이 견적서에 들어가요.`, ok: "승인" }))) return;
+    setBusy(true);
+    try {
+      const x = await fetch(`/api/admin/docs/q/${id}/approve`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on }) });
+      const j = await x.json().catch(() => ({}));
+      if (!x.ok) { toast(j.error ?? "승인하지 못했어요.", "danger"); return; }
+      toast(on ? "대표 승인했어요." : "대표 승인을 풀었어요.");
+      setTick((n) => n + 1);
+    } finally { setBusy(false); }
+  }
+
   async function copySummary() {
     const text = [`견적서 ${q.no || d.no || ""}`.trim(), `손님: ${customer}`, `현장: ${q.site || d.site || ""}${q.siteType ? ` (${q.siteType})` : ""}`, `견적 금액: ${won(d.total)} ${vat ?? ""}`.trim()].join("\n");
     try { await navigator.clipboard.writeText(text); say.ok("견적 요약을 복사했어요."); } catch { say.info(text); }
@@ -60,10 +83,12 @@ export default function QuoteView({ id }: { id: string }) {
         eyebrow={<span className="flex items-center gap-1.5"><Chip tone={approved ? "success" : "neutral"}>{approved ? "대표 승인" : "승인 전"}</Chip>{q.sample ? <Chip>예시 견적</Chip> : null}{(q.no || d.no) ? <span className="text-[13px] text-[#8b95a1]">No. {q.no || d.no}</span> : null}</span>}
         title={q.title || d.title || q.site || "견적서"}
         sub={[customer, q.date || d.date ? `견적일 ${dayShort(q.date || d.date)}` : "", r.updated ? `저장 ${msText(r.updated)}` : ""].filter(Boolean).join(" · ")}
-        right={<MoreMenu items={[
-          { label: "견적서 도구에서 열기", sub: "고치기·대표 승인·PDF", onClick: () => window.open(CONTRACT_APP.quote, "_blank", "noopener") },
+        right={<span className="flex items-center gap-2">{meta?.canEditQuote && <a href={editHref} className={smallGhost}>고치기</a>}<MoreMenu items={[
+          meta?.canEditContract && { label: "이 견적으로 계약서 만들기", sub: "손님·현장·항목·대금 비율을 채워 둬요", onClick: () => { window.location.href = toContract; } },
+          meta?.canApprove && approved && { label: "대표 승인 풀기", onClick: () => void approve(false), danger: true },
+          { label: "견적서 도구에서 열기", sub: "손님께 보내는 견적서 모양·PDF", onClick: () => window.open(CONTRACT_APP.quote, "_blank", "noopener") },
           { label: "견적 요약 복사", sub: "손님·현장·금액", onClick: () => void copySummary() },
-        ]} />}
+        ]} /></span>}
       />
       <NoticeLine n={say.notice} />
 
@@ -74,14 +99,22 @@ export default function QuoteView({ id }: { id: string }) {
             <div className="grid gap-1 rounded-2xl bg-white p-5 shadow-[0_1px_3px_rgba(17,24,39,0.05)]">
               <p className="text-[13px] font-semibold text-[#8b95a1]">견적 금액{vat ? ` · ${vat}` : ""}</p>
               <p className="text-[28px] font-bold leading-tight tabular-nums text-[#191f28]">{won(d.total) || "금액 없음"}</p>
-              <p className="text-[13px] text-[#8b95a1]">견적서 도구가 계산해 저장한 금액이에요.{q.roundDown ? " 끝자리 버림 켜짐." : ""}{q.discount ? ` 할인 ${q.discount}` : ""}</p>
+              <p className="text-[13px] text-[#8b95a1]">항목 합 {won(calc.sum)}{calc.discount ? ` − 할인 ${won(calc.discount)}` : ""}{q.roundDown ? " · 만 원 아래 버림" : ""}</p>
+              {calc.total !== d.total && <p className="text-[13px] font-semibold text-[#a35c00]">항목으로 다시 계산하면 {won(calc.total)}이에요. 저장된 금액과 달라요.</p>}
             </div>
-            <NextCard tone={approved ? "done" : "none"} title={approved ? "대표 승인됨" : undefined}
-              text={approved ? `${msText(q.approval?.at)}에 대표 승인·서명했어요. 손님께 보내고 계약서로 이어 가요.` : "아직 대표 승인 전이에요. 견적서 도구에서 내용을 확인하고 승인해요."}
-              action={<a href={CONTRACT_APP.quote} target="_blank" rel="noopener noreferrer" className={`${ghostOnWhite} w-full`}>견적서 도구에서 열기<Icon name="ext" size={16} /></a>} />
+            <NextCard tone={approved ? "done" : "wait"} title={approved ? "대표 승인됨" : undefined}
+              text={approved ? `${msText(q.approval?.at)}에 대표 승인·서명했어요. 손님이 좋다고 하면 계약서로 이어 가요.`
+                : meta?.canApprove ? "아직 대표 승인 전이에요. 내용을 확인하고 승인해요." : "아직 대표 승인 전이에요. 사장님이 승인해요."}
+              action={<div className="grid gap-2">
+                {meta?.canApprove && !approved && (meta.hasSig
+                  ? <button type="button" className={`${btn} w-full`} disabled={busy} onClick={() => void approve(true)}>대표 승인</button>
+                  : <p className="text-[13px] text-[#a35c00]">사장님 서명이 아직 없어 승인할 수 없어요. 계약서 앱 설정에서 서명을 한 번 그려 두세요.</p>)}
+                {meta?.canEditContract && approved && <a href={toContract} className={`${btn} w-full`}>이 견적으로 계약서 만들기</a>}
+                <a href={CONTRACT_APP.quote} target="_blank" rel="noopener noreferrer" className={`${ghostOnWhite} w-full`}>견적서 도구에서 손님용 보기·PDF<Icon name="ext" size={16} /></a>
+              </div>} />
           </Slot>
           <Slot n={3}>
-            <Group title={<>항목 <span className="font-medium text-[#8b95a1]">{items.length}개</span></>} footer="줄 금액은 단가 × 수량이에요. 합계는 위 견적 금액(견적서 도구 계산값)을 따라요.">
+            <Group title={<>항목 <span className="font-medium text-[#8b95a1]">{items.length}개</span></>} footer="줄 금액은 단가 × 수량이에요.">
               {items.length ? items.map((it, i) => {
                 const line = num(it.price) * (it.qty ? num(it.qty) : 0);
                 return <Row key={it.id ?? i} title={it.name || `항목 ${i + 1}`}
@@ -103,7 +136,7 @@ export default function QuoteView({ id }: { id: string }) {
           <Slot n={2}>
             <Group title="현장">
               <KV k="주소" v={q.site || d.site} />
-              <KV k="유형" v={q.siteType || d.siteType} />
+              <KV k="유형" v={(() => { const t = q.siteType || d.siteType; return t ? SITE_TYPE[t] ?? t : undefined; })()} />
               <KV k="면적" v={q.area} />
               <KV k="층" v={q.floor} />
               <KV k="엘리베이터" v={q.elevator} />
@@ -121,8 +154,8 @@ export default function QuoteView({ id }: { id: string }) {
             </Group>
             <Group title="견적 조건">
               <KV k="부가세" v={vat} />
-              <KV k="유효 기간" v={q.validDays ? `${q.validDays}일` : undefined} />
-              <KV k="증빙" v={q.proof} sub={q.proofWhen || undefined} />
+              <KV k="유효 기간" v={q.validDays && q.validDays !== "0" ? `${q.validDays}일` : undefined} />
+              <KV k="증빙" v={q.proof ? PROOF[q.proof] ?? q.proof : undefined} sub={q.proofWhen ? PROOF_WHEN[q.proofWhen] ?? q.proofWhen : undefined} />
               <KV k="입금 계좌" v={q.account} />
             </Group>
           </Slot>

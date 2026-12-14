@@ -1,14 +1,15 @@
 "use client";
 
 // 계약·견적 한눈에: 계약서 앱(dada-contract)에 있는 계약서·견적서를 새 관리 화면 모양으로 모아 본다(읽기만).
-// 만들기·고치기·서명 요청은 아직 계약서 앱에서 한다(맨 위 버튼).
+// 견적서·계약서 쓰기·고치기는 새 화면에서, 서명 요청·변경 계약·완료 확인·손님용 견적서(PDF)는 계약서 앱에서.
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { CONTRACT_APP } from "../adminLinks";
-import { CLIENT_KIND, contractStage, dayShort, msText, reqText, VAT_LABEL, won, type ContractStage, type ContractSum, type DocList, type QuoteSum } from "@/lib/docsShared";
+import { CLIENT_KIND, contractStage, dayShort, msText, reqText, VAT_LABEL, won, type ContractStage, type ContractSum, type DocList, type DocMeta, type QuoteSum } from "@/lib/docsShared";
+import { withAs } from "./form";
 import { Empty, FilterChips, Group, Icon, ListLayout, Notice, Page, PageHead, Row, SearchBox, Segmented, Skeleton, smallBtn, type ChipTone } from "../ds";
 
 const STAGES: { key: ContractStage | "all"; label: string }[] = [
+  { key: "other", label: "작성 중" },
   { key: "wait", label: "서명 대기" },
   { key: "signed", label: "서명 완료" },
   { key: "done", label: "공사 끝" },
@@ -28,8 +29,10 @@ export default function DocsList() {
   const [tab, setTab] = useState<"c" | "q">(sp.get("tab") === "q" ? "q" : "c");
   const [stage, setStage] = useState<ContractStage | "all">(() => (STAGES.some((s) => s.key === sp.get("st")) ? (sp.get("st") as ContractStage) : "all"));
   const [q, setQ] = useState("");
+  const [meta, setMeta] = useState<DocMeta | null>(null);
 
   useEffect(() => {
+    fetch("/api/admin/docs/meta", { cache: "no-store" }).then((r) => r.json()).then(setMeta).catch(() => undefined);
     fetch("/api/admin/docs", { cache: "no-store" })
       .then(async (r) => ({ ok: r.ok, body: await r.json().catch(() => null) }))
       .then(({ ok, body }) => {
@@ -47,13 +50,13 @@ export default function DocsList() {
   const quotes = useMemo(() => (d?.quotes ?? []).filter((x) => has([x.title, x.customer, x.site, x.no, x.siteType])), [d, query]); // eslint-disable-line react-hooks/exhaustive-deps
   const count = (k: ContractStage | "all") => (d?.contracts ?? []).filter((c) => k === "all" || contractStage(c) === k).length;
   const alerts = (d?.contracts ?? []).filter((c) => c.idvAlert).length;
-  const owner = d?.role === "owner" || d?.role === "manager";
+  const canAdd = tab === "q" ? Boolean(meta?.canEditQuote) : Boolean(meta?.canEditContract);
 
   return (
     <Page wide>
       <PageHead section="contract" title="계약·견적"
         sub={d ? <>계약서 {d.contracts.length}건{d.canQuote ? ` · 견적서 ${d.quotes.length}건` : ""}{alerts ? <> · <b className="font-semibold text-[#d22030]">본인인증 확인 필요 {alerts}건</b></> : null}</> : "계약서 앱의 계약서·견적서를 모아 봐요"}
-        right={owner ? <a href={tab === "q" ? CONTRACT_APP.quote : CONTRACT_APP.home} target="_blank" rel="noopener noreferrer" className={`${smallBtn} pl-2.5 pr-3.5`}><Icon name="plus" size={18} />{tab === "q" ? "새 견적서" : "새 계약서"}</a> : undefined}
+        right={canAdd ? <a href={withAs(tab === "q" ? "/admin/docs/q/new" : "/admin/docs/c/new")} className={`${smallBtn} pl-2.5 pr-3.5`}><Icon name="plus" size={18} />{tab === "q" ? "새 견적서" : "새 계약서"}</a> : undefined}
       />
 
       {err && <Notice tone="danger">{err}</Notice>}
@@ -71,12 +74,12 @@ export default function DocsList() {
         </>}>
           {tab === "c" ? (
             contracts.length ? (
-              <Group footer="계약서를 만들고 고치는 일, 서명 요청 보내기는 아직 계약서 앱에서 해요. 여기서는 서명·본인인증·변경 계약까지 한 장에 모아 봐요.">
+              <Group footer="계약서는 여기서 쓰고 고쳐요(작성 중일 때). 서명 요청·변경 계약·완료 확인은 계약서 앱에서 해요.">
                 {contracts.map((c) => <ContractRow key={c.id} c={c} />)}
               </Group>
             ) : <Empty title={query ? "찾는 계약서가 없어요" : "해당하는 계약서가 없어요"} text={query ? "다른 말로 찾아보세요" : undefined} />
           ) : quotes.length ? (
-            <Group footer="견적서를 만들고 고치는 일, 대표 승인은 아직 견적서 도구에서 해요.">
+            <Group footer="견적서 쓰기·고치기·대표 승인은 여기서, 손님께 보내는 견적서 모양(PDF)은 견적서 도구에서 해요.">
               {quotes.map((x) => <QuoteRow key={x.id} x={x} />)}
             </Group>
           ) : <Empty title={query ? "찾는 견적서가 없어요" : "견적서가 없어요"} text={query ? "다른 말로 찾아보세요" : undefined} />}

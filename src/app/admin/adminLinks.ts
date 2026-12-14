@@ -33,11 +33,13 @@ export const MORE_GROUPS: MoreGroup[] = [
   },
   {
     title: "견적·계약",
-    note: "만들기·고치기·서명 요청은 계약서 앱에서 열려요. 직원은 관리 화면과 같은 아이디·비밀번호예요.",
+    note: "견적서·계약서 쓰기는 여기서, 서명 요청·변경 계약·완료 확인은 계약서 앱에서 열려요. 직원은 관리 화면과 같은 아이디·비밀번호예요.",
     links: [
       { href: "/admin/docs", label: "계약·견적 한눈에", short: "계약·견적", desc: "계약서·견적서 목록, 서명 진행, 본인인증 기록, 변경 계약·완료 확인", perm: "contract.view|contract.edit|quote.view|quote.edit|site.view", section: "contract", icon: "doc" },
-      { href: CONTRACT_APP.quote, label: "견적서 만들기", short: "견적서", desc: "단가표로 견적서를 만들고 대표 승인", external: true, perm: "app.manager", section: "contract", icon: "doc" },
-      { href: CONTRACT_APP.home, label: "계약서·서명", desc: "계약서 보내기, 변경계약, 완료 확인서", external: true, perm: "app", section: "contract", icon: "pen" },
+      { href: "/admin/docs/q/new", label: "새 견적서", short: "견적서", desc: "견적서 쓰기, 지난 견적 항목 불러오기, 대표 승인", perm: "quote.edit", section: "contract", icon: "doc" },
+      { href: "/admin/docs/c/new", label: "새 계약서", desc: "계약서 쓰기(견적서에서 바로 채우기도 돼요)", perm: "contract.edit", section: "contract", icon: "pen" },
+      { href: CONTRACT_APP.quote, label: "견적서 도구", desc: "손님께 보내는 견적서 모양·PDF", external: true, perm: "app.manager", section: "contract", icon: "doc" },
+      { href: CONTRACT_APP.home, label: "계약서 앱", desc: "서명 요청 보내기, 변경계약, 완료 확인서", external: true, perm: "app", section: "contract", icon: "pen" },
       { href: CONTRACT_APP.prices, label: "단가표", desc: "철거·설비 단가", external: true, perm: "app.manager", section: "contract", icon: "price" },
     ],
   },

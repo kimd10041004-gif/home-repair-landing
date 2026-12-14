@@ -1,0 +1,282 @@
+"use client";
+
+// 견적서 쓰기·고치기. 계약서 앱 견적서 도구와 같은 표(quotes)에 같은 모양으로 저장한다(db/docs_v2.sql oa_doc_quote_save).
+// 합계 식도 같다: 항목 단가×수량 합 − 할인, '만 원 아래 버림'이면 만 원 아래를 버림(운영 견적서 4장으로 확인).
+// 화면에 없는 칸(견적서 도구만 쓰는 칸)은 서버가 원래 값을 그대로 둔다.
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { CLIENT_KIND, PROOF, PROOF_WHEN, SITE_TYPE, VAT_LABEL, num, quoteAutoTitle, quoteSum, won, type DocMeta, type QuoteBody, type QuoteDetail, type QuoteItem } from "@/lib/docsShared";
+import { ask, ghostOnWhite, Icon, Notice, Page, PageHead, Sheet, Skeleton, smallGhost, toast, SearchBox } from "../../ds";
+import { Area, Card, Field, Num, Pick, rid, SaveBar, Text, Toggle, useBase, useLeaveGuard, withAs, Won } from "../form";
+
+const UNITS = ["식", "EA", "평", "m", "m2", "자", "set", "대", "면", "개"];
+const newItem = (p?: Partial<QuoteItem>): QuoteItem => ({ id: rid(), key: "", name: "", spec: "", qty: "1", unit: "식", price: "", areaLink: false, ...p });
+const blank = (): QuoteBody => ({
+  title: "", titleAuto: true, customerType: "person", customer: "", phone: "", custCeo: "", custRegno: "", custEmail: "", bizKind: "",
+  site: "", siteType: "apt", area: "", floor: "", elevator: "", parking: "", workTime: "", schedule: "",
+  items: [newItem()], stages: [{ id: rid(), name: "계약금", pct: "30", when: "계약 시" }, { id: rid(), name: "잔금", pct: "70", when: "작업 완료 후" }],
+  vat: "excl", discount: "", roundDown: true, validDays: "", include: "", exclude: "", remarks: "", proof: "cash", proofWhen: "final", account: "", sample: false,
+});
+
+export default function QuoteEditor({ id }: { id?: string }) {
+  const router = useRouter();
+  const base = useBase();
+  const [meta, setMeta] = useState<DocMeta | null>(null);
+  const [q, setQ] = useState<QuoteBody | null>(id ? null : blank());
+  const [orig, setOrig] = useState<string>(id ? "" : JSON.stringify(blank()));
+  const [approved, setApproved] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [picker, setPicker] = useState(false);
+  const [pq, setPq] = useState("");
+
+  useEffect(() => {
+    fetch("/api/admin/docs/meta", { cache: "no-store" }).then((r) => r.json()).then((m: DocMeta) => setMeta(m)).catch(() => setMeta(null));
+    if (!id) return;
+    fetch(`/api/admin/docs/q/${id}`, { cache: "no-store" })
+      .then(async (x) => ({ ok: x.ok, body: await x.json().catch(() => null) }))
+      .then(({ ok, body }) => {
+        if (!ok || !body) { setErr(body?.error ?? "견적서를 불러오지 못했어요."); return; }
+        const d = (body as QuoteDetail).data;
+        const qq: QuoteBody = { ...(d.quote ?? {}) };
+        delete qq.approval;
+        if (!qq.items?.length) qq.items = [newItem()];
+        qq.items = qq.items.map((it) => ({ ...it, id: it.id || rid() }));
+        setApproved(Boolean(d.quote?.approval));
+        setQ(qq); setOrig(JSON.stringify(qq));
+      })
+      .catch(() => setErr("견적서를 불러오지 못했어요. 인터넷 연결을 확인해 주세요."));
+  }, [id]);
+
+  const dirty = q !== null && JSON.stringify(q) !== orig;
+  useLeaveGuard(dirty);
+  const t = useMemo(() => (q ? quoteSum(q) : { sum: 0, discount: 0, total: 0 }), [q]);
+  const back = id ? { href: withAs(`/admin/docs/q/${id}`), label: "견적서" } : { href: withAs("/admin/docs?tab=q"), label: "계약·견적" };
+  const head = <PageHead section="contract" back={back} title={id ? "견적서 고치기" : "새 견적서"} />;
+
+  if (err) return <Page>{head}<Notice tone="danger">{err}</Notice></Page>;
+  if (!q) return <Page>{head}<Skeleton rows={6} /></Page>;
+  if (meta && !meta.canEditQuote) return <Page>{head}<Notice tone="warn">견적서를 쓰고 고칠 권한이 없어요. 견적 고치기(회사 전체) 권한이 있는 사람이 할 수 있어요.</Notice></Page>;
+
+  const set = (p: Partial<QuoteBody>) => setQ((x) => (x ? { ...x, ...p } : x));
+  const setItem = (i: number, p: Partial<QuoteItem>) => setQ((x) => (x ? { ...x, items: (x.items ?? []).map((it, j) => (j === i ? { ...it, ...p } : it)) } : x));
+  const items = q.items ?? [];
+  const stages = q.stages ?? [];
+  const pctSum = stages.reduce((s, x) => s + num(x.pct), 0);
+  const biz = q.customerType === "biz";
+  const pii = meta ? meta.pii : true;
+
+  function setArea(v: string) {
+    // '평수 따라' 켠 항목은 수량이 면적을 따라감
+    setQ((x) => (x ? { ...x, area: v, items: (x.items ?? []).map((it) => (it.areaLink ? { ...it, qty: v } : it)) } : x));
+  }
+  function move(i: number, d: -1 | 1) {
+    setQ((x) => {
+      if (!x) return x;
+      const a = [...(x.items ?? [])]; const j = i + d;
+      if (j < 0 || j >= a.length) return x;
+      [a[i], a[j]] = [a[j], a[i]];
+      return { ...x, items: a };
+    });
+  }
+  async function removeItem(i: number) {
+    const it = items[i];
+    if ((it.name || it.price) && !(await ask({ title: `'${it.name || `항목 ${i + 1}`}'을 뺄까요?`, ok: "빼기", danger: true }))) return;
+    setQ((x) => (x ? { ...x, items: (x.items ?? []).filter((_, j) => j !== i) } : x));
+  }
+  function addFromPast(p: DocMeta["quoteItems"][number]) {
+    setQ((x) => {
+      if (!x) return x;
+      const a = (x.items ?? []).filter((it) => it.name || it.price);
+      return { ...x, items: [...a, newItem({ name: p.name, spec: p.spec ?? "", unit: p.unit || "식", price: String(num(p.price) || "") })] };
+    });
+    toast(`'${p.name}' 넣었어요.`, "neutral");
+  }
+
+  async function save() {
+    if (!q) return;
+    const problems: string[] = [];
+    if (!q.customer?.trim()) problems.push("손님 이름(상호)");
+    if (!q.site?.trim()) problems.push("현장 주소");
+    if (!items.some((it) => it.name?.trim() && num(it.price) > 0)) problems.push("금액 있는 항목 하나 이상");
+    if (problems.length) { toast(`${problems.join(", ")}을 적어 주세요.`, "danger"); return; }
+    if (stages.length && pctSum !== 100 && !(await ask({ title: "대금 비율 합이 100%가 아니에요", text: `지금 ${pctSum}%예요. 그래도 저장할까요?`, ok: "그래도 저장" }))) return;
+    if (approved && !(await ask({ title: "대표 승인이 풀릴 수 있어요", text: "내용이 바뀌면 대표 승인이 풀려요. 저장한 뒤 다시 승인해 주세요.", ok: "저장" }))) return;
+    const body: QuoteBody = {
+      ...q,
+      items: items.filter((it) => it.name?.trim() || num(it.price)),
+      title: q.title?.trim() ? q.title.trim() : quoteAutoTitle(q),
+      titleAuto: !q.title?.trim(),
+    };
+    setSaving(true);
+    try {
+      const r = await fetch(`/api/admin/docs/q/${id ?? "new"}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ quote: body }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { toast(j.error ?? "저장하지 못했어요.", "danger"); return; }
+      setOrig(JSON.stringify(q));
+      toast(j.approvalCleared ? "저장했어요. 내용이 바뀌어 대표 승인이 풀렸어요." : id ? "저장했어요." : `견적서 ${j.no ?? ""}를 만들었어요.`);
+      router.push(withAs(`${base}/docs/q/${j.id}`));
+    } finally { setSaving(false); }
+  }
+
+  const past = (meta?.quoteItems ?? []).filter((p) => !pq.trim() || p.name.includes(pq.trim()) || (p.spec ?? "").includes(pq.trim()));
+
+  return (
+    <Page wide>
+      {head}
+      {approved && <Notice tone="warn">대표 승인된 견적서예요. 내용을 바꿔 저장하면 승인이 풀려요.</Notice>}
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-8">
+        <div className="grid min-w-0 gap-6">
+          <Card title="손님">
+            <Field k="구분" wide><Pick labelText="손님 구분" value={q.customerType === "biz" ? "biz" : "person"} onChange={(k) => set({ customerType: k })} items={[{ key: "person", label: CLIENT_KIND.person }, { key: "biz", label: CLIENT_KIND.biz }]} /></Field>
+            <Field k={biz ? "상호" : "이름"}><Text value={q.customer} onChange={(v) => set({ customer: v })} placeholder={biz ? "예: 다다식당" : "예: 김민수"} max={60} /></Field>
+            {pii ? <Field k="전화"><Text value={q.phone} onChange={(v) => set({ phone: v })} type="tel" inputMode="tel" placeholder="010-0000-0000" max={20} /></Field>
+              : <Field k="전화" hint="손님 연락처 권한이 있는 사람만 보고 고쳐요."><Text value="" onChange={() => undefined} placeholder="권한 없음" /></Field>}
+            {biz && <>
+              <Field k="대표"><Text value={q.custCeo} onChange={(v) => set({ custCeo: v })} max={40} /></Field>
+              {pii && <Field k="사업자번호"><Text value={q.custRegno} onChange={(v) => set({ custRegno: v })} inputMode="numeric" placeholder="000-00-00000" max={20} /></Field>}
+              <Field k="업종"><Text value={q.bizKind} onChange={(v) => set({ bizKind: v })} placeholder="예: 음식점" max={40} /></Field>
+              {pii && <Field k="이메일" hint="세금계산서 받을 곳"><Text value={q.custEmail} onChange={(v) => set({ custEmail: v })} type="email" inputMode="email" max={80} /></Field>}
+            </>}
+          </Card>
+
+          <Card title="현장">
+            <Field k="주소" wide><Text value={q.site} onChange={(v) => set({ site: v })} placeholder="예: 화성시 동탄 ○○아파트 101동" max={120} /></Field>
+            <Field k="유형" wide>
+              <Pick labelText="현장 유형" value={q.siteType ?? ""} onChange={(k) => set({ siteType: k })}
+                items={[...Object.entries(SITE_TYPE).map(([key, l]) => ({ key, label: l })), ...(q.siteType && !SITE_TYPE[q.siteType] ? [{ key: q.siteType, label: q.siteType }] : [])]} />
+            </Field>
+            <Field k="면적"><Num value={q.area} onChange={setArea} suffix="평" placeholder="0" /></Field>
+            <Field k="층"><Text value={q.floor} onChange={(v) => set({ floor: v })} placeholder="예: 12층" max={20} /></Field>
+            <Field k="엘리베이터"><Text value={q.elevator} onChange={(v) => set({ elevator: v })} placeholder="예: 있음" max={40} /></Field>
+            <Field k="주차"><Text value={q.parking} onChange={(v) => set({ parking: v })} placeholder="예: 1톤 가능" max={40} /></Field>
+            <Field k="작업 시간"><Text value={q.workTime} onChange={(v) => set({ workTime: v })} placeholder="예: 09:00~17:00" max={40} /></Field>
+            <Field k="일정"><Text value={q.schedule} onChange={(v) => set({ schedule: v })} placeholder="예: 1월 둘째 주, 2일" max={60} /></Field>
+          </Card>
+
+          <section className="grid gap-2">
+            <div className="flex items-center justify-between px-1">
+              <h2 className="text-[15px] font-bold text-[#191f28]">항목 <span className="font-medium text-[#8b95a1]">{items.length}개</span></h2>
+              {(meta?.quoteItems.length ?? 0) > 0 && <button type="button" className={smallGhost} onClick={() => setPicker(true)}><Icon name="search" size={16} />지난 견적에서</button>}
+            </div>
+            <ol className="grid gap-2">
+              {items.map((it, i) => {
+                const line = num(it.price) * num(it.qty);
+                return (
+                  <li key={it.id ?? i} className="grid gap-3 rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(17,24,39,0.05)]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[13px] font-semibold text-[#8b95a1]">{i + 1}</span>
+                      <span className="flex items-center gap-1">
+                        <button type="button" aria-label="위로" disabled={i === 0} onClick={() => move(i, -1)} className="grid h-9 w-9 place-items-center rounded-lg text-[#6b7684] active:bg-[#f2f4f6] disabled:opacity-30">↑</button>
+                        <button type="button" aria-label="아래로" disabled={i === items.length - 1} onClick={() => move(i, 1)} className="grid h-9 w-9 place-items-center rounded-lg text-[#6b7684] active:bg-[#f2f4f6] disabled:opacity-30">↓</button>
+                        <button type="button" onClick={() => void removeItem(i)} className="h-9 rounded-lg px-2.5 text-[14px] font-semibold text-[#d22030] active:bg-[#ffeeee]">빼기</button>
+                      </span>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Field k="항목"><Text value={it.name} onChange={(v) => setItem(i, { name: v })} placeholder="예: 주방 철거" max={80} /></Field>
+                      <Field k="규격·설명"><Text value={it.spec} onChange={(v) => setItem(i, { spec: v })} placeholder="예: 상하부장 포함" max={120} /></Field>
+                    </div>
+                    <div className="grid grid-cols-[1fr_1fr] gap-3 sm:grid-cols-[110px_110px_minmax(0,1fr)]">
+                      <Field k="수량"><Num value={it.qty} onChange={(v) => setItem(i, { qty: v, areaLink: false })} placeholder="1" /></Field>
+                      <Field k="단위">
+                        <select className="mt-1.5 block h-12 w-full rounded-xl border border-[#e5e8eb] bg-white px-3 text-base" value={it.unit ?? ""} onChange={(e) => setItem(i, { unit: e.target.value })}>
+                          {[...UNITS, ...(it.unit && !UNITS.includes(it.unit) ? [it.unit] : [])].map((u) => <option key={u} value={u}>{u}</option>)}
+                        </select>
+                      </Field>
+                      <div className="col-span-2 sm:col-span-1"><Field k="단가"><Won value={it.price} onChange={(v) => setItem(i, { price: v })} /></Field></div>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      {it.unit === "평" ? (
+                        <button type="button" role="switch" aria-checked={Boolean(it.areaLink)} onClick={() => setItem(i, it.areaLink ? { areaLink: false } : { areaLink: true, qty: q.area || it.qty })}
+                          className={`h-8 rounded-lg px-2.5 text-[13px] font-semibold ring-1 ${it.areaLink ? "bg-[#e8f0eb] text-[#23392f] ring-[#23392f]" : "bg-white text-[#6b7684] ring-[#e5e8eb]"}`}>
+                          {it.areaLink ? "✓ 면적 따라감" : "면적 따라가기"}
+                        </button>
+                      ) : <span />}
+                      <span className="text-[15px] font-bold tabular-nums text-[#191f28]">{line ? won(line) : "0원"}</span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+            <button type="button" className={`${ghostOnWhite} w-full`} onClick={() => set({ items: [...items, newItem()] })}><Icon name="plus" size={18} />항목 더하기</button>
+          </section>
+
+          <Card title="대금 나눠 받기" aside={<span className={`text-[13px] font-semibold ${pctSum === 100 ? "text-[#0e7a3e]" : "text-[#d22030]"}`}>합 {pctSum}%</span>}
+            note="손님께 보내는 견적서에 단계별 비율로 적혀요.">
+            {stages.map((s, i) => (
+              <div key={s.id ?? i} className="grid grid-cols-[minmax(0,1fr)_88px_auto] items-end gap-2 sm:col-span-2">
+                <Field k={`${i + 1}단계`}><Text value={s.name} onChange={(v) => set({ stages: stages.map((x, j) => (j === i ? { ...x, name: v } : x)) })} placeholder="예: 계약금" max={20} /></Field>
+                <Field k="비율"><Num value={s.pct} onChange={(v) => set({ stages: stages.map((x, j) => (j === i ? { ...x, pct: v } : x)) })} suffix="%" /></Field>
+                <button type="button" aria-label={`${s.name || `${i + 1}단계`} 빼기`} onClick={() => set({ stages: stages.filter((_, j) => j !== i) })} className="h-12 rounded-xl px-2 text-[14px] font-semibold text-[#d22030] active:bg-[#ffeeee]">빼기</button>
+                <div className="col-span-3"><Field k="받는 때"><Text value={s.when} onChange={(v) => set({ stages: stages.map((x, j) => (j === i ? { ...x, when: v } : x)) })} placeholder="예: 계약 시" max={30} /></Field></div>
+              </div>
+            ))}
+            {stages.length < 5 && <button type="button" className={`${smallGhost} sm:col-span-2`} onClick={() => set({ stages: [...stages, { id: rid(), name: stages.length === 1 ? "잔금" : "중도금", pct: String(Math.max(0, 100 - pctSum)), when: "" }] })}><Icon name="plus" size={16} />단계 더하기</button>}
+          </Card>
+
+          <Card title="포함·제외·비고" note="한 줄에 하나씩 적으면 견적서에 목록으로 나가요.">
+            <Field k="포함" wide><Area value={q.include} onChange={(v) => set({ include: v })} placeholder={"예: 폐기물 처리\n보양 작업"} /></Field>
+            <Field k="제외" wide><Area value={q.exclude} onChange={(v) => set({ exclude: v })} placeholder="예: 전기 공사" /></Field>
+            <Field k="비고" wide><Area value={q.remarks} onChange={(v) => set({ remarks: v })} /></Field>
+          </Card>
+        </div>
+
+        <div className="grid min-w-0 gap-6 lg:sticky lg:top-24">
+          <Card title="금액">
+            <div className="grid gap-2 sm:col-span-2">
+              <p className="flex justify-between text-[14px] text-[#6b7684]"><span>항목 합</span><span className="tabular-nums">{won(t.sum)}</span></p>
+              <Field k="할인">
+                <Won value={q.discount} onChange={(v) => set({ discount: v })} placeholder="0" />
+              </Field>
+              <div className="flex flex-wrap gap-1.5">
+                <button type="button" className={smallGhost} onClick={() => set({ discount: "" })}>할인 없음</button>
+                <button type="button" className={smallGhost} onClick={() => set({ discount: String(Math.round(t.sum * 0.1)) })}>10% 할인</button>
+              </div>
+              <Toggle on={Boolean(q.roundDown)} onChange={(v) => set({ roundDown: v })} text="만 원 아래 버림" sub={q.roundDown ? `예: 1,234,500원 → 1,230,000원` : undefined} />
+              <Field k="부가세"><Pick labelText="부가세" value={q.vat === "incl" ? "incl" : "excl"} onChange={(k) => set({ vat: k })} items={[{ key: "excl", label: VAT_LABEL.excl }, { key: "incl", label: VAT_LABEL.incl }]} /></Field>
+              <div className="mt-1 rounded-xl bg-[#f2f4f6] p-3">
+                <p className="text-[13px] font-semibold text-[#6b7684]">견적 금액 · {VAT_LABEL[q.vat === "incl" ? "incl" : "excl"]}</p>
+                <p className="text-[24px] font-bold tabular-nums text-[#191f28]">{won(t.total)}</p>
+                {q.vat !== "incl" && t.total > 0 && <p className="text-[13px] text-[#6b7684]">부가세 10% 더하면 {won(Math.round(t.total * 1.1))}</p>}
+              </div>
+            </div>
+          </Card>
+
+          <Card title="견적 조건">
+            <Field k="제목" wide hint={!q.title?.trim() ? `비워 두면 '${quoteAutoTitle(q)}'` : undefined}><Text value={q.title} onChange={(v) => set({ title: v })} placeholder={quoteAutoTitle(q)} max={80} /></Field>
+            <Field k="견적일"><Text type="date" value={q.date} onChange={(v) => set({ date: v })} /></Field>
+            <Field k="유효 기간" hint="비우면 적지 않아요"><Num value={q.validDays === "0" ? "" : q.validDays} onChange={(v) => set({ validDays: v })} suffix="일" /></Field>
+            <Field k="증빙" wide>
+              <Pick labelText="증빙" value={q.proof ?? ""} onChange={(k) => set({ proof: k })} items={[...Object.entries(PROOF).map(([key, l]) => ({ key, label: l })), ...(q.proof && !PROOF[q.proof] ? [{ key: q.proof, label: q.proof }] : [])]} />
+            </Field>
+            <Field k="증빙 끊는 때" wide>
+              <Pick labelText="증빙 끊는 때" value={q.proofWhen ?? ""} onChange={(k) => set({ proofWhen: k })} items={[...Object.entries(PROOF_WHEN).map(([key, l]) => ({ key, label: l })), ...(q.proofWhen && !PROOF_WHEN[q.proofWhen] ? [{ key: q.proofWhen, label: q.proofWhen }] : [])]} />
+            </Field>
+            <Field k="입금 계좌" wide hint="비우면 견적서 도구 설정을 따라요"><Text value={q.account} onChange={(v) => set({ account: v })} placeholder="예: ○○은행 000-0000-0000 다다철거" max={80} /></Field>
+          </Card>
+        </div>
+      </div>
+
+      <SaveBar left={won(t.total)} sub={dirty ? "저장하지 않은 변경이 있어요" : `${VAT_LABEL[q.vat === "incl" ? "incl" : "excl"]} · 항목 ${items.filter((x) => x.name).length}개`} onSave={() => void save()} saving={saving} disabled={!dirty && Boolean(id)} label={id ? "저장" : "견적서 만들기"} />
+
+      <Sheet open={picker} title="지난 견적서에서 고르기" onClose={() => setPicker(false)}>
+        <div className="grid gap-3">
+          <SearchBox value={pq} onChange={setPq} placeholder="항목 이름으로 찾기" label="찾기" />
+          <ul className="grid divide-y divide-[#f2f4f6] rounded-2xl bg-white ring-1 ring-[#e5e8eb]">
+            {past.slice(0, 40).map((p, i) => (
+              <li key={`${p.name}-${p.unit}-${i}`}>
+                <button type="button" onClick={() => addFromPast(p)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left active:bg-[#f9fafb]">
+                  <span className="min-w-0"><span className="block truncate text-[15px] font-medium text-[#191f28]">{p.name}</span><span className="block truncate text-[13px] text-[#8b95a1]">{[p.spec, p.unit, `${p.uses}번 씀`].filter(Boolean).join(" · ")}</span></span>
+                  <span className="shrink-0 text-[14px] font-semibold tabular-nums text-[#191f28]">{num(p.price) ? won(num(p.price)) : ""}</span>
+                </button>
+              </li>
+            ))}
+            {!past.length && <li className="px-4 py-4 text-[14px] text-[#8b95a1]">찾는 항목이 없어요.</li>}
+          </ul>
+          <p className="text-[12px] text-[#8b95a1]">최근 견적서 100장에서 같은 이름·단위끼리 묶어 가장 최근 단가를 보여 줘요.</p>
+        </div>
+      </Sheet>
+    </Page>
+  );
+}

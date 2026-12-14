@@ -114,7 +114,8 @@ export function routePerm(pathname: string, method = "GET"): string {
   if (p === "/api/admin/push") return "any"; // 기기는 사람별로 저장, 볼 수 있는 일만 알린다
   if (p.startsWith("/api/admin/approvals")) return "any"; // 요청·승인 권한은 DB가 확인한다
   if (p.startsWith("/api/admin/sales")) return read ? "sales.view" : "sales.edit";
-  if (p.startsWith("/api/admin/docs")) return read ? "contract.view|contract.edit|quote.view|quote.edit|site.view" : "root"; // 읽기만
+  // 계약·견적: 읽기는 볼 수 있는 사람, 쓰기는 견적·계약 고치기, 대표 승인은 사장님(무엇을 바꿀 수 있는지는 DB가 다시 확인)
+  if (p.startsWith("/api/admin/docs")) return read ? "contract.view|contract.edit|quote.view|quote.edit|site.view" : p.endsWith("/approve") ? "root" : "quote.edit|contract.edit";
   if (p === "/api/admin/staff/people") return "any"; // 배정할 사람 고르기(이름만, 권한 범위 안)
   if (p.startsWith("/api/admin/leads")) {
     if (/\/(contract|convert)$/.test(p)) return "site.edit";

@@ -105,7 +105,7 @@ export default function AdminToday() {
   const shortcuts: { label: string; sub?: string; href: string; ext?: boolean }[] = [];
   if (can.addLead) shortcuts.push({ label: "새 상담 넣기", sub: "전화·당근·셀인해로 받은 문의", href: "/admin/leads?new=1" });
   if (can.addSales) shortcuts.push({ label: "새 연락처 넣기", sub: "영업 목록에 새로 넣어요", href: "/admin/sales?new=1" });
-  if (can.quote) shortcuts.push({ label: "견적서 만들기", sub: "계약서 앱에서 열려요", href: CONTRACT_APP.quote, ext: true });
+  if (can.quote) shortcuts.push({ label: "새 견적서", sub: "지난 견적 항목을 불러와 바로 써요", href: "/admin/docs/q/new" });
   if (can.addSite) shortcuts.push({ label: "새 현장 만들기", sub: "현장 목록에서 새로 만들어요", href: "/admin/sites?new=1" });
   if (can.contractApp) shortcuts.push({ label: "계약서 앱", sub: me.root ? "견적서·계약서·인건비. 직원도 같은 아이디로 들어가요" : "이 아이디·비밀번호로 들어가요", href: CONTRACT_APP.home, ext: true });
   if (!me.root) shortcuts.push({ label: "내 계정", sub: "비밀번호·알림", href: "/admin/account" });

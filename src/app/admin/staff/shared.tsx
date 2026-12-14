@@ -67,11 +67,11 @@ export function personTone(p: Person): { tone: "urgent" | "wait" | "done" | "non
 }
 
 /** 승인 칸: 무엇을 승인하는지 쉬운 말로. live = 지금 실제로 승인을 받는 일 */
-const APPROVE_TEXT: Record<string, { what: string; live: boolean }> = {
-  pay: { what: "업체에 돈 보내기(지급)", live: true },
-  inq: { what: "상담 지우기", live: true },
-  ptn: { what: "업체 정산 조건 바꾸기", live: true },
-  staff: { what: "역할 만들기·고치기", live: true },
+const APPROVE_TEXT: Record<string, { what: string; live: boolean; sub?: string }> = {
+  pay: { what: "업체에 돈 보내기(지급)", live: true, sub: "정산 담당이 업체 지급을 요청하면 승인해요" },
+  inq: { what: "상담 지우기", live: true, sub: "상담 담당이 상담을 지워 달라고 요청하면 승인해요" },
+  ptn: { what: "업체 정산 조건 바꾸기", live: true, sub: "업체 수수료·할인율 같은 조건 바꾸기를 승인해요" },
+  staff: { what: "역할 만들기·고치기", live: true, sub: "역할을 새로 만들거나 고칠 수 있어요" },
   quote: { what: "견적", live: false },
   contract: { what: "계약", live: false },
   settle: { what: "정산서", live: false },
@@ -96,7 +96,8 @@ export function PermMatrix({ perms, onChange, readOnly, allowAll }: { perms: Per
     onChange?.(next);
   };
   const chip = (on: boolean) => `inline-flex h-9 shrink-0 items-center rounded-full px-3 text-[13.5px] font-semibold ${on ? "bg-[#23392f] text-white" : "bg-white text-[#4e5968] ring-1 ring-[#e5e8eb] active:bg-[#f2f4f6]"}`;
-  const approveAreas = AREAS.filter((a) => (a.actions as readonly string[]).includes("approve"));
+  // 지금 실제로 쓰는 승인부터
+  const approveAreas = AREAS.filter((a) => (a.actions as readonly string[]).includes("approve")).sort((a, b) => Number(APPROVE_TEXT[b.id]?.live) - Number(APPROVE_TEXT[a.id]?.live));
   const approveOn = (id: string) => scopeRank(perms[`${id}.approve`]) >= 4;
 
   if (readOnly) {
@@ -202,7 +203,7 @@ export function PermMatrix({ perms, onChange, readOnly, allowAll }: { perms: Per
               <label className="flex min-h-[56px] cursor-pointer items-center gap-3 px-4 py-3">
                 <span className="min-w-0 flex-1">
                   <b className="block text-[15px] text-[#191f28]">{t.what} 승인</b>
-                  <span className="block text-[12.5px] text-[#8b95a1]">{!t.live ? "아직 이 승인을 받는 화면은 없어요(미리 정해 둘 수 있어요)" : raw && !on ? `지금 '${SCOPE_LABEL[raw]}'${particle(SCOPE_LABEL[raw], "로")} 되어 있어 실제로는 승인할 수 없어요. 켜면 회사 전체로 바뀌어요.` : a.desc}</span>
+                  <span className="block text-[12.5px] text-[#8b95a1]">{!t.live ? "아직 이 승인을 받는 화면은 없어요(미리 정해 둘 수 있어요)" : raw && !on ? `지금 '${SCOPE_LABEL[raw]}'${particle(SCOPE_LABEL[raw], "로")} 되어 있어 실제로는 승인할 수 없어요. 켜면 회사 전체로 바뀌어요.` : (t.sub ?? a.desc)}</span>
                 </span>
                 <input type="checkbox" role="switch" checked={on} onChange={(ev) => upd({ [`${a.id}.approve`]: ev.target.checked ? (raw === "all" ? "all" : "company") : "" })} className="h-6 w-6 shrink-0 accent-[#23392f]" />
               </label>

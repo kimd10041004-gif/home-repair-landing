@@ -1,5 +1,6 @@
 "use client";
 
+import { withAs } from "../docs/form";
 import { particle } from "@/lib/josa";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -26,6 +27,12 @@ const TABS: { id: string; label: string; match: (s: FieldLogSummary["status"]) =
   { id: "done", label: "완료", match: (s) => s === "done" },
   { id: "all", label: "전체", match: () => true },
 ];
+
+/** 예시 화면(/admin-demo)이면 그 안의 같은 자리로(보는 사람 ?as= 유지) */
+function demoHref(h: string): string {
+  if (typeof window === "undefined" || !window.location.pathname.startsWith("/admin-demo")) return h;
+  return withAs(h.replace(/^\/admin(?=\/|$)/, "/admin-demo"));
+}
 
 export default function SitesList({ canAdd = true, crew = null, linked = false }: { canAdd?: boolean; /** 팀장: 계약서 앱 일정의 내 이름 */ crew?: string | null; linked?: boolean }) {
   const router = useRouter();
@@ -60,7 +67,7 @@ export default function SitesList({ canAdd = true, crew = null, linked = false }
     const res = await fetch("/api/admin/sites", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: title.trim(), startDate: today, endDate: today }) });
     const data = await res.json();
     setCreating(false);
-    if (res.ok) router.push(`/admin/sites/${data.id}`);
+    if (res.ok) router.push(demoHref(`/admin/sites/${data.id}`));
     else setError(data.error ?? "만들지 못했습니다.");
   }
 
@@ -72,7 +79,7 @@ export default function SitesList({ canAdd = true, crew = null, linked = false }
       const res = await fetch("/api/admin/sites/from-contract", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ link: link.trim() }) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "불러오지 못했습니다.");
-      router.push(`/admin/sites/${data.id}${data.existed ? "?from=existing" : ""}`);
+      router.push(demoHref(`/admin/sites/${data.id}${data.existed ? "?from=existing" : ""}`));
     } catch (e) {
       setError(e instanceof Error ? e.message : "불러오지 못했습니다.");
       setImporting(false);

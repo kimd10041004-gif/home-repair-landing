@@ -1,6 +1,7 @@
 "use client";
 
 import { SideButton } from "../../SidePane";
+import { withAs } from "../../docs/form";
 import { particle } from "@/lib/josa";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -51,6 +52,11 @@ const LOG_TITLE: Record<LeadLogItem["kind"], string> = { ...LEAD_CONTACT_LABEL, 
 export default function LeadDetail({ initial, canEdit = true, canAssign = true, canDelete = true }: { initial: Lead; canEdit?: boolean; canAssign?: boolean; canDelete?: boolean }) {
   const [openedAt] = useState(() => Date.now()); // 견적 보낸 지 며칠(화면 연 때 기준)
   const router = useRouter();
+  // 예시 화면(/admin-demo)에서도 같은 자리로 가게(보는 사람 ?as= 유지). 실제 관리 화면은 그대로
+  const go = (h: string) => {
+    const demo = typeof window !== "undefined" && window.location.pathname.startsWith("/admin-demo");
+    router.push(demo ? withAs(h.replace(/^\/admin(?=\/|$)/, "/admin-demo")) : h);
+  };
   const [lead, setLead] = useState(initial);
   const [people, setPeople] = useState<Who[] | null>(null);
   // 담당자 이름(배정할 수 있는 사람만 목록을 받는다. 못 받으면 '맡은 사람 있음'으로만 보임)
@@ -115,7 +121,7 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
       const r = await fetch(`/api/admin/leads/${lead.id}/convert`, { method: "POST" });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error);
-      router.push(`/admin/sites/${d.siteId}`);
+      go(`/admin/sites/${d.siteId}`);
     } catch (e) {
       say.err(e instanceof Error && e.message ? e.message : "현장 일지를 만들지 못했어요.");
       setBusy(false);
@@ -130,7 +136,7 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
       const r = await fetch(`/api/admin/leads/${lead.id}/contract`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(contractId ? { contractId } : { link }) });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error);
-      router.push(`/admin/sites/${d.siteId}`);
+      go(`/admin/sites/${d.siteId}`);
     } catch (e) {
       say.err(e instanceof Error && e.message ? e.message : "계약서를 연결하지 못했어요.");
       setBusy(false);
@@ -151,7 +157,7 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
   async function remove() {
     if (!(await ask({ title: "이 상담을 지울까요?", text: "사진과 연락처도 모두 지워져요. 되돌릴 수 없어요.", ok: "지우기", danger: true }))) return;
     const r = await fetch(`/api/admin/leads/${lead.id}`, { method: "DELETE" });
-    if (r.ok) router.push("/admin/leads");
+    if (r.ok) go("/admin/leads");
     else say.err("지우지 못했어요. 다시 해 주세요.");
   }
 
@@ -213,9 +219,9 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
     : dueNext ? { label: "연락 결과 남기기", run: () => openContact() }
     : lead.status === "new" ? { label: digits || lead.piiHidden ? "연락했어요" : `${LEAD_SOURCE_LABEL[leadSource(lead)]} 채팅으로 연락했어요`, run: () => openContact() }
     : lead.status === "contacted" ? { label: "방문 날짜 잡기", run: () => setSheet("visit") }
-    : lead.status === "visit" ? (!docs.quote && canQuote ? { label: "견적서 쓰기", run: () => router.push(quoteNew) } : { label: "견적 보냈어요", run: openQuoteSheet })
+    : lead.status === "visit" ? (!docs.quote && canQuote ? { label: "견적서 쓰기", run: () => go(quoteNew) } : { label: "견적 보냈어요", run: openQuoteSheet })
     : lead.status === "quoted" ? { label: "계약 연결하기", run: () => setSheet("contract") }
-    : lead.status === "won" ? (lead.siteId ? { label: "현장 일지 열기", run: () => router.push(`/admin/sites/${lead.siteId}`) } : { label: "현장 일지 만들기", run: () => void convert() })
+    : lead.status === "won" ? (lead.siteId ? { label: "현장 일지 열기", run: () => go(`/admin/sites/${lead.siteId}`) } : { label: "현장 일지 만들기", run: () => void convert() })
     : { label: "다시 진행하기", run: () => void save({ status: "contacted" }, "'연락함'으로 바꿨어요.") };
 
   return (
@@ -265,7 +271,7 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
         // 방문 없이 사진·채팅으로 견적을 내는 경우도 많아서, '연락함' 단계에는 견적서 버튼도 바로 옆에 둔다
         const second = canEdit && !dueNext && lead.status === "contacted"
           ? (docs.quote ? <button type="button" disabled={busy} onClick={openQuoteSheet} className={`${ghost} w-full`}>견적 보냈어요</button>
-            : canQuote ? <button type="button" onClick={() => router.push(quoteNew)} className={`${ghost} w-full`}>방문 없이 견적서 쓰기</button> : null)
+            : canQuote ? <button type="button" onClick={() => go(quoteNew)} className={`${ghost} w-full`}>방문 없이 견적서 쓰기</button> : null)
           : null;
         return <NextCard tone={dueNext || (lead.status === "new" && !waiting) || nudge ? "urgent" : waiting ? "wait" : "none"} title={dueNext ? "다시 연락할 시간" : undefined} text={text} action={second ? <div className="grid gap-2">{action}{second}</div> : action} />;
       })()}

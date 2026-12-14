@@ -61,8 +61,8 @@ function demoActor(): Actor {
   if (!w.role) return { root: true, id: "p-root", name: "사장님" };
   const r = demoOrg().roles.find((x) => x.id === w.role)!;
   const appName = demoRoster.find((x) => w.person && x.linked?.id === w.person)?.name ?? null;
-  // 상담·영업은 직원 목록의 박예시·정예시 계정으로 본다(맡은 상담만 보이게)
-  const pid = w.person ?? (w.key === "inbound" ? "pDemoPark1" : w.key === "outbound" ? "pDemoNew01" : "pDemoAs");
+  // 실장·상담·영업은 직원 목록의 김예시·박예시·정예시 계정으로 본다(맡은 상담·내 요청이 맞게 보이게)
+  const pid = w.person ?? (w.key === "inbound" ? "pDemoPark1" : w.key === "outbound" ? "pDemoNew01" : w.key === "manager" ? "pDemoKim01" : "pDemoAs");
   return { root: false, id: pid, name: w.name, m: [{ c: "dada", b: "dada-main", t: w.team, r: r.id }], r: { [r.id]: r.perms }, appName };
 }
 
@@ -177,7 +177,16 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
     const t = d.sales.find((x) => x.id === parts[1]);
     if (t && method === "GET") return json({ ok: true, item: t, log: t.id === "sDemo00001" ? demoSalesLog() : [] });
   }
-  if (parts[0] === "approvals" && !parts[1] && method === "GET") return json({ ok: true, items: demoApprovals(), canApprove: { pay: true, "lead.delete": true } });
+  if (parts[0] === "approvals" && !parts[1] && method === "GET") {
+    // 실제 서버(oa_approval_list)와 같은 기준: 내 요청 + 회사 전체 범위로 승인할 수 있는 종류만. 자기 요청은 승인 못 함
+    const ac = demoActor();
+    const perm = (k: string) => (k === "pay" ? "pay.approve" : k === "ptn.terms" ? "ptn.approve" : "inq.approve");
+    const can = (k: string) => ac.root || canAt(ac, perm(k), { company: "dada", branch: null, team: null, owner: null });
+    const items = demoApprovals()
+      .filter((x) => x.requestedBy === ac.id || can(x.kind))
+      .map((x) => ({ ...x, mine: x.requestedBy === ac.id, canDecide: x.status === "pending" && x.requestedBy !== ac.id && can(x.kind) }));
+    return json({ ok: true, items, canApprove: { pay: can("pay"), "lead.delete": can("lead.delete") } });
+  }
   return json({ error: "예시 화면이라 저장되지 않아요." }, 400);
 }
 

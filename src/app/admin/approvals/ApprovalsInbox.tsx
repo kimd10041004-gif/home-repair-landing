@@ -22,6 +22,8 @@ export default function ApprovalsInbox({ base = "/admin" }: { base?: string }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
+  // 이 사람이 승인할 수 있는 종류가 하나라도 있는지(없으면 '승인할 것' 칸을 숨기고 내 요청만)
+  const [approver, setApprover] = useState(true);
   const load = useCallback(async () => {
     try {
       setItems((await call<{ items: Approval[] }>("/api/admin/approvals", "GET")).items);
@@ -31,10 +33,13 @@ export default function ApprovalsInbox({ base = "/admin" }: { base?: string }) {
   }, []);
   useEffect(() => {
     let live = true;
-    call<{ items: Approval[] }>("/api/admin/approvals", "GET")
+    call<{ items: Approval[]; canApprove?: Record<string, boolean> }>("/api/admin/approvals", "GET")
       .then((r) => {
         if (!live) return;
         setItems(r.items);
+        const can = Object.values(r.canApprove ?? {}).some(Boolean) || r.items.some((x) => x.canDecide);
+        setApprover(can);
+        if (!can) { setTab("mine"); return; }
         if (!r.items.some((x) => x.canDecide)) setTab(r.items.some((x) => x.mine && x.status === "pending") ? "mine" : "todo");
       })
       .catch((e) => live && setErr(errText(e)));
@@ -68,8 +73,8 @@ export default function ApprovalsInbox({ base = "/admin" }: { base?: string }) {
 
   return (
     <div className="mx-auto grid max-w-2xl gap-6 px-4 pb-32 pt-5 text-[#191f28]">
-      <PageHead section="approvals" badge title="승인함" back={{ href: `${base}/more`, label: "전체", pcHide: true }} sub="돈이 나가거나 되돌릴 수 없는 일은 요청 → 승인 뒤에 해요. 누가 요청하고 승인했는지 남아요." />
-      <Segmented label="승인함 칸" value={tab} onChange={setTab} items={[{ key: "todo", label: "승인할 것", count: todo.length }, { key: "mine", label: "내 요청", count: mine.length, quiet: true }, { key: "done", label: "끝난 것" }]} />
+      <PageHead section="approvals" badge title="승인함" back={{ href: `${base}/more`, label: "전체", pcHide: true }} sub={approver ? "돈이 나가거나 되돌릴 수 없는 일은 요청 → 승인 뒤에 해요. 누가 요청하고 승인했는지 남아요." : "내가 보낸 요청이 승인됐는지 여기서 봐요. 승인은 승인 권한이 있는 사람(사장님 등)이 해요."} />
+      <Segmented label="승인함 칸" value={tab} onChange={setTab} items={[...(approver ? [{ key: "todo" as Tab, label: "승인할 것", count: todo.length }] : []), { key: "mine" as Tab, label: "내 요청", count: mine.length, quiet: true }, { key: "done" as Tab, label: "끝난 것" }]} />
       {err && <p className="rounded-2xl bg-[#ffeeee] p-4 text-[15px] text-[#d22030]">{err}</p>}
       {!items && !err && <Skeleton />}
       {items && (

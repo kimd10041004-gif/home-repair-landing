@@ -105,7 +105,8 @@ export function routePerm(pathname: string, method = "GET"): string {
   if (p === "/admin/site") return `web.view@${DEFAULT_COMPANY}`;
   if (p.startsWith("/admin/staff")) return "staff.view";
   if (p.startsWith("/admin/sales")) return "sales.view";
-  if (p === "/admin/approvals") return "any"; // 승인함: 볼 것은 DB가 거른다(내 요청 + 내가 승인할 것)
+  // 승인함: 승인할 권한이 있거나, 승인을 요청할 일(지급 기록·업체 조건·상담 지우기)을 하는 사람만. 볼 것은 DB가 거른다(내 요청 + 내가 승인할 것)
+  if (p === "/admin/approvals") return "pay.approve|inq.approve|ptn.approve|pay.edit|ptn.edit|inq.edit";
   // API
   if (p === "/api/admin/today" || p === "/api/admin/me" || p === "/api/admin/logout") return "any";
   if (p === "/api/admin/push") return "any"; // 기기는 사람별로 저장, 볼 수 있는 일만 알린다

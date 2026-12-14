@@ -1,7 +1,7 @@
 import { shortDate, type FieldLogSummary } from "@/lib/fieldLog";
 import { siteTextOn } from "@/lib/todayShared";
 import { crewHas } from "@/lib/orgShared";
-import { Chip, crewText, Group, ListLayout, Notice, Page, PageHead, Row, shortDate as md } from "../ds";
+import { Chip, Group, ListLayout, Notice, Page, PageHead, Row } from "../ds";
 
 const DAYS = 14;
 
@@ -14,6 +14,9 @@ function addDays(ymd: string, n: number): string {
 type DayRow = { log: FieldLogSummary; text: string };
 
 /** 2주 일정 화면. 서버 페이지와 예시 화면이 같이 쓴다. */
+// 서버 화면이라 ds의 함수(클라이언트 전용)는 부를 수 없어 여기 둔다: 2026-12-13 → 12/13
+const crewText = (n: string) => (/팀장$/.test(n) ? n : `${n} 팀장`);
+const md = (ymd: string) => (ymd ? `${Number(ymd.slice(5, 7))}/${Number(ymd.slice(8, 10))}` : "");
 const WD = ["일", "월", "화", "수", "목", "금", "토"];
 const weekday = (ymd: string) => WD[new Date(`${ymd}T12:00:00+09:00`).getUTCDay()];
 

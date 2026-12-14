@@ -35,19 +35,20 @@ const CHIP: Record<ChipTone, string> = {
 export const toneOfChip: Record<Tone, ChipTone> = { urgent: "danger", wait: "warn", done: "success", none: "neutral" };
 
 // ── 버튼·입력(클래스) ───────────────────────────────────────────────────────
-export const btn = "inline-flex h-12 items-center justify-center gap-1.5 rounded-xl bg-[#23392f] px-5 text-[15px] font-semibold text-white active:opacity-80 disabled:opacity-40";
+const press = "transition-[transform,background-color,opacity] duration-100 active:scale-[0.97] disabled:active:scale-100";
+export const btn = `inline-flex h-12 items-center justify-center gap-1.5 rounded-xl bg-[#23392f] px-5 text-[15px] font-semibold text-white active:bg-[#1a2b23] disabled:opacity-40 ${press}`;
 export const btnBlock = `${btn} w-full h-[52px] text-[16px]`;
-export const ghost = "inline-flex h-12 items-center justify-center gap-1.5 rounded-xl bg-[#f2f4f6] px-4 text-[15px] font-semibold text-[#191f28] active:bg-[#e5e8eb] disabled:opacity-40";
-export const ghostOnWhite = "inline-flex h-12 items-center justify-center gap-1.5 rounded-xl bg-white px-4 text-[15px] font-semibold text-[#191f28] ring-1 ring-[#e5e8eb] active:bg-[#f2f4f6] disabled:opacity-40";
-export const smallBtn = "inline-flex h-10 items-center justify-center gap-1 rounded-lg bg-[#23392f] px-3.5 text-[14px] font-semibold text-white active:opacity-80 disabled:opacity-40";
-export const smallGhost = "inline-flex h-10 items-center justify-center gap-1 rounded-lg bg-white px-3 text-[14px] font-semibold text-[#191f28] ring-1 ring-[#e5e8eb] active:bg-[#f2f4f6] disabled:opacity-40";
+export const ghost = `inline-flex h-12 items-center justify-center gap-1.5 rounded-xl bg-[#f2f4f6] px-4 text-[15px] font-semibold text-[#191f28] active:bg-[#e5e8eb] disabled:opacity-40 ${press}`;
+export const ghostOnWhite = `inline-flex h-12 items-center justify-center gap-1.5 rounded-xl bg-white px-4 text-[15px] font-semibold text-[#191f28] ring-1 ring-[#e5e8eb] active:bg-[#f2f4f6] disabled:opacity-40 ${press}`;
+export const smallBtn = `inline-flex h-10 items-center justify-center gap-1 rounded-[10px] bg-[#23392f] px-3.5 text-[14px] font-semibold text-white active:bg-[#1a2b23] disabled:opacity-40 ${press}`;
+export const smallGhost = `inline-flex h-10 items-center justify-center gap-1 rounded-[10px] bg-white px-3 text-[14px] font-semibold text-[#191f28] ring-1 ring-[#e5e8eb] active:bg-[#f2f4f6] disabled:opacity-40 ${press}`;
 export const dangerText = "inline-flex h-12 items-center justify-center rounded-xl px-4 text-[15px] font-semibold text-[#d22030] active:bg-[#ffeeee]";
-export const input = "mt-1.5 block h-12 w-full rounded-xl border border-[#e5e8eb] bg-white px-3.5 text-base text-[#191f28] outline-none placeholder:text-[#b0b8c1] focus:border-[#23392f] disabled:bg-[#f9fafb]";
-export const textarea = "mt-1.5 block w-full rounded-xl border border-[#e5e8eb] bg-white p-3.5 text-base text-[#191f28] outline-none placeholder:text-[#b0b8c1] focus:border-[#23392f]";
+export const input = "mt-1.5 block h-12 w-full rounded-xl border border-[#e5e8eb] bg-white px-3.5 text-base text-[#191f28] outline-none transition-[border-color,box-shadow] placeholder:text-[#b0b8c1] focus:border-[#23392f] focus:shadow-[0_0_0_3px_rgba(35,57,47,0.12)] [&[aria-invalid=true]:not(:focus)]:border-[#f04452] [&[aria-invalid=true]:not(:focus)]:bg-[#fffafa] disabled:bg-[#f9fafb] disabled:text-[#8b95a1]";
+export const textarea = "mt-1.5 block w-full rounded-xl border border-[#e5e8eb] bg-white p-3.5 text-base leading-relaxed text-[#191f28] outline-none transition-[border-color,box-shadow] placeholder:text-[#b0b8c1] focus:border-[#23392f] focus:shadow-[0_0_0_3px_rgba(35,57,47,0.12)]";
 export const label = "block text-[13px] font-medium text-[#4e5968]";
 
 // ── 아이콘(선 24px) ────────────────────────────────────────────────────────
-export type IconName = "today" | "leads" | "sales" | "sites" | "schedule" | "partners" | "approvals" | "staff" | "globe" | "menu" | "close" | "phone" | "sms" | "copy" | "plus" | "search" | "refresh" | "more" | "chev" | "check" | "clock" | "user" | "pin" | "alert" | "back" | "doc" | "lock" | "bell";
+export type IconName = "inbox" | "ext" | "grid" | "won" | "today" | "leads" | "sales" | "sites" | "schedule" | "partners" | "approvals" | "staff" | "globe" | "menu" | "close" | "phone" | "sms" | "copy" | "plus" | "search" | "refresh" | "more" | "chev" | "check" | "clock" | "user" | "pin" | "alert" | "back" | "doc" | "lock" | "bell";
 export function Icon({ name, size = 20, className = "" }: { name: IconName; size?: number; className?: string }) {
   const p = { fill: "none", stroke: "currentColor", strokeWidth: 1.9, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   return (
@@ -61,6 +62,10 @@ export function Icon({ name, size = 20, className = "" }: { name: IconName; size
       {name === "approvals" && <><path d="M12 3.5 19 6v5.5c0 4.2-3 7.4-7 9-4-1.6-7-4.8-7-9V6z" {...p} /><path d="m8.8 12 2.2 2.2 4.4-4.4" {...p} /></>}
       {name === "staff" && <><circle cx="9" cy="8.5" r="3.2" {...p} /><path d="M3 19.5a6 6 0 0 1 12 0" {...p} /><path d="M15.5 5.6a3.2 3.2 0 0 1 0 6M17.5 14.2a6 6 0 0 1 3.5 5.3" {...p} /></>}
       {name === "globe" && <><circle cx="12" cy="12" r="8.5" {...p} /><path d="M3.5 12h17M12 3.5c2.5 2.6 3.5 5.3 3.5 8.5s-1 5.9-3.5 8.5c-2.5-2.6-3.5-5.3-3.5-8.5s1-5.9 3.5-8.5z" {...p} /></>}
+      {name === "inbox" && <><path d="M4 13.5 6.5 5h11l2.5 8.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z" {...p} /><path d="M4 13.5h4.5l1.5 2.5h4l1.5-2.5H20" {...p} /></>}
+      {name === "ext" && <path d="M14 4h6v6M20 4l-9 9M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10" {...p} />}
+      {name === "grid" && <><rect x="4" y="4" width="6.5" height="6.5" rx="1.5" {...p} /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" {...p} /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" {...p} /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" {...p} /></>}
+      {name === "won" && <><circle cx="12" cy="12" r="8.5" {...p} /><path d="M7.5 8.5l2 7 2.5-6 2.5 6 2-7M7 11.5h10" {...p} /></>}
       {name === "menu" && <path d="M4 7h16M4 12h16M4 17h16" {...p} />}
       {name === "close" && <path d="M6 6l12 12M18 6 6 18" {...p} />}
       {name === "phone" && <path d="M5 4.5h3l1.5 4-2 1.3a11 11 0 0 0 5.7 5.7l1.3-2 4 1.5v3a2 2 0 0 1-2 2A15.5 15.5 0 0 1 3 6.5a2 2 0 0 1 2-2z" {...p} />}
@@ -158,7 +163,7 @@ export function Group({ title, aside, footer, children, id, icon }: { title?: Re
           {aside && <div className="text-[14px] font-semibold text-[#4e5968]">{aside}</div>}
         </div>
       )}
-      <ul className="divide-y divide-[#f2f4f6] overflow-hidden rounded-2xl bg-white">{children}</ul>
+      <ul className="divide-y divide-[#f2f4f6] overflow-hidden rounded-2xl bg-white shadow-[0_1px_3px_rgba(17,24,39,0.05)]">{children}</ul>
       {footer && <p className="px-1 text-[13px] leading-snug text-[#8b95a1]">{footer}</p>}
     </section>
   );
@@ -200,8 +205,8 @@ export function Row({ title, sub, right, rightSub, tone, href, onClick, strong, 
   const cls = "flex min-h-[60px] w-full items-center gap-3 px-4 py-3.5 text-left";
   return (
     <li className={action ? "flex items-center" : undefined}>
-      {href ? <Link href={href} className={`${cls} active:bg-[#f9fafb] ${action ? "min-w-0 flex-1 pr-2" : ""}`}>{body}</Link>
-        : onClick ? <button type="button" onClick={onClick} className={`${cls} active:bg-[#f9fafb] ${action ? "min-w-0 flex-1 pr-2" : ""}`}>{body}</button>
+      {href ? <Link href={href} className={`${cls} transition-colors active:bg-[#f2f4f6] ${action ? "min-w-0 flex-1 pr-2" : ""}`}>{body}</Link>
+        : onClick ? <button type="button" onClick={onClick} className={`${cls} transition-colors active:bg-[#f2f4f6] ${action ? "min-w-0 flex-1 pr-2" : ""}`}>{body}</button>
         : <div className={`${cls} ${action ? "min-w-0 flex-1 pr-2" : ""}`}>{body}</div>}
       {action && <div className="shrink-0 pr-4">{action}</div>}
     </li>
@@ -255,7 +260,7 @@ export function SearchBox({ value, onChange, placeholder, label: lb }: { value: 
 /** 할 일 하나를 크게: 머리말·설명 한 줄과 버튼 */
 export function NextCard({ title, text, tone = "none", action }: { title?: string; text: React.ReactNode; tone?: Tone; action?: React.ReactNode }) {
   return (
-    <div className="grid gap-3 rounded-2xl bg-white p-4">
+    <div className="grid gap-3 rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(17,24,39,0.05)]">
       <div>
         <p className={`flex items-center gap-1.5 text-[13px] font-bold ${tone === "urgent" ? "text-[#d22030]" : tone === "wait" ? "text-[#a35c00]" : tone === "done" ? "text-[#0e7a3e]" : "text-[#8b95a1]"}`}>
           <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${DOT[tone]}`} />{title ?? "다음 할 일"}
@@ -281,8 +286,8 @@ export function Stats({ items }: { items: { label: string; value: React.ReactNod
         );
         return (
           <li key={s.label}>
-            {s.href ? <Link href={s.href} className="flex h-full flex-col rounded-2xl bg-white p-3.5 active:bg-[#f9fafb]">{inner}</Link>
-              : <div className="flex h-full flex-col rounded-2xl bg-white p-3.5">{inner}</div>}
+            {s.href ? <Link href={s.href} className="flex h-full flex-col rounded-2xl bg-white p-3.5 shadow-[0_1px_3px_rgba(17,24,39,0.05)] transition-transform active:scale-[0.98]">{inner}</Link>
+              : <div className="flex h-full flex-col rounded-2xl bg-white p-3.5 shadow-[0_1px_3px_rgba(17,24,39,0.05)]">{inner}</div>}
           </li>
         );
       })}
@@ -295,7 +300,7 @@ export function QuickActions({ items }: { items: { label: string; icon: IconName
   return (
     <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
       {items.map((a) => {
-        const cls = `flex h-[60px] flex-col items-center justify-center gap-1 rounded-2xl text-[13px] font-semibold ${a.primary ? "bg-[#23392f] text-white" : "bg-white text-[#191f28]"} ${a.disabled ? "opacity-40" : "active:opacity-80"}`;
+        const cls = `flex h-[60px] flex-col items-center justify-center gap-1 rounded-2xl text-[13px] font-semibold transition-transform ${a.primary ? "bg-[#23392f] text-white" : "bg-white text-[#191f28] shadow-[0_1px_3px_rgba(17,24,39,0.05)]"} ${a.disabled ? "opacity-40" : "active:scale-[0.97]"}`;
         const inner = <><Icon name={a.icon} size={20} />{a.label}</>;
         return a.href && !a.disabled ? <a key={a.label} href={a.href} className={cls}>{inner}</a>
           : <button key={a.label} type="button" disabled={a.disabled} onClick={a.onClick} className={cls}>{inner}</button>;
@@ -304,12 +309,15 @@ export function QuickActions({ items }: { items: { label: string; icon: IconName
   );
 }
 
-export function Empty({ title, text, action }: { title: string; text?: string; action?: React.ReactNode }) {
+/** 빈 화면. kind: done(할 일 끝, 초록 체크) · search(찾는 게 없음) · empty(아직 없음). 안 주면 제목으로 고른다 */
+export function Empty({ title, text, action, kind }: { title: string; text?: string; action?: React.ReactNode; kind?: "done" | "search" | "empty" }) {
+  const k = kind ?? (/찾는|찾을 수/.test(title) ? "search" : /할 일|처리할|승인할|연락할 곳/.test(title) ? "done" : "empty");
+  const look = { done: { icon: "check" as IconName, bg: "#e5f6ec", fg: "#0e7a3e" }, search: { icon: "search" as IconName, bg: "#f2f4f6", fg: "#6b7684" }, empty: { icon: "inbox" as IconName, bg: "#f2f4f6", fg: "#6b7684" } }[k];
   return (
-    <div className="grid justify-items-center gap-1 rounded-2xl bg-white px-4 py-10 text-center">
-      <span aria-hidden className="grid h-11 w-11 place-items-center rounded-full bg-[#eaf1ec] text-[#23392f]"><Icon name="check" size={22} /></span>
-      <p className="mt-2 text-[16px] font-bold text-[#191f28]">{title}</p>
-      {text && <p className="text-[14px] text-[#8b95a1]">{text}</p>}
+    <div className="grid justify-items-center gap-1 rounded-2xl bg-white px-6 py-10 text-center">
+      <span aria-hidden className="grid h-12 w-12 place-items-center rounded-full" style={{ background: look.bg, color: look.fg }}><Icon name={look.icon} size={24} /></span>
+      <p className="mt-2.5 text-[16px] font-bold text-[#191f28]">{title}</p>
+      {text && <p className="max-w-[280px] text-[14px] leading-relaxed text-[#8b95a1]">{text}</p>}
       {action && <div className="mt-3">{action}</div>}
     </div>
   );
@@ -321,9 +329,21 @@ export function Notice({ tone = "neutral", children }: { tone?: "neutral" | "dan
   return <p className={`rounded-xl px-4 py-3 text-[14px] leading-snug ${c}`} role={tone === "danger" ? "alert" : "status"}>{children}</p>;
 }
 
+/** 불러오기 실패: 이유 한 줄 + 다시 시도 */
+export function ErrorState({ text = "불러오지 못했어요", onRetry }: { text?: string; onRetry?: () => void }) {
+  return (
+    <div className="grid justify-items-center gap-1 rounded-2xl bg-white px-6 py-10 text-center" role="alert">
+      <span aria-hidden className="grid h-12 w-12 place-items-center rounded-full bg-[#ffeeee] text-[#d22030]"><Icon name="alert" size={24} /></span>
+      <p className="mt-2.5 text-[16px] font-bold text-[#191f28]">{text}</p>
+      <p className="text-[14px] text-[#8b95a1]">인터넷 연결을 확인하고 다시 해 보세요.</p>
+      {onRetry && <button type="button" onClick={onRetry} className={`${smallGhost} mt-3`}><Icon name="refresh" size={16} />다시 시도</button>}
+    </div>
+  );
+}
+
 export function Skeleton({ rows = 3 }: { rows?: number }) {
   return (
-    <ul className="grid gap-px overflow-hidden rounded-2xl bg-white" aria-label="불러오는 중">
+    <ul className="grid gap-px overflow-hidden rounded-2xl bg-white shadow-[0_1px_3px_rgba(17,24,39,0.05)]" aria-label="불러오는 중" aria-busy="true">
       {Array.from({ length: rows }).map((_, i) => (
         <li key={i} className="grid gap-2 px-4 py-4"><span className="h-4 w-2/3 animate-pulse rounded bg-[#f2f4f6]" /><span className="h-3 w-1/2 animate-pulse rounded bg-[#f2f4f6]" /></li>
       ))}
@@ -349,12 +369,12 @@ export function Sheet({ open, title, onClose, children }: { open: boolean; title
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center" role="dialog" aria-modal="true" aria-labelledby={id}>
-      <button type="button" aria-label="닫기" className="absolute inset-0 bg-black/45" onClick={onClose} />
-      <div ref={panel} tabIndex={-1} className="relative flex max-h-[90vh] w-full max-w-lg flex-col rounded-t-[24px] bg-[#f2f4f6] shadow-[0_-8px_30px_rgba(0,0,0,0.12)] outline-none md:rounded-[24px]">
+      <button type="button" aria-label="닫기" className="ds-fade absolute inset-0 bg-black/45" onClick={onClose} />
+      <div ref={panel} tabIndex={-1} className="ds-sheet relative flex max-h-[90dvh] w-full max-w-lg flex-col rounded-t-[24px] bg-[#f2f4f6] shadow-[0_-8px_30px_rgba(0,0,0,0.12)] outline-none md:rounded-[24px]">
         <div aria-hidden className="mx-auto mt-2 h-1 w-10 rounded-full bg-[#d1d6db] md:hidden" />
         <div className="flex items-center justify-between gap-2 px-5 pb-2 pt-3">
           <h2 id={id} className="text-[19px] font-bold text-[#191f28]">{title}</h2>
-          <button type="button" onClick={onClose} className="grid h-11 w-11 place-items-center rounded-full bg-[#e5e8eb] text-[#4e5968]" aria-label="닫기">✕</button>
+          <button type="button" onClick={onClose} className="grid h-11 w-11 place-items-center rounded-full bg-[#e5e8eb] text-[#4e5968] transition-transform active:scale-95" aria-label="닫기"><Icon name="close" size={20} /></button>
         </div>
         <div className="grid gap-4 overflow-y-auto px-5 pb-[calc(env(safe-area-inset-bottom)+24px)] pt-2">{children}</div>
       </div>
@@ -385,3 +405,98 @@ export function MoreMenu({ title = "더 하기", items }: { title?: string; item
 }
 
 export const wonText = (n: number | null | undefined) => `${Math.round(Number(n) || 0).toLocaleString("ko-KR")}원`;
+
+// ── 확인창·알림 토스트(브라우저 기본 confirm/alert 대신) ─────────────────────────
+type AskOpts = { title: string; text?: React.ReactNode; ok?: string; cancel?: string; danger?: boolean };
+type AskReq = AskOpts & { resolve: (v: boolean) => void };
+type ToastReq = { id: number; text: string; tone: "success" | "danger" | "neutral" };
+const bus = { ask: null as null | ((r: AskReq) => void), toast: null as null | ((t: ToastReq) => void) };
+let toastSeq = 0;
+/** 되돌리기 어려운 일 전에 묻는다. 화면에 DialogHost가 없으면 브라우저 기본창으로 */
+export function ask(o: AskOpts): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (bus.ask) bus.ask({ ...o, resolve });
+    else resolve(typeof window !== "undefined" && window.confirm(`${o.title}${typeof o.text === "string" ? `\n${o.text}` : ""}`));
+  });
+}
+/** 아래에 잠깐 뜨는 알림(저장했어요 등) */
+export function toast(text: string, tone: ToastReq["tone"] = "success") {
+  bus.toast?.({ id: ++toastSeq, text, tone });
+}
+/** 관리 화면 맨 바깥에 한 번 둔다 */
+export function DialogHost() {
+  const [req, setReq] = useState<AskReq | null>(null);
+  const [toasts, setToasts] = useState<ToastReq[]>([]);
+  const okRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    bus.ask = (r) => setReq(r);
+    bus.toast = (t) => { setToasts((x) => [...x.slice(-1), t]); window.setTimeout(() => setToasts((x) => x.filter((y) => y.id !== t.id)), 2600); };
+    return () => { bus.ask = null; bus.toast = null; };
+  }, []);
+  useEffect(() => {
+    if (!req) return;
+    okRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") done(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+  function done(v: boolean) { req?.resolve(v); setReq(null); }
+  const titleId = useId();
+  return (
+    <>
+      {req && (
+        <div className="fixed inset-0 z-[60] grid place-items-center px-6" role="alertdialog" aria-modal="true" aria-labelledby={titleId}>
+          <button type="button" aria-label="닫기" className="ds-fade absolute inset-0 bg-black/45" onClick={() => done(false)} />
+          <div className="ds-pop relative w-full max-w-[340px] rounded-[22px] bg-white p-5 shadow-[0_12px_40px_rgba(0,0,0,0.18)]">
+            <h2 id={titleId} className="text-[19px] font-bold leading-snug text-[#191f28]">{req.title}</h2>
+            {req.text && <div className="mt-2 text-[15px] leading-relaxed text-[#4e5968]">{req.text}</div>}
+            <div className="mt-5 grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => done(false)} className={ghost}>{req.cancel ?? "취소"}</button>
+              <button ref={okRef} type="button" onClick={() => done(true)} className={req.danger ? `${btn} bg-[#f04452] active:bg-[#d22030]` : btn}>{req.ok ?? "확인"}</button>
+            </div>
+          </div>
+        </div>
+      )}
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[calc(84px+env(safe-area-inset-bottom))] z-[70] grid justify-items-center gap-2 px-4 md:bottom-6">
+        {toasts.map((t) => (
+          <p key={t.id} className="ds-toast flex max-w-[440px] items-center gap-2 rounded-2xl bg-[#191f28]/95 px-4 py-3 text-[15px] font-semibold text-white shadow-[0_8px_24px_rgba(0,0,0,0.2)]">
+            <span aria-hidden className={`grid h-5 w-5 place-items-center rounded-full ${t.tone === "danger" ? "bg-[#f04452]" : t.tone === "success" ? "bg-[#12a150]" : "bg-[#6b7684]"}`}><Icon name={t.tone === "danger" ? "close" : "check"} size={13} /></span>
+            {t.text}
+          </p>
+        ))}
+      </div>
+    </>
+  );
+}
+
+// ── 입력 모양 맞추기 ─────────────────────────────────────────────────────────
+/** 01012345678 → 010-1234-5678 (치는 대로) */
+export function fmtPhone(v: string): string {
+  const d = v.replace(/\D/g, "").slice(0, 11);
+  if (d.startsWith("02")) return d.length <= 2 ? d : d.length <= 5 ? `${d.slice(0, 2)}-${d.slice(2)}` : d.length <= 9 ? `${d.slice(0, 2)}-${d.slice(2, 5)}-${d.slice(5)}` : `${d.slice(0, 2)}-${d.slice(2, 6)}-${d.slice(6)}`;
+  if (d.length <= 3) return d;
+  if (d.length <= 7) return `${d.slice(0, 3)}-${d.slice(3)}`;
+  if (d.length <= 10) return `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;
+  return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`;
+}
+/** 전화번호가 다 들어갔는지(비어 있으면 통과) */
+export const phoneOk = (v: string) => { const d = v.replace(/\D/g, ""); return d.length === 0 || (d.length >= 9 && d.length <= 11 && d.startsWith("0")); };
+/** 1650000 → 1,650,000 (입력칸 보이는 값) */
+export const fmtWonInput = (digits: string) => (digits ? Number(digits).toLocaleString("ko-KR") : "");
+
+/** 화면 안내 한 줄: 잘 됐으면 토스트로 잠깐, 안 됐으면 빨간 줄로 남긴다, 복사 못 한 글 같은 건 회색 줄로 */
+export function useNotice(initial?: string | null) {
+  const [notice, setNotice] = useState<{ text: string; tone: "danger" | "neutral" } | null>(null);
+  useEffect(() => { if (initial) toast(initial); }, [initial]);
+  return {
+    notice,
+    ok: (text: string) => { setNotice(null); toast(text); },
+    err: (text: string) => setNotice({ text, tone: "danger" }),
+    info: (text: string) => setNotice({ text, tone: "neutral" }),
+    clear: () => setNotice(null),
+  };
+}
+export function NoticeLine({ n }: { n: { text: string; tone: "danger" | "neutral" } | null }) {
+  if (!n) return null;
+  return <Notice tone={n.tone}><span className="whitespace-pre-wrap break-all">{n.text}</span></Notice>;
+}

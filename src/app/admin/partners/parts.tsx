@@ -23,7 +23,7 @@ type Evidence = {
 };
 
 // 화면 규칙 (업체 관리 전체): 글자 15px 기본·13px 보조, 칸 높이 48px, 모서리 12px, 강조색은 진녹색 하나
-import { input, label, btn, btnBlock, ghost } from "../ds";
+import { input, label, btn, btnBlock, ghost, ask, fmtPhone, phoneOk, fmtWonInput } from "../ds";
 export { input, label, btn, btnBlock, ghost };
 export const won = (n: number | null | undefined) => `${Math.round(Number(n) || 0).toLocaleString("ko-KR")}원`;
 export const day = (s: string | null | undefined) => (s ? new Date(s).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
@@ -148,7 +148,7 @@ export function JobForm({ j, onSaved }: { j: Job; onSaved: () => void }) {
         {d.est?.total != null && <p className="text-[#4e5968]">단가표 예상 {won(d.est.total)} (부가세 포함)</p>}
         {d.memo && <p className="mt-1 whitespace-pre-wrap text-[#333d4b]">{d.memo}</p>}
       </div>
-      <label className={label}>다다 견적 (부가세 포함, 원)<input className={input} inputMode="numeric" value={total} onChange={(e) => setTotal(e.target.value.replace(/\D/g, "").slice(0, 10))} placeholder={d.est?.total != null ? `예상 ${d.est.total.toLocaleString("ko-KR")}` : "예: 1650000"} /></label>
+      <label className={label}>다다 견적 (부가세 포함, 원)<input className={`${input} text-right tabular-nums`} inputMode="numeric" value={fmtWonInput(total)} onChange={(e) => setTotal(e.target.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 10))} placeholder={d.est?.total != null ? `예상 ${d.est.total.toLocaleString("ko-KR")}` : "예: 1650000"} /></label>
       {pickErr ? (
         <>
           <label className={label}>계약서 id (목록을 못 불러와 직접 입력)<input className={input} value={cid} onChange={(e) => setCid(e.target.value.trim())} /></label>
@@ -205,7 +205,7 @@ export function EditPanel({ p, kinds, onSaved }: { p: PtnPartner; kinds: PtnList
     setS(k === p.kind ? p.settle : kinds[k]);
   }
   async function save() {
-    if (status === "stopped" && p.status !== "stopped" && !window.confirm(`${p.name} 거래를 중지할까요? 업체 계정 로그인도 모두 끊겨요.`)) return;
+    if (status === "stopped" && p.status !== "stopped" && !(await ask({ title: `${p.name} 거래를 중지할까요?`, text: "업체 계정 로그인도 모두 끊겨요.", ok: "중지하기", danger: true }))) return;
     setBusy(true); setMsg("");
     try {
       const r = await call<{ pending?: number | null }>("/api/admin/partners", "POST", { id: p.id, kind, name, aliases: aliases.split(",").map((x) => x.trim()).filter(Boolean), phone, memo, status, settle: s });
@@ -218,7 +218,7 @@ export function EditPanel({ p, kinds, onSaved }: { p: PtnPartner; kinds: PtnList
         <label className={label}>업체 종류<select className={input} value={kind} onChange={(e) => changeKind(e.target.value as PtnKind)}>{PTN_KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select></label>
         <label className={label}>상태<select className={input} value={status} onChange={(e) => setStatus(e.target.value as PtnStatus)}>{(Object.keys(STATUS_LABEL) as PtnStatus[]).map((k) => <option key={k} value={k}>{STATUS_LABEL[k]}</option>)}</select></label>
         <label className={label}>이름<input className={input} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} /></label>
-        <label className={label}>연락처<input className={input} inputMode="tel" value={phone} maxLength={14} onChange={(e) => setPhone(e.target.value.replace(/[^0-9-]/g, ""))} /></label>
+        <label className={label}>연락처<input className={input} type="tel" inputMode="tel" autoComplete="off" value={phone} maxLength={14} aria-invalid={!phoneOk(phone)} onChange={(e) => setPhone(fmtPhone(e.target.value))} placeholder="010-0000-0000" /></label>
         <label className={`${label} sm:col-span-2`}>다른 이름 <span className="text-[#6b7684]">(쉼표로. 일정에 적힌 이름과 맞출 때 씀)</span><input className={input} value={aliases} onChange={(e) => setAliases(e.target.value)} /></label>
         <label className={`${label} sm:col-span-2`}>메모<input className={input} value={memo} maxLength={500} onChange={(e) => setMemo(e.target.value)} /></label>
       </div>
@@ -248,7 +248,7 @@ export function InvitePanel({ p, idvLive, onDone }: { p: PtnPartner; idvLive: bo
   const [msg, setMsg] = useState("");
   const locked = !p.test && !idvLive;
   async function make() {
-    if (p.join?.status === "pending" && !window.confirm("새 링크를 만들면 지금 링크는 닫혀요. 만들까요?")) return;
+    if (p.join?.status === "pending" && !(await ask({ title: "가입 링크를 새로 만들까요?", text: "지금 보낸 링크는 닫혀요. 업체에 새 링크를 다시 보내야 해요.", ok: "새로 만들기" }))) return;
     setBusy(true); setMsg("");
     try { const r = await call<{ url: string }>("/api/admin/partners/invite", "POST", { id: p.id, req: { biz, idv } }); setUrl(r.url); onDone(); }
     catch (e) { setMsg(errMsg(e)); } finally { setBusy(false); }
@@ -292,7 +292,7 @@ export function StatementMaker({ p, month: m0, onDone }: { p: PtnPartner; month?
   const lbl = calcLabel(p.settle);
   async function make() {
     if (notOver) { setMsg(`${monthLabel(month)}은 아직 끝나지 않았어요. 달이 끝난 뒤에 만들어 주세요.`); return; }
-    if (existing && !window.confirm(`${monthLabel(month)} 정산서가 이미 있어요. 다시 만들면 먼저 보낸 정산서는 무효가 되고, 업체에 새 링크를 다시 보내야 해요. 만들까요?`)) return;
+    if (existing && !(await ask({ title: `${monthLabel(month)} 정산서를 다시 만들까요?`, text: "먼저 보낸 정산서는 무효가 되고, 업체에 새 링크를 다시 보내야 해요.", ok: "다시 만들기", danger: true }))) return;
     setBusy(true); setMsg("");
     const lines = p.test ? [
       { date: `${month}-03`, title: "시험 현장 A · 아파트 내부 철거", amount: 500000 },
@@ -348,7 +348,7 @@ export function PaidPanel({ p, month, s, onDone }: { p: PtnPartner; month: strin
   async function save() {
     const n = Number(amount);
     if (!Number.isFinite(n) || amount === "") { setMsg("금액을 숫자로 넣어 주세요."); return; }
-    if (!window.confirm(`${p.name} ${monthLabel(month)} ${won(n)} ${verb}을 ${on}로 기록할까요? 기록은 고칠 수 없고, 다시 기록하면 새 기록이 더해져요.`)) return;
+    if (!(await ask({ title: `${won(n)} ${verb}을 기록할까요?`, text: `${p.name} ${monthLabel(month)}, ${on}. 기록은 고칠 수 없고, 다시 기록하면 새 기록이 더해져요.`, ok: "기록하기" }))) return;
     setBusy(true); setMsg("");
     try { await call("/api/admin/partners/paid", "POST", { id: p.id, month, on, amount: n, memo }); setOpen(false); onDone(); }
     catch (e) { setMsg(errMsg(e)); } finally { setBusy(false); }
@@ -366,7 +366,7 @@ export function PaidPanel({ p, month, s, onDone }: { p: PtnPartner; month: strin
     <div className="grid gap-3 rounded-2xl bg-white p-4">
       <div className="grid grid-cols-2 gap-2">
         <label className={label}>{verb}일<input className={input} type="date" value={on} max={today} onChange={(e) => setOn(e.target.value)} /></label>
-        <label className={label}>{verb} 금액(원)<input className={input} inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, "").slice(0, 11))} /></label>
+        <label className={label}>{verb} 금액(원)<input className={`${input} text-right tabular-nums`} inputMode="numeric" value={fmtWonInput(amount)} onChange={(e) => setAmount(e.target.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 11))} placeholder="0" /></label>
       </div>
       <label className={label}>메모 <span className="text-[#6b7684]">(선택, 예: 국민은행 이체)</span><input className={input} value={memo} maxLength={200} onChange={(e) => setMemo(e.target.value)} /></label>
       <p className="text-[13px] text-[#6b7684]">정산서 금액 {won(expected)}. 계좌번호는 적지 마세요.</p>
@@ -476,7 +476,7 @@ export function AccountsPanel({ p, onSaved }: { p: PtnPartner; onSaved: () => vo
     } catch (e2) { setMsg(errMsg(e2)); }
   }
   async function toggle(u: PtnUser) {
-    if (!window.confirm(u.active ? `${u.name} 계정을 멈출까요?` : `${u.name} 계정을 다시 열까요?`)) return;
+    if (!(await ask(u.active ? { title: `${u.name} 계정을 멈출까요?`, text: "그 사람 로그인이 바로 끊겨요. 언제든 다시 열 수 있어요.", ok: "멈추기", danger: true } : { title: `${u.name} 계정을 다시 열까요?`, ok: "다시 열기" }))) return;
     try { await call("/api/admin/partners/users", "POST", { id: u.id, org_id: p.id, login: u.login, name: u.name, active: !u.active }); onSaved(); } catch (e) { setMsg(errMsg(e)); }
   }
   return (
@@ -524,7 +524,7 @@ export function AddPartner({ kind, name: name0 = "", onSaved }: { kind: PtnKind;
     <form onSubmit={save} className="grid w-full gap-4">
       <label className={label}>업체 종류<select className={input} value={k} onChange={(e) => setK(e.target.value as PtnKind)}>{PTN_KINDS.map((x) => <option key={x} value={x}>{KIND_LABEL[x]}</option>)}</select></label>
       <label className={label}>이름<input className={input} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} required /></label>
-      <label className={label}>연락처 <span className="text-[#6b7684]">(선택)</span><input className={input} inputMode="tel" value={phone} maxLength={14} onChange={(e) => setPhone(e.target.value.replace(/[^0-9-]/g, ""))} /></label>
+      <label className={label}>연락처 <span className="text-[#6b7684]">(선택)</span><input className={input} type="tel" inputMode="tel" autoComplete="off" value={phone} maxLength={14} aria-invalid={!phoneOk(phone)} onChange={(e) => setPhone(fmtPhone(e.target.value))} placeholder="010-0000-0000" /></label>
       <label className="flex items-center gap-2 self-end text-[15px]"><input type="checkbox" checked={test} onChange={(e) => setTest(e.target.checked)} /> 시험 업체(연습용)</label>
       <p className="text-xs text-[#6b7684] sm:col-span-2">정산 조건은 종류별 기본값으로 들어가고, 등록 뒤 업체 화면에서 바꿀 수 있어요.</p>
       <button type="submit" className={btnBlock}>등록</button>

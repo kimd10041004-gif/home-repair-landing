@@ -1,6 +1,7 @@
 "use client";
 
 // 직원·권한 화면 공용 부품: 불러오기, 권한표, 직원 입력, 비밀번호 정하기 링크 안내
+import { fmtPhone, phoneOk } from "../ds";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AREAS, SCOPE_LABEL, scopeRank, type Action, type OrgData, type Person, type Perms, type Role, type Scope } from "@/lib/orgShared";
 import { btnBlock, copy, ghost, input, label } from "../partners/parts";
@@ -163,7 +164,7 @@ export function PersonForm({ d, draft, onSaved, submitLabel }: { d: OrgData; dra
       <label className={label}>로그인 아이디 <span className="text-[#8b95a1]">(영어 소문자·숫자 3자 이상)</span>
         <input className={input} value={f.login} onChange={(e) => set("login", e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, ""))} placeholder="예: jieun" autoCapitalize="none" autoComplete="off" inputMode="email" />
       </label>
-      <label className={label}>전화번호 <span className="text-[#8b95a1]">(선택)</span><input className={input} value={f.phone} onChange={(e) => set("phone", e.target.value)} inputMode="tel" placeholder="010-0000-0000" /></label>
+      <label className={label}>전화번호 <span className="text-[#8b95a1]">(선택)</span><input className={input} type="tel" value={f.phone} aria-invalid={!phoneOk(f.phone)} onChange={(e) => set("phone", fmtPhone(e.target.value))} inputMode="tel" autoComplete="off" placeholder="010-0000-0000" /></label>
       {companies.length > 1 && (
         <label className={label}>회사
           <select className={input} value={f.company} onChange={(e) => setF((x) => ({ ...x, company: e.target.value, branch: "", team: "", role: "" }))}>

@@ -315,6 +315,7 @@ export default function DemoShell({ path, siteData }: { path: string[]; siteData
   }
   return (
     <div className="admin-page min-h-screen bg-[#f2f4f6]">
+      {/* eslint-disable-next-line @next/next/no-css-tags */}
       <link rel="stylesheet" href="/fonts/pretendard/pretendardvariable-dynamic-subset.css" precedence="default" />
       <p className="bg-[#e85c2c] px-4 py-2 text-center text-sm font-bold text-white">예시 화면이에요 · 가짜 데이터라 눌러도 저장되지 않아요</p>
       <DemoAsBar />

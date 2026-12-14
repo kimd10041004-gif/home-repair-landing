@@ -9,7 +9,7 @@ import type {
   FaqData,
 } from "@/lib/siteData";
 import PhotoUploadButton from "./PhotoUploadButton";
-import { PageHead, Segmented, btn } from "./ds";
+import { PageHead, Segmented, btn, ask, toast } from "./ds";
 
 type Tab = "photos" | "pricing" | "copy" | "faq";
 
@@ -55,14 +55,15 @@ export default function AdminDashboard({ initialData }: { initialData: SiteData 
       });
       const saved = await res.json();
       if (!res.ok) {
-        setSaveMessage(saved.error ?? "저장에 실패했습니다.");
+        setSaveMessage(saved.error ?? "저장하지 못했어요. 다시 눌러 주세요.");
         return;
       }
       setData(saved);
       setDirty(false);
-      setSaveMessage("저장되었습니다. 홈페이지에 곧 반영됩니다.");
+      setSaveMessage(null);
+      toast("저장했어요. 홈페이지에 곧 반영돼요.");
     } catch {
-      setSaveMessage("네트워크 오류로 저장하지 못했습니다.");
+      setSaveMessage("인터넷 연결이 끊겨 저장하지 못했어요.");
     } finally {
       setSaving(false);
     }
@@ -120,8 +121,8 @@ function PhotosTab({
     const idx = workCases.findIndex((c) => c.id === id);
     update({ workCases: moveItem(workCases, idx, dir) });
   }
-  function deleteWorkCase(id: string) {
-    if (!confirm("이 작업 예시를 삭제할까요?")) return;
+  async function deleteWorkCase(id: string) {
+    if (!(await ask({ title: "이 작업 예시를 지울까요?", text: "저장을 눌러야 홈페이지에서도 빠져요.", ok: "지우기", danger: true }))) return;
     update({ workCases: withOrder(workCases.filter((c) => c.id !== id)) });
   }
   function addWorkCase() {
@@ -148,8 +149,8 @@ function PhotosTab({
     const idx = aboutPhotos.findIndex((p) => p.id === id);
     update({ aboutPhotos: moveItem(aboutPhotos, idx, dir) });
   }
-  function deleteAboutPhoto(id: string) {
-    if (!confirm("이 사진을 삭제할까요?")) return;
+  async function deleteAboutPhoto(id: string) {
+    if (!(await ask({ title: "이 사진을 지울까요?", text: "저장을 눌러야 홈페이지에서도 빠져요.", ok: "지우기", danger: true }))) return;
     update({ aboutPhotos: withOrder(aboutPhotos.filter((p) => p.id !== id)) });
   }
   function addAboutPhoto() {
@@ -348,8 +349,8 @@ function PricingTab({
     const idx = repairCategories.findIndex((c) => c.id === id);
     update({ repairCategories: moveItem(repairCategories, idx, dir) });
   }
-  function deleteCategory(id: string) {
-    if (!confirm("이 서비스 항목을 삭제할까요?")) return;
+  async function deleteCategory(id: string) {
+    if (!(await ask({ title: "이 서비스 항목을 지울까요?", text: "저장을 눌러야 홈페이지에서도 빠져요.", ok: "지우기", danger: true }))) return;
     update({ repairCategories: withOrder(repairCategories.filter((c) => c.id !== id)) });
   }
   function addCategory() {
@@ -670,8 +671,8 @@ function FaqTab({
     const others = data.faqs.filter((f) => f.category !== category);
     update({ faqs: [...others, ...moved] });
   }
-  function deleteFaq(category: FaqData["category"], id: string) {
-    if (!confirm("이 FAQ 항목을 삭제할까요?")) return;
+  async function deleteFaq(category: FaqData["category"], id: string) {
+    if (!(await ask({ title: "이 질문을 지울까요?", text: "저장을 눌러야 홈페이지에서도 빠져요.", ok: "지우기", danger: true }))) return;
     const categoryFaqs = withOrder(data.faqs.filter((f) => f.category === category && f.id !== id));
     const others = data.faqs.filter((f) => f.category !== category);
     update({ faqs: [...others, ...categoryFaqs] });

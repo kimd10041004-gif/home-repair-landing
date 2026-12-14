@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { activeTab, MAIN_TABS } from "./adminLinks";
-import { Icon, SECTIONS, sectionOf, type IconName } from "./ds";
+import { DialogHost, Icon, SECTIONS, sectionOf, type IconName } from "./ds";
 import GlobalSearch, { type MenuEntry } from "./GlobalSearch";
 
 const TAB_SECTION: Record<string, keyof typeof SECTIONS> = {
@@ -46,6 +46,7 @@ export default function AdminNav({ path: pathProp, tabs, staffName, menus }: { p
         </div>
       </header>
       <GlobalSearch open={searching} onClose={() => setSearching(false)} menus={menuList} />
+      <DialogHost />
       <nav aria-label="관리자 메뉴" className="fixed inset-x-0 bottom-0 z-40 rounded-t-[20px] bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_0_#e5e8eb,0_-6px_20px_rgba(0,0,0,0.04)] backdrop-blur md:hidden">
         <ul className="mx-auto grid max-w-2xl" style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}>
           {shown.map((t) => {

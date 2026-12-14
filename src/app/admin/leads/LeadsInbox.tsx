@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LEAD_SOURCE_LABEL, LEAD_SOURCES, LEAD_STATUS_LABEL, leadSource, type Lead, type LeadSource, type LeadStatus } from "@/lib/leadShared";
 import { manwon } from "@/lib/pricing";
-import { Empty, FilterChips, Group, Icon, Notice, Page, PageHead, Row, SearchBox, Segmented, Sheet, Skeleton, btn, ghost, input as dsInput, label as dsLabel, textarea, type ChipTone } from "../ds";
+import { Empty, FilterChips, Group, Icon, Notice, Page, PageHead, Row, SearchBox, Segmented, Sheet, Skeleton, btn, ghost, input as dsInput, label as dsLabel, textarea, type ChipTone, fmtPhone, phoneOk } from "../ds";
 
 /** 탭 순서 = 상담 흐름 순서. 관리자 홈 흐름 막대의 링크(?tab=)와 이름을 맞춘다. */
 const TABS: { id: string; label: string; match: (s: LeadStatus) => boolean }[] = [
@@ -93,7 +93,7 @@ function ManualForm({ onDone, onCancel }: { onDone: (id: string) => void; onCanc
           <input value={f.name} onChange={(e) => set("name", e.target.value)} autoComplete="off" className={dsInput} />
         </label>
         <label className={dsLabel}>전화번호
-          <input value={f.phone} onChange={(e) => set("phone", e.target.value)} inputMode="tel" autoComplete="off" placeholder="010-" className={dsInput} />
+          <input type="tel" value={f.phone} aria-invalid={!phoneOk(f.phone)} onChange={(e) => set("phone", fmtPhone(e.target.value))} inputMode="tel" autoComplete="off" placeholder="010-0000-0000" className={dsInput} />
         </label>
       </div>
       <label className={dsLabel}>희망 날짜

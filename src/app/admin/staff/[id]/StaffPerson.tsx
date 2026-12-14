@@ -7,6 +7,7 @@ import { Empty, Group, NextCard, PageHead, Row, Sheet } from "../../partners/ui"
 import { btnBlock, ghost, input, label } from "../../partners/parts";
 import { call, errText, PermMatrix, PersonForm, personTone, SetupLinkView, useNames, useOrg } from "../shared";
 import { LogList } from "../StaffAdmin";
+import { toast } from "../../ds";
 
 type SheetKind = "edit" | "link" | "pause" | "leave" | "handover" | "perms" | "appname" | null;
 type RosterRow = { name: string; role: string; linked: { id: string; name: string } | null };
@@ -63,7 +64,8 @@ export default function StaffPerson({ id, base = "/admin", api = "/api/admin/sta
       const r = await call<{ setupUrl?: string; moved?: number; skipped?: number }>(`${api}/${p!.id}`, "POST", body);
       if (r.setupUrl) setLink(r.setupUrl);
       else setSheet(null);
-      setMsg(body.action === "handover" ? `상담 ${r.moved ?? 0}건을 넘겼어요.${r.skipped ? ` ${r.skipped}건은 넘길 권한이 없어 그대로예요.` : ""}` : ok);
+      const done = body.action === "handover" ? `상담 ${r.moved ?? 0}건을 넘겼어요.${r.skipped ? ` ${r.skipped}건은 넘길 권한이 없어 그대로예요.` : ""}` : ok;
+      if (r.skipped) setMsg(done); else toast(done);
       await load();
       if (body.action === "app_link") loadRoster();
     } catch (e) {
@@ -118,7 +120,7 @@ export default function StaffPerson({ id, base = "/admin", api = "/api/admin/sta
       </div>
 
       <Sheet open={sheet === "edit"} title="소속·역할 바꾸기" onClose={() => setSheet(null)}>
-        {sheet === "edit" && <PersonForm d={d} submitLabel="저장" draft={{ id: p.id, name: p.name, login: p.login ?? "", phone: p.phone, company: m?.company ?? "", branch: m?.branch ?? "", team: m?.team ?? "", role: m?.role ?? "" }} onSaved={async () => { await load(); setSheet(null); setMsg("저장했어요. 역할이 바뀌었으면 그 사람은 다시 로그인해야 해요."); }} />}
+        {sheet === "edit" && <PersonForm d={d} submitLabel="저장" draft={{ id: p.id, name: p.name, login: p.login ?? "", phone: p.phone, company: m?.company ?? "", branch: m?.branch ?? "", team: m?.team ?? "", role: m?.role ?? "" }} onSaved={async () => { await load(); setSheet(null); toast("저장했어요. 역할이 바뀌었으면 다시 로그인해야 해요."); }} />}
       </Sheet>
       <Sheet open={sheet === "appname"} title="계약서 앱 인원표 이름 고르기" onClose={() => setSheet(null)}>
         <p className="-mt-2 text-[14px] leading-snug text-[#6b7684]">계약서 앱 일정의 &lsquo;인원&rsquo;에 적는 이름이에요. 고르면 그 이름이 들어간 현장이 {p.name}님 계약서 앱에 보여요. 이름을 잘못 적어 현장이 안 보이는 일이 없어져요.</p>

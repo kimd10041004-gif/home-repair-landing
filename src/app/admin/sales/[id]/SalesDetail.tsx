@@ -7,6 +7,7 @@ import { CHANNEL_LABEL, RESULT_LABEL, SALES_KIND_LABEL, SALES_STATUS_LABEL, type
 import { Empty, Group, NextCard, PageHead, Row, Sheet } from "../../partners/ui";
 import { btnBlock, ghost, input, label } from "../../partners/parts";
 import { call, errText } from "../../staff/shared";
+import { ask, toast } from "../../ds";
 import { dueText, SalesForm, seoulToday } from "../SalesList";
 
 const addDays = (ymd: string, n: number) => {
@@ -58,7 +59,7 @@ export default function SalesDetail({ id, base = "/admin" }: { id: string; base?
     try {
       const r = await call<{ item: SalesTarget }>(`/api/admin/sales/${id}`, "PUT", { name: t!.name, kind: t!.kind, ...body });
       setT(r.item);
-      setMsg(ok);
+      toast(ok);
       setSheet(null);
     } catch (e) {
       setMsg(errText(e));
@@ -75,7 +76,7 @@ export default function SalesDetail({ id, base = "/admin" }: { id: string; base?
     <Wrap>
       <PageHead section="sales" title={t.name} back={{ href: `${base}/sales`, label: "영업 연락" }}
         sub={[SALES_KIND_LABEL[t.kind], t.region, SALES_STATUS_LABEL[t.status], t.ownerName ? `담당 ${t.ownerName}` : "담당 없음"].filter(Boolean).join(" · ")} />
-      {msg && <p className="rounded-xl bg-[#e5f6ec] p-3 text-[14px] text-[#0e7a3e]" role="status">{msg}</p>}
+      {msg && <p className="rounded-xl bg-[#ffeeee] p-3 text-[14px] text-[#b0182a]" role="alert">{msg}</p>}
 
       {t.dnc ? (
         <NextCard title="연락 거절" text="다시 연락하지 말라고 한 곳이에요. 연락 목록에서 빠져 있어요." tone="none" />
@@ -113,15 +114,15 @@ export default function SalesDetail({ id, base = "/admin" }: { id: string; base?
           {(["paused", "new"] as SalesStatus[]).filter((s) => s === "paused" ? t.status !== "paused" : t.status === "paused" || t.status === "refused").map((s) => (
             <Row key={s} title={s === "paused" ? "잠시 보류" : "다시 연락하기"} sub={s === "paused" ? "오늘 목록에서 빼요. 언제든 다시 열 수 있어요" : undefined} onClick={() => void patch({ status: s, next_at: s === "new" ? today : "" }, s === "paused" ? "보류했어요." : "다시 연락 목록에 넣었어요.")} />
           ))}
-          <Row title={<span className="text-[#d22030]">연락 거절로 표시</span>} sub="다시 연락하지 말라고 한 곳. 목록에서 빠지고 다시 연락할 수 없어요" onClick={() => { if (window.confirm(`${t.name}을(를) 연락 거절로 표시할까요? 다시 연락하지 않게 돼요.`)) void patch({ dnc: true, status: "refused", next_at: "" }, "연락 거절로 표시했어요."); }} />
+          <Row title={<span className="text-[#d22030]">연락 거절로 표시</span>} sub="다시 연락하지 말라고 한 곳. 목록에서 빠지고 다시 연락할 수 없어요" onClick={async () => { if (await ask({ title: `${t.name}을(를) 연락 거절로 표시할까요?`, text: "목록에서 빠지고, 다시 연락할 수 없어요.", ok: "거절로 표시", danger: true })) void patch({ dnc: true, status: "refused", next_at: "" }, "연락 거절로 표시했어요."); }} />
         </Group>
       )}
 
       <Sheet open={sheet === "touch"} title="연락 결과 남기기" onClose={() => setSheet(null)}>
-        {sheet === "touch" && <TouchForm id={id} onSaved={async () => { setSheet(null); setMsg("기록했어요."); await load(); }} />}
+        {sheet === "touch" && <TouchForm id={id} onSaved={async () => { setSheet(null); toast("기록했어요."); await load(); }} />}
       </Sheet>
       <Sheet open={sheet === "edit"} title="정보 고치기" onClose={() => setSheet(null)}>
-        {sheet === "edit" && <SalesForm t={t} onSaved={async () => { setSheet(null); setMsg("저장했어요."); await load(); }} />}
+        {sheet === "edit" && <SalesForm t={t} onSaved={async () => { setSheet(null); toast("저장했어요."); await load(); }} />}
       </Sheet>
       <Sheet open={sheet === "owner"} title="맡은 직원" onClose={() => setSheet(null)}>
         <div className="grid gap-2">

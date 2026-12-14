@@ -89,3 +89,14 @@ body:has(.admin-page) #main-content{padding-bottom:0}
 /* 관리 화면 글꼴·숫자 */
 .admin-page{font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;letter-spacing:-0.01em;word-break:keep-all;-webkit-tap-highlight-color:transparent}
 .admin-page input,.admin-page button,.admin-page textarea,.admin-page select{font-family:inherit;letter-spacing:inherit}
+@keyframes ds-up{from{transform:translateY(100%)}to{transform:translateY(0)}}
+@keyframes ds-fade{from{opacity:0}to{opacity:1}}
+@keyframes ds-pop{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:scale(1)}}
+@keyframes ds-toast{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.ds-sheet{animation:ds-up .28s cubic-bezier(.2,.8,.2,1)}
+@media(min-width:768px){.ds-sheet{animation:ds-pop .2s ease-out}}
+.ds-fade{animation:ds-fade .2s ease-out}
+.ds-pop{animation:ds-pop .18s ease-out}
+.ds-toast{animation:ds-toast .22s ease-out}
+@media(prefers-reduced-motion:reduce){.ds-sheet,.ds-fade,.ds-pop,.ds-toast{animation:none}}
+.admin-page .tabular-nums,.admin-page time{font-variant-numeric:tabular-nums}

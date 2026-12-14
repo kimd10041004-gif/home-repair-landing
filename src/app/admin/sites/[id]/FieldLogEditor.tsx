@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { FieldLog } from "@/lib/fieldLog";
 import EntryComposer, { KINDS, type NewEntry } from "@/components/fieldlog/EntryComposer";
-import { Chip, Group, Icon, MoreMenu, Notice, Page, PageHead, Row, Sheet, btnBlock, ghost, ghostOnWhite, input as dsInput, label as dsLabel, textarea, type ChipTone } from "../../ds";
+import { Chip, Group, Icon, MoreMenu, Notice, Page, PageHead, Row, Sheet, btnBlock, ghost, ghostOnWhite, input as dsInput, label as dsLabel, textarea, type ChipTone, ask, useNotice, NoticeLine } from "../../ds";
 
 const ST_TEXT: Record<string, string> = { scheduled: "공사 예정", working: "철거 진행 중", done: "공사 완료" };
 const ST_CHIP: Record<string, ChipTone> = { scheduled: "warn", working: "accent", done: "neutral" };
@@ -15,7 +15,7 @@ function todayKst(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
 }
 
-async function shareOrCopy(title: string, text: string, setMsg: (m: string) => void) {
+async function shareOrCopy(title: string, text: string, setMsg: { ok: (m: string) => void; info: (m: string) => void }) {
   if (navigator.share) {
     try {
       await navigator.share({ title, text });
@@ -26,9 +26,9 @@ async function shareOrCopy(title: string, text: string, setMsg: (m: string) => v
   }
   try {
     await navigator.clipboard.writeText(text);
-    setMsg("링크와 안내 문구를 복사했습니다. 카톡에 붙여넣으세요.");
+    setMsg.ok("링크와 안내 문구를 복사했어요. 카톡에 붙여 넣으세요.");
   } catch {
-    setMsg(text);
+    setMsg.info(`복사가 안 돼요. 아래 글을 길게 눌러 복사해 주세요.\n${text}`);
   }
 }
 
@@ -46,7 +46,7 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
   const [form, setForm] = useState({ team: initial.team ?? "", title: initial.title, customer: initial.customer, scope: initial.scope, startDate: initial.startDate, endDate: initial.endDate, status: initial.status, completedAt: initial.completedAt, plan: initial.plan ?? [], crewName: initial.crewName ?? "", checklist: (initial.checklist ?? []).map((c) => ({ id: c.id, label: c.label })) });
   const [lastPosted, setLastPosted] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(initialMsg ?? null);
+  const note = useNotice(initialMsg);
 
   const refresh = useCallback(async () => {
     const res = await fetch(`/api/admin/sites/${initial.id}`, { cache: "no-store" });
@@ -63,16 +63,16 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
 
   async function call(url: string, init: RequestInit, ok: string): Promise<boolean> {
     setBusy(true);
-    setMsg(null);
+    note.clear();
     try {
       const res = await fetch(url, { ...init, headers: { "Content-Type": "application/json", ...(init.headers ?? {}) } });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "처리하지 못했습니다.");
       if (data && data.id) setLog(data);
-      setMsg(ok);
+      note.ok(ok);
       return true;
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "처리하지 못했습니다. 인터넷 연결을 확인해 주세요.");
+      note.err(e instanceof Error ? e.message : "처리하지 못했어요. 인터넷 연결을 확인해 주세요.");
       return false;
     } finally {
       setBusy(false);
@@ -98,7 +98,7 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
     return ok;
   };
   const toggle = (itemId: string, done: boolean) => call(`/api/admin/sites/${log.id}/check`, { method: "POST", body: JSON.stringify({ itemId, done }) }, done ? "체크했습니다. 고객님 화면에도 반영됩니다." : "체크를 풀었습니다.");
-  const removeEntry = (id: string) => { if (confirm("이 소식을 지울까요?")) void call(`/api/admin/sites/${log.id}/entries/${id}`, { method: "DELETE" }, "지웠습니다."); };
+  const removeEntry = async (id: string) => { if (await ask({ title: "이 소식을 지울까요?", text: "고객님 화면에서도 바로 빠져요.", ok: "지우기", danger: true })) void call(`/api/admin/sites/${log.id}/entries/${id}`, { method: "DELETE" }, "지웠습니다."); };
   // 상태는 사장님이 직접 바꿨을 때만 보낸다. (그 사이 팀장 체크로 '진행 중'이 된 걸 옛 화면 값으로 되돌리지 않게)
   const [statusTouched, setStatusTouched] = useState(false);
   const saveInfo = async (extra: Record<string, unknown> = {}, note = "현장 정보를 저장했습니다.") => {
@@ -115,33 +115,33 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
   }
 
   async function regenerateCrew() {
-    if (!confirm("팀장용 링크를 새로 만들까요? 이전 링크는 더 이상 쓸 수 없게 됩니다.")) return;
+    if (!(await ask({ title: "팀장용 링크를 새로 만들까요?", text: "지금 링크는 더 이상 열리지 않아요. 팀장에게 새 링크를 다시 보내야 해요.", ok: "새로 만들기" }))) return;
     await saveInfo({ regenerateCrewKey: true }, "팀장용 링크를 새로 만들었습니다.");
   }
 
   function shareCustomer() {
     const link = `${window.location.origin}/site/${log.id}`;
     const who = form.customer ? `${form.customer}, ` : "";
-    void shareOrCopy("다다철거 현장 일지", `[다다철거] ${who}${form.title} 현장 일지입니다. 공사 소식과 사진을 이 링크에서 보실 수 있어요.\n${link}`, setMsg);
+    void shareOrCopy("다다철거 현장 일지", `[다다철거] ${who}${form.title} 현장 일지입니다. 공사 소식과 사진을 이 링크에서 보실 수 있어요.\n${link}`, note);
   }
   // 소식을 올린 직후: 고객님께 '새 소식' 카톡 보내기
   function notifyCustomer() {
     const link = `${window.location.origin}/site/${log.id}`;
     const who = form.customer ? `${form.customer}, ` : "";
     const brief = (lastPosted ?? "").replace(/\s+/g, " ").slice(0, 60);
-    void shareOrCopy("다다철거 현장 소식", `[다다철거] ${who}${form.title} 현장 소식이 올라왔어요.${brief ? `\n“${brief}”` : ""}\n사진과 진행 상황은 여기서 보실 수 있습니다.\n${link}`, setMsg);
+    void shareOrCopy("다다철거 현장 소식", `[다다철거] ${who}${form.title} 현장 소식이 올라왔어요.${brief ? `\n“${brief}”` : ""}\n사진과 진행 상황은 여기서 보실 수 있습니다.\n${link}`, note);
     setLastPosted(null);
   }
   function shareCrew() {
     const link = `${window.location.origin}/site/${log.id}/crew?k=${log.crewKey}`;
-    void shareOrCopy("현장 소식 올리기", `[다다철거 팀장용] ${form.title} 현장 소식 올리는 링크입니다. 도착·시작·마무리 때 사진과 함께 올려 주세요. (고객님께 보내지 마세요)\n${link}`, setMsg);
+    void shareOrCopy("현장 소식 올리기", `[다다철거 팀장용] ${form.title} 현장 소식 올리는 링크입니다. 도착·시작·마무리 때 사진과 함께 올려 주세요. (고객님께 보내지 마세요)\n${link}`, note);
   }
 
   async function removeSite() {
-    if (!confirm("이 현장 일지를 통째로 지울까요? 고객님 링크와 팀장 링크도 열리지 않게 됩니다.")) return;
+    if (!(await ask({ title: "이 현장 일지를 통째로 지울까요?", text: "고객님 링크와 팀장 링크도 열리지 않아요. 되돌릴 수 없어요.", ok: "지우기", danger: true }))) return;
     const res = await fetch(`/api/admin/sites/${log.id}`, { method: "DELETE" });
     if (res.ok) window.location.href = "/admin/sites";
-    else setMsg("삭제하지 못했습니다.");
+    else note.err("지우지 못했어요. 다시 해 주세요.");
   }
 
   const input = dsInput;
@@ -184,7 +184,7 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
         <p className="-mt-2 text-[12px] leading-5 text-[#8b95a1]">팀장용 링크로는 이 현장에 소식·사진만 올릴 수 있고, 금액·다른 현장·관리자 화면은 못 봐요.</p>
       </div>
 
-      {msg && <Notice tone="success">{msg}</Notice>}
+      <NoticeLine n={note.notice} />
       {lastPosted && (
         <div className="flex items-center gap-3 rounded-2xl bg-[#eaf1ec] p-4">
           <p className="flex-1 text-[15px] font-semibold text-[#23392f]">고객님께 새 소식을 알려 드릴까요?</p>
@@ -312,7 +312,7 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
           </select>
         </label>
         {(statusTouched ? form.status : log.status) === "done" && (<label className={field} htmlFor="f-done">완료일<input id="f-done" type="date" value={form.completedAt} onChange={(e) => setForm({ ...form, completedAt: e.target.value })} className={input} /></label>)}
-        {msg && <Notice tone="success">{msg}</Notice>}
+        <NoticeLine n={note.notice} />
         <button type="button" onClick={() => void saveInfo().then((ok) => { if (ok) setInfoOpen(false); })} disabled={busy || !canEdit} className={btnBlock}>현장 정보 저장</button>
       </Sheet>
     </Page>

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { LEAD_SOURCE_LABEL, LEAD_STATUS_LABEL, leadSource, type Lead, type LeadStatus } from "@/lib/leadShared";
 import { manwon } from "@/lib/pricing";
 import { ago } from "../LeadsInbox";
-import { Chip, Group, Icon, MoreMenu, Notice, Page, PageHead, QuickActions, Row, Sheet, btn, btnBlock, ghost, ghostOnWhite, input, label, type ChipTone } from "../../ds";
+import { Chip, Group, Icon, MoreMenu, Notice, Page, PageHead, QuickActions, Row, Sheet, btn, btnBlock, ghost, ghostOnWhite, input, label, type ChipTone, ask, useNotice, NoticeLine } from "../../ds";
 
 const FLOW: LeadStatus[] = ["new", "contacted", "visit", "quoted", "won", "lost"];
 
@@ -37,22 +37,22 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
   const who = (id?: string) => (id ? (people?.find((p) => p.id === id)?.name ?? (id === "p-root" ? "사장님" : "직원")) : "");
   const [note, setNote] = useState(initial.note);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
+  const say = useNotice();
   const [link, setLink] = useState("");
   const [sheet, setSheet] = useState<null | "status" | "assign" | "contract">(null);
 
   async function save(patch: Record<string, unknown>, ok: string) {
     setBusy(true);
-    setMsg(null);
+    say.clear();
     try {
       const r = await fetch(`/api/admin/leads/${lead.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error);
       setLead(d);
-      setMsg(ok);
+      say.ok(ok);
       if (d.canEdit === false) router.refresh();
     } catch (e) {
-      setMsg(e instanceof Error && e.message ? e.message : "저장하지 못했습니다.");
+      say.err(e instanceof Error && e.message ? e.message : "저장하지 못했어요.");
     } finally {
       setBusy(false);
     }
@@ -60,14 +60,14 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
 
   async function convert() {
     setBusy(true);
-    setMsg(null);
+    say.clear();
     try {
       const r = await fetch(`/api/admin/leads/${lead.id}/convert`, { method: "POST" });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error);
       router.push(`/admin/sites/${d.siteId}`);
     } catch (e) {
-      setMsg(e instanceof Error && e.message ? e.message : "현장 일지를 만들지 못했습니다.");
+      say.err(e instanceof Error && e.message ? e.message : "현장 일지를 만들지 못했어요.");
       setBusy(false);
     }
   }
@@ -75,14 +75,14 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
   // 서명 끝난 계약서 링크로 이 상담을 계약서와 잇고 현장 일지를 만든다.
   async function connectContract() {
     setBusy(true);
-    setMsg(null);
+    say.clear();
     try {
       const r = await fetch(`/api/admin/leads/${lead.id}/contract`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ link }) });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error);
       router.push(`/admin/sites/${d.siteId}`);
     } catch (e) {
-      setMsg(e instanceof Error && e.message ? e.message : "계약서를 연결하지 못했습니다.");
+      say.err(e instanceof Error && e.message ? e.message : "계약서를 연결하지 못했어요.");
       setBusy(false);
     }
   }
@@ -92,17 +92,17 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
     const text = [`고객: ${lead.name || "(성함 없음)"} · ${lead.phone}`, `현장: ${lead.area}${lead.wantDate ? ` · 희망 ${lead.wantDate}` : ""}`, lead.quote?.summary ?? "", lead.memo ? `손님 메모: ${lead.memo}` : ""].filter(Boolean).join("\n");
     try {
       await navigator.clipboard.writeText(text);
-      setMsg("견적서에 옮길 내용을 복사했습니다. 계약서 앱 견적서 도구에 붙여 넣으세요.");
+      say.ok("견적서에 옮길 내용을 복사했어요. 계약서 앱 견적서에 붙여 넣으세요.");
     } catch {
-      setMsg(text);
+      say.info(`복사가 안 돼요. 아래 글을 길게 눌러 복사해 주세요.\n${text}`);
     }
   }
 
   async function remove() {
-    if (!confirm("이 신청을 지울까요? 사진과 연락처도 모두 지워집니다.")) return;
+    if (!(await ask({ title: "이 신청을 지울까요?", text: "사진과 연락처도 모두 지워져요. 되돌릴 수 없어요.", ok: "지우기", danger: true }))) return;
     const r = await fetch(`/api/admin/leads/${lead.id}`, { method: "DELETE" });
     if (r.ok) router.push("/admin/leads");
-    else setMsg("삭제하지 못했습니다.");
+    else say.err("지우지 못했어요. 다시 해 주세요.");
   }
 
   // 지울 권한이 없으면 승인 요청(중복·장난 문의 등). 승인되면 바로 지워진다.
@@ -112,18 +112,18 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
     try {
       const r = await fetch("/api/admin/approvals", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "lead.delete", lead: lead.id, note }) });
       const d = await r.json().catch(() => ({}));
-      setMsg(r.ok ? "지우기 요청을 보냈어요. 승인되면 지워지고 알림이 가요." : (d.error ?? "요청하지 못했어요."));
+      if (r.ok) say.ok("지우기 요청을 보냈어요. 승인되면 지워지고 알림이 가요."); else say.err(d.error ?? "요청하지 못했어요.");
     } catch {
-      setMsg("요청하지 못했어요.");
+      say.err("요청하지 못했어요.");
     }
   }
 
   async function copyPhone() {
     try {
       await navigator.clipboard.writeText(lead.phone);
-      setMsg("전화번호를 복사했습니다.");
+      say.ok("전화번호를 복사했어요.");
     } catch {
-      setMsg(lead.phone);
+      say.info(lead.phone);
     }
   }
 
@@ -167,7 +167,7 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
         <Notice>전화번호 없이 넣은 문의예요. {LEAD_SOURCE_LABEL[src]} 채팅으로 연락해 주세요.</Notice>
       )}
 
-      {msg && <Notice tone="success">{msg}</Notice>}
+      <NoticeLine n={say.notice} />
 
       <div className="grid gap-3 rounded-2xl bg-white p-5">
         <p className="text-[13px] font-bold text-[#8b95a1]">다음 할 일</p>

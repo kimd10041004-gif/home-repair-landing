@@ -1,6 +1,7 @@
 "use client";
 
 // 영업 연락: 먼저 연락할 업체·고객사 목록. 첫 칸은 '오늘 연락할 곳'(다음 연락일이 오늘이거나 지난 곳).
+import { fmtPhone, phoneOk } from "../ds";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SALES_KIND_LABEL, SALES_STATUS_LABEL, type SalesKind, type SalesTarget } from "@/lib/orgShared";
@@ -131,7 +132,7 @@ export function SalesForm({ t, onSaved }: { t?: SalesTarget; onSaved: (id: strin
       {!hidden && (
         <div className="grid grid-cols-2 gap-3">
           <label className={label}>상대 담당자 <span className="text-[#8b95a1]">(선택)</span><input className={input} value={f.contact_name} onChange={(e) => setF({ ...f, contact_name: e.target.value })} placeholder="예: 김실장" /></label>
-          <label className={label}>전화 <span className="text-[#8b95a1]">(선택)</span><input className={input} inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder="010-…" /></label>
+          <label className={label}>전화 <span className="text-[#8b95a1]">(선택)</span><input className={input} type="tel" inputMode="tel" autoComplete="off" value={f.phone} aria-invalid={!phoneOk(f.phone)} onChange={(e) => setF({ ...f, phone: fmtPhone(e.target.value) })} placeholder="010-0000-0000" /></label>
         </div>
       )}
       <div className="grid grid-cols-2 gap-3">

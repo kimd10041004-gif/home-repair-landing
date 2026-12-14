@@ -304,7 +304,7 @@ export default function DemoShell({ path, siteData }: { path: string[]; siteData
     else if (a === "leads" && b) {
       const l = db.leads.find((x) => x.id === b);
       screen = l ? <LeadDetail key={b} initial={l} /> : <p className="p-6">없는 예시 상담이에요.</p>;
-    } else if (a === "sites" && !b) screen = <SitesList />;
+    } else if (a === "sites" && !b) screen = <SitesList canAdd={canAt(asActor, "site.edit", { company: "dada", branch: "dada-main", team: null, owner: null })} />;
     else if (a === "sites" && b) {
       const s = db.sites.find((x) => x.id === b);
       screen = s ? <FieldLogEditor key={b} initial={s} /> : <p className="p-6">없는 예시 현장이에요.</p>;

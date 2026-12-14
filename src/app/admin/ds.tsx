@@ -452,6 +452,9 @@ export function MoreMenu({ title = "더보기", items }: { title?: string; items
   );
 }
 
+/** 이름에 이미 '팀장'이 있으면 또 붙이지 않는다 */
+export const crewText = (n: string) => (/팀장$/.test(n) ? n : `${n} 팀장`);
+
 export const wonText = (n: number | null | undefined) => `${Math.round(Number(n) || 0).toLocaleString("ko-KR")}원`;
 
 // ── 확인창·알림 토스트(브라우저 기본 confirm/alert 대신) ─────────────────────────

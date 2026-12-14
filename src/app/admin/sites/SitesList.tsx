@@ -3,11 +3,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { FieldLogSummary } from "@/lib/fieldLog";
-import { Empty, FilterChips, Group, Icon, Notice, Page, PageHead, Row, SearchBox, Sheet, Skeleton, btnBlock, ghost, input, label, type ChipTone } from "../ds";
+import { AddButton, crewText, Empty, FilterChips, Group, Notice, Page, PageHead, Row, SearchBox, Sheet, Skeleton, btnBlock, ghost, input, label, type ChipTone } from "../ds";
 
 const STATUS_CHIP: Record<string, ChipTone> = { scheduled: "warn", working: "accent", done: "neutral" };
 
-const STATUS: Record<string, string> = { scheduled: "착수 전", working: "공사 중", done: "완료" };
+/** 현장 단계 이름(목록·상세·오늘 화면이 같은 말을 쓴다) */
+export const SITE_STAGE: Record<string, string> = { scheduled: "착수 전", working: "공사 중", done: "완료" };
+const STATUS = SITE_STAGE;
+/** 12/16~12/18, 하루면 '12/16 하루' */
+export function siteRange(start?: string, end?: string): string {
+  if (!start) return "날짜 미정";
+  const f = (x: string) => `${Number(x.slice(5, 7))}/${Number(x.slice(8, 10))}`;
+  return !end || end === start ? `${f(start)} 하루` : `${f(start)}~${f(end)}`;
+}
 /** 탭 순서 = 현장 흐름 순서. 관리자 홈 흐름 막대 링크(?tab=)와 맞춘다. */
 const TABS: { id: string; label: string; match: (s: FieldLogSummary["status"]) => boolean }[] = [
   { id: "open", label: "진행 중", match: (s) => s !== "done" },
@@ -17,7 +25,7 @@ const TABS: { id: string; label: string; match: (s: FieldLogSummary["status"]) =
   { id: "all", label: "전체", match: () => true },
 ];
 
-export default function SitesList() {
+export default function SitesList({ canAdd = true }: { canAdd?: boolean }) {
   const router = useRouter();
   const [logs, setLogs] = useState<FieldLogSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -28,7 +36,7 @@ export default function SitesList() {
   const params = useSearchParams();
   const [tab, setTab] = useState(() => (TABS.some((t) => t.id === params.get("tab")) ? (params.get("tab") as string) : "open"));
   const [q, setQ] = useState("");
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(() => canAdd && params.get("new") === "1");
   const t = TABS.find((x) => x.id === tab)!;
   const todayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
   const shown = useMemo(() => (logs ?? []).filter((l) => t.match(l.status)).filter((l) => !q.trim() || [l.title, l.customer, l.crewName ?? "", l.contractNo ?? ""].some((v) => v.includes(q.trim()))), [logs, t, q]);
@@ -69,17 +77,17 @@ export default function SitesList() {
   const late = (l: FieldLogSummary) => l.status !== "done" && Boolean(l.endDate) && (l.endDate as string) < todayKey;
   const lateCount = (logs ?? []).filter(late).length;
   const noCrew = (logs ?? []).filter((l) => l.status !== "done" && !l.crewName).length;
-  const range = (l: FieldLogSummary) => (l.startDate ? `${l.startDate.slice(5).replace("-", "/")}~${(l.endDate || l.startDate).slice(5).replace("-", "/")}` : "날짜 미정");
+  const range = (l: FieldLogSummary) => siteRange(l.startDate, l.endDate);
 
   return (
     <Page>
       <PageHead section="sites"
         title="현장"
         sub={logs ? [`진행 중 ${count("open")}곳`, lateCount ? `예정일 지남 ${lateCount}` : "", noCrew ? `팀장 미정 ${noCrew}` : ""].filter(Boolean).join(" · ") : "계약한 현장마다 일지를 만들고 고객님께 소식을 보내요"}
-        right={<button type="button" onClick={() => setAdding(true)} className="inline-flex h-11 items-center gap-1 rounded-full bg-[#23392f] pl-3 pr-4 text-[14px] font-semibold text-white"><Icon name="plus" size={18} />만들기</button>}
+        right={canAdd ? <AddButton label="새 현장" onClick={() => setAdding(true)} /> : undefined}
       />
 
-      <Sheet open={adding} title="현장 일지 만들기" onClose={() => setAdding(false)}>
+      <Sheet open={adding} title="새 현장 만들기" onClose={() => setAdding(false)}>
         <p className="-mt-2 text-[14px] text-[#6b7684]">고객님은 링크로 도착·시작·마무리 소식과 전후 사진, 완료 확인서를 봐요.</p>
         <div className="grid gap-3 rounded-2xl bg-white p-4">
           <p className="flex items-center gap-2 text-[16px] font-bold">계약서 링크로 만들기 <span className="rounded-md bg-[#eaf1ec] px-2 py-0.5 text-[12px] font-semibold text-[#23392f]">추천</span></p>
@@ -106,7 +114,7 @@ export default function SitesList() {
 
       {error && !adding && <Notice tone="danger">{error}</Notice>}
       {!logs && !error && <Skeleton rows={4} />}
-      {logs && shown.length === 0 && <Empty title={logs.length === 0 ? "아직 만든 현장이 없어요" : "해당하는 현장이 없어요"} text={logs.length === 0 ? "오른쪽 위 '만들기'를 눌러 시작해요" : undefined} />}
+      {logs && shown.length === 0 && <Empty title={logs.length === 0 ? "아직 만든 현장이 없어요" : "해당하는 현장이 없어요"} text={logs.length === 0 && canAdd ? "오른쪽 위 '새 현장'을 눌러 시작해요" : undefined} />}
       {shown.length > 0 && (
         <Group>
           {shown.map((l) => {
@@ -115,8 +123,8 @@ export default function SitesList() {
               <Row key={l.id} href={`/admin/sites/${l.id}`}
                 chip={{ text: STATUS[l.status], tone: STATUS_CHIP[l.status] }}
                 title={l.title}
-                sub={<>{l.customer || "고객 미입력"} · {range(l)}{late(l) ? <b className="font-semibold text-[#d22030]"> · 예정일 지남</b> : null}</>}
-                meta={<>{l.crewName ? `${l.crewName} 팀장` : <b className="font-semibold text-[#d22030]">팀장 미정</b>} · 공정 {ck.filter((c) => c.done).length}/{ck.length} · 소식 {l.entryCount}개</>}
+                sub={<>{l.customer || "고객 이름 없음"} · {range(l)}{late(l) ? <b className="font-semibold text-[#d22030]"> · 예정일 지남</b> : null}</>}
+                meta={<>{l.crewName ? crewText(l.crewName) : <b className="font-semibold text-[#d22030]">팀장 미정</b>} · 공정 {ck.filter((c) => c.done).length}/{ck.length} · 현장 소식 {l.entryCount}개</>}
               />
             );
           })}

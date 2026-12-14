@@ -1,11 +1,11 @@
 "use client";
 
 // 영업 연락: 먼저 연락할 업체·고객사 목록. 첫 칸은 '오늘 연락할 곳'(다음 연락일이 오늘이거나 지난 곳).
-import { fmtPhone, phoneOk, Skeleton } from "../ds";
+import { AddButton, FilterChips, Page, SearchBox, fmtPhone, phoneOk, Skeleton } from "../ds";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SALES_KIND_LABEL, SALES_STATUS_LABEL, type SalesKind, type SalesTarget } from "@/lib/orgShared";
-import { Empty, Group, PageHead, Row, Segmented, Sheet, type Tone } from "../partners/ui";
+import { Empty, Group, PageHead, Row, Sheet, type Tone } from "../partners/ui";
 import { btnBlock, input, label } from "../partners/parts";
 import { call, errText } from "../staff/shared";
 
@@ -13,9 +13,9 @@ type Tab = "today" | "warm" | "all" | "won" | "closed";
 const TABS: { key: Tab; label: string }[] = [
   { key: "today", label: "오늘" },
   { key: "warm", label: "관심" },
-  { key: "all", label: "전체" },
-  { key: "won", label: "거래" },
+  { key: "won", label: "거래 중" },
   { key: "closed", label: "보류·거절" },
+  { key: "all", label: "전체" },
 ];
 export const seoulToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
 const closed = (t: SalesTarget) => t.dnc || t.status === "refused" || t.status === "paused";
@@ -32,7 +32,7 @@ export function dueText(next: string | null, today: string): { text: string; ton
   if (d > 0) return { text: `${d}일 지남`, tone: "urgent" };
   if (d === 0) return { text: "오늘", tone: "wait" };
   if (d === -1) return { text: "내일", tone: "none" };
-  return { text: `${Number(next.slice(5, 7))}.${Number(next.slice(8))}`, tone: "none" };
+  return { text: `${Number(next.slice(5, 7))}/${Number(next.slice(8))}`, tone: "none" };
 }
 
 export default function SalesList({ base = "/admin" }: { base?: string }) {
@@ -44,6 +44,13 @@ export default function SalesList({ base = "/admin" }: { base?: string }) {
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(params.get("new") === "1");
   const today = seoulToday();
+  // 내가 맡은 곳은 '담당 ○○'을 빼고 보여 준다
+  const [myName, setMyName] = useState("");
+  useEffect(() => {
+    fetch("/api/admin/me", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null))
+      .then((d: { root?: boolean; name?: string; person?: { name: string } } | null) => setMyName(d ? (d.root ? (d.name ?? "") : (d.person?.name ?? "")) : ""))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -66,13 +73,12 @@ export default function SalesList({ base = "/admin" }: { base?: string }) {
   };
 
   return (
-    <div className="mx-auto grid max-w-2xl gap-4 px-4 py-6 pb-32 text-[#191f28]">
-      <PageHead section="sales" title="영업 연락" sub="먼저 연락할 업체·고객사. 연락할 때마다 기록을 남기면 다음 연락일이 정해져요." right={<button type="button" className="h-10 rounded-xl bg-[#23392f] px-4 text-[14px] font-semibold text-white" onClick={() => setAdding(true)}>추가</button>} />
-      <Segmented label="영업 칸" value={tab} onChange={go} items={TABS.map((t) => ({ ...t, count: counts[t.key], quiet: t.key !== "today" }))} />
-      <label className="block">
-        <span className="sr-only">찾기</span>
-        <input type="search" className={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름·지역·전화로 찾기" />
-      </label>
+    <Page>
+      <PageHead section="sales" title="영업 연락" sub="먼저 연락할 업체·고객사. 연락할 때마다 기록을 남기면 다음 연락일이 정해져요." right={<AddButton label="새 연락처" onClick={() => setAdding(true)} />} />
+      <div className="grid gap-3">
+        <SearchBox value={q} onChange={setQ} placeholder="이름·지역·전화로 찾기" label="영업 연락 찾기" />
+        <FilterChips label="영업 칸" value={tab} onChange={go} items={TABS.map((t) => ({ key: t.key, label: t.label, count: counts[t.key], hot: t.key === "today" }))} />
+      </div>
       {error && <p className="rounded-2xl bg-[#ffeeee] p-4 text-[15px] text-[#d22030]">{error}</p>}
       {!items && !error && <Skeleton />}
       {items && (
@@ -82,16 +88,16 @@ export default function SalesList({ base = "/admin" }: { base?: string }) {
             return (
               <Row key={x.id} href={`${base}/sales/${x.id}`} tone={x.dnc ? "none" : d.tone}
                 title={x.name}
-                sub={[SALES_KIND_LABEL[x.kind], x.region, SALES_STATUS_LABEL[x.status], x.ownerName ? `담당 ${x.ownerName}` : "담당 없음"].filter(Boolean).join(" · ")}
+                sub={[SALES_KIND_LABEL[x.kind], x.region, SALES_STATUS_LABEL[x.status], x.ownerName ? (x.ownerName === myName ? "" : `담당 ${x.ownerName}`) : "담당 없음"].filter(Boolean).join(" · ")}
                 right={x.dnc ? "거절" : x.status === "won" ? "거래 중" : <span className={d.tone === "urgent" ? "text-[#d22030]" : undefined}>{d.text}</span>} rightSub={x.touches ? `연락 ${x.touches}번` : "아직 연락 전"} />
             );
-          }) : <li><Empty title={tab === "today" ? "오늘 연락할 곳이 없어요" : "해당하는 곳이 없어요"} text={tab === "today" ? "연락할 곳을 추가하거나 '전체'에서 다음 연락일을 정해 보세요." : undefined} /></li>}
+          }) : <li><Empty title={tab === "today" ? "오늘 연락할 곳이 없어요" : "해당하는 곳이 없어요"} text={tab === "today" ? "새 연락처를 넣거나 '전체'에서 다음 연락일을 정해 보세요." : undefined} /></li>}
         </Group>
       )}
-      <Sheet open={adding} title="연락할 곳 추가" onClose={() => setAdding(false)}>
+      <Sheet open={adding} title="새 연락처 넣기" onClose={() => setAdding(false)}>
         {adding && <SalesForm onSaved={(id) => router.push(`${base}/sales/${id}`)} />}
       </Sheet>
-    </div>
+    </Page>
   );
 }
 
@@ -142,7 +148,7 @@ export function SalesForm({ t, onSaved }: { t?: SalesTarget; onSaved: (id: strin
       <label className={label}>다음 연락일<input type="date" className={input} value={f.next_at} onChange={(e) => setF({ ...f, next_at: e.target.value })} /></label>
       <label className={label}>메모 <span className="text-[#8b95a1]">(선택)</span><textarea className="mt-1.5 block w-full rounded-xl border border-[#e5e8eb] bg-white p-3 text-base" rows={3} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="예: 상가 원상복구 많이 함, 대표가 오전에 통화 가능" /></label>
       {err && <p className="rounded-xl bg-[#ffeeee] p-3 text-[14px] text-[#d22030]" role="alert">{err}</p>}
-      <button type="button" className={btnBlock} disabled={busy || !f.name.trim()} onClick={() => void submit()}>{busy ? "저장하는 중" : t ? "저장" : "추가"}</button>
+      <button type="button" className={btnBlock} disabled={busy || !f.name.trim()} onClick={() => void submit()}>{busy ? "저장하는 중" : t ? "저장" : "넣기"}</button>
     </div>
   );
 }

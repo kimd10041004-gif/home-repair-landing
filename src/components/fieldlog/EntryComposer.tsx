@@ -80,23 +80,25 @@ export default function EntryComposer({ upload, post, allowTimeEdit = true }: Pr
     }
   }
 
-  const chip = (on: boolean) => `min-h-11 rounded-[10px] border px-3 text-[14px] font-semibold transition-colors ${on ? "border-[1.5px] border-[#23392f] bg-[#eaf1ec] text-[#23392f]" : "border-[#e5e8eb] bg-white text-[#4e5968] active:bg-[#f2f4f6]"}`;
+  // 고르는 칩: 관리 화면 걸러 보기 칩과 같은 모양(고르면 진녹)
+  const chip = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full px-4 text-[14px] font-semibold transition-colors ${on ? "bg-[#23392f] text-white" : "bg-white text-[#4e5968] ring-1 ring-[#e5e8eb] active:bg-[#f2f4f6]"}`;
+  const [spotOwn, setSpotOwn] = useState(false);
 
   return (
     <section className="rounded-2xl bg-white p-4">
-      <h2 className="text-[17px] font-bold text-[#191f28]">소식 올리기</h2>
+      <h2 className="text-[17px] font-bold text-[#191f28]">현장 소식 올리기</h2>
       <div className="mt-3 flex flex-wrap gap-2">
         {KINDS.map((k) => (
           <button key={k.value} type="button" className={chip(kind === k.value)} onClick={() => { setKind(k.value); if (k.template) setText(k.template); else if (KINDS.some((x) => x.template && x.template === text)) setText(""); }}>{k.label}</button>
         ))}
       </div>
-      <label className="mt-4 block text-sm font-semibold" htmlFor="fl-text">내용</label>
-      <textarea id="fl-text" value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder="예: 거실 마루 철거를 마쳤습니다. 내일은 주방을 합니다." className="w-full rounded-lg border border-[#e5e8eb] p-3 text-base" />
+      <label className="mt-4 block text-[13px] font-medium text-[#4e5968]" htmlFor="fl-text">내용</label>
+      <textarea id="fl-text" value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder="예: 거실 마루 철거를 마쳤습니다. 내일은 주방을 합니다." className="mt-1.5 w-full rounded-xl border border-[#e5e8eb] p-3.5 text-base outline-none focus:border-[#23392f]" />
 
       {allowTimeEdit && (
         <div className="mt-3 text-sm">
           {at === null ? (
-            <button type="button" className="min-h-11 text-[#6b7684] underline underline-offset-2" onClick={() => setAt(nowLocal())}>시간: 지금 올리는 시각으로 · 바꾸기</button>
+            <button type="button" className="flex min-h-12 w-full items-center justify-between rounded-xl bg-[#f7f8fa] px-3.5 text-[15px] active:bg-[#f2f4f6]" onClick={() => setAt(nowLocal())}><span className="text-[#4e5968]">올리는 시각</span><span className="flex items-center gap-1 font-semibold text-[#191f28]">지금<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" className="text-[#c9ced4]"><path d="m9.5 6 6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg></span></button>
           ) : (
             <div className="flex items-center gap-2">
               <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} className="min-h-11 flex-1 rounded-lg border border-[#e5e8eb] px-3" aria-label="소식 시간" />
@@ -107,12 +109,16 @@ export default function EntryComposer({ upload, post, allowTimeEdit = true }: Pr
       )}
 
       <div className="mt-4 rounded-xl bg-[#f7f8fa] p-3">
-        <p className="text-sm font-semibold">사진 · 먼저 아래 두 줄을 고르고 찍으세요</p>
+        <p className="text-[15px] font-bold">사진</p>
+        <p className="mt-0.5 text-[13px] text-[#8b95a1]">언제·어디 사진인지 고르고 찍어요</p>
         <div className="mt-2 flex flex-wrap gap-2">{PHASES.map((p) => <button key={p.value} type="button" className={chip(phase === p.value)} onClick={() => setPhase(p.value)}>{p.label}</button>)}</div>
-        <div className="mt-2 flex flex-wrap gap-2">{SPOTS.map((s) => <button key={s} type="button" className={chip(spot === s)} onClick={() => setSpot(s)}>{s}</button>)}</div>
-        <input value={spot} onChange={(e) => setSpot(e.target.value)} className="mt-2 min-h-11 w-full rounded-lg border border-[#e5e8eb] px-3 text-base" placeholder="위치 직접 입력" aria-label="사진 위치" />
-        <p className="mt-2 text-[12.5px] leading-5 text-[#8b95a1]">같은 위치에 &lsquo;철거 전&rsquo;과 &lsquo;철거 후&rsquo; 사진이 둘 다 있으면, 고객님 화면에서 밀어서 비교할 수 있게 됩니다.</p>
-        <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading > 0} className="mt-3 min-h-14 w-full rounded-lg border-2 border-dashed border-[#c9ced4] bg-white text-[#4e5968] active:bg-[#f2f4f6] text-base font-semibold disabled:opacity-60">
+        <div className="mt-2 flex flex-wrap gap-2">
+          {SPOTS.map((s) => <button key={s} type="button" className={chip(!spotOwn && spot === s)} onClick={() => { setSpotOwn(false); setSpot(s); }}>{s}</button>)}
+          <button type="button" className={chip(spotOwn || (!!spot && !SPOTS.includes(spot)))} onClick={() => { setSpotOwn(true); if (SPOTS.includes(spot)) setSpot(""); }}>직접 입력</button>
+        </div>
+        {(spotOwn || (!!spot && !SPOTS.includes(spot))) && <input value={spot} onChange={(e) => setSpot(e.target.value)} autoFocus className="mt-2 min-h-12 w-full rounded-xl border border-[#e5e8eb] bg-white px-3.5 text-base outline-none focus:border-[#23392f]" placeholder="예: 작은방 붙박이장" aria-label="사진 위치" />}
+        <p className="mt-2 text-[12.5px] leading-5 text-[#8b95a1]">같은 곳의 철거 전·후 사진이 있으면 고객님 화면에서 밀어서 비교돼요.</p>
+        <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading > 0} className="mt-3 flex min-h-14 w-full items-center justify-center gap-1.5 rounded-xl bg-[#eaf1ec] text-base font-semibold text-[#23392f] active:bg-[#dbe8df] disabled:opacity-60">
           {uploading > 0 ? `사진 올리는 중... ${uploading}장 남음` : `+ ${PHASES.find((p) => p.value === phase)?.label} · ${spot || "위치"} 사진 찍기/고르기`}
         </button>
         <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => onFiles(e.target.files)} />

@@ -82,7 +82,7 @@ function ManualForm({ onDone, onCancel }: { onDone: (id: string) => void; onCanc
         <legend className={dsLabel}>어디서 온 문의인가요?</legend>
         <div className="mt-2 flex flex-wrap gap-2">
           {LEAD_SOURCES.filter((s) => s !== "web").map((s) => (
-            <button key={s} type="button" aria-pressed={f.source === s} onClick={() => set("source", s)} className={`h-10 rounded-full px-4 text-[14px] font-semibold ${f.source === s ? "bg-[#eaf1ec] text-[#23392f] ring-[1.5px] ring-[#23392f]" : "bg-white text-[#4e5968] ring-1 ring-[#e5e8eb]"}`}>{LEAD_SOURCE_LABEL[s]}</button>
+            <button key={s} type="button" aria-pressed={f.source === s} onClick={() => set("source", s)} className={`inline-flex h-10 shrink-0 items-center rounded-full px-4 text-[14px] font-semibold transition-colors ${f.source === s ? "bg-[#23392f] text-white" : "bg-white text-[#4e5968] ring-1 ring-[#e5e8eb] active:bg-[#f2f4f6]"}`}>{LEAD_SOURCE_LABEL[s]}</button>
           ))}
         </div>
       </fieldset>

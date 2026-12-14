@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { siteTextOn, stages, todos, type TodayData } from "@/lib/todayShared";
 import { CONTRACT_APP } from "./adminLinks";
-import { Chip, Empty, Group, Icon, Notice, Page, PageHead, Row, Skeleton, callBtn, type Tone } from "./ds";
+import { Chip, Empty, Group, Icon, Notice, Page, PageHead, Row, Skeleton, callBtn, crewText, type Tone } from "./ds";
 
 const ERR_TEXT: Record<string, string> = { leads: "상담 접수함", sites: "현장 일지", jobs: "업체 일감", partners: "업체 할 일", sales: "영업 연락" };
 const ALL_CAN = { leads: true, addLead: true, sites: true, addSite: true, sched: true, ptn: true, sales: false, addSales: false, contractApp: true, quote: true };
@@ -28,8 +28,6 @@ const TODO_TONE: Record<string, Tone> = { urgent: "urgent", normal: "wait", info
 /** 큰 카드 버튼 이름: '열기' 대신 할 일 그대로 */
 const OPEN_LABEL: Record<string, string> = { lead: "상담 열기", quoted: "상담 열기", stale: "상담 열기", late: "완료 처리하기", crew: "팀장 정하기", job: "견적 요청 보기", ptn: "업체에서 보기" };
 const openLabel = (id: string) => OPEN_LABEL[id.split("-")[0]] ?? "열기";
-/** 이름에 이미 '팀장'이 있으면 또 붙이지 않는다 */
-export const crewText = (n: string) => (/팀장$/.test(n) ? n : `${n} 팀장`);
 
 /** 묶음 오른쪽 '전체 보기 ›' (모든 묶음이 같은 모양) */
 function SeeAll({ href, children = "전체 보기" }: { href: string; children?: React.ReactNode }) {

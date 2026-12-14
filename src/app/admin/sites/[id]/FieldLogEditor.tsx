@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import type { FieldLog } from "@/lib/fieldLog";
 import EntryComposer, { KINDS, type NewEntry } from "@/components/fieldlog/EntryComposer";
-import { Chip, Group, Icon, MoreMenu, Notice, Page, PageHead, Row, Sheet, btnBlock, ghost, ghostOnWhite, input as dsInput, label as dsLabel, textarea, type ChipTone, ask, useNotice, NoticeLine } from "../../ds";
+import { SITE_STAGE, siteRange } from "../SitesList";
+import { Chip, crewText, Group, Icon, MoreMenu, Notice, Page, PageHead, Row, Sheet, btnBlock, ghost, ghostOnWhite, input as dsInput, label as dsLabel, textarea, type ChipTone, ask, useNotice, NoticeLine } from "../../ds";
 
-const ST_TEXT: Record<string, string> = { scheduled: "공사 예정", working: "철거 진행 중", done: "공사 완료" };
+const ST_TEXT = SITE_STAGE;
 const ST_CHIP: Record<string, ChipTone> = { scheduled: "warn", working: "accent", done: "neutral" };
 
 function fmt(iso: string): string {
@@ -158,12 +159,12 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
         back={{ href: "/admin/sites", label: "현장" }}
         eyebrow={<span className="flex items-center gap-1.5"><Chip tone={ST_CHIP[log.status]}>{ST_TEXT[log.status]}</Chip>{log.contractNo ? <Chip>계약 {log.contractNo}</Chip> : null}</span>}
         title={log.title}
-        sub={`${log.customer || "고객 미입력"} · ${log.startDate ? `${md(log.startDate)}~${md(log.endDate || log.startDate)}` : "날짜 미정"} · 소식 ${log.entries.length}개`}
+        sub={`${log.customer || "고객 이름 없음"} · ${siteRange(log.startDate, log.endDate)} · 현장 소식 ${log.entries.length}개`}
         right={<MoreMenu items={[
           { label: "고객님 화면 미리 보기", sub: "새 창으로 열려요", onClick: () => window.open(`/site/${log.id}`, "_blank", "noopener") },
           canEdit && { label: "현장 정보 고치기", sub: "이름·날짜·팀장·공사 계획·체크 항목", onClick: () => setInfoOpen(true) },
           { label: "팀장용 링크 새로 만들기", sub: "이전 링크는 못 쓰게 돼요", onClick: () => void regenerateCrew() },
-          { label: "이 현장 일지 삭제", sub: "고객님·팀장 링크도 닫혀요", onClick: () => void removeSite(), danger: true },
+          { label: "이 현장 지우기", sub: "고객님·팀장 링크도 닫혀요", onClick: () => void removeSite(), danger: true },
         ]} />}
       />
 
@@ -175,7 +176,7 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
             <p className="text-[24px] font-bold tabular-nums">{pct}%</p>
           </div>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#f2f4f6]"><div className="h-2 rounded-full bg-[#23392f]" style={{ width: `${pct}%` }} /></div>
-          <p className="mt-2 text-[14px] text-[#6b7684]">{log.crewName ? `${log.crewName} 팀장` : <b className="font-semibold text-[#d22030]">팀장 미정</b>}{log.status !== "done" && log.endDate ? ` · 완료 예정 ${md(log.endDate)}` : ""}</p>
+          <p className="mt-2 text-[14px] text-[#6b7684]">{log.crewName ? crewText(log.crewName) : <b className="font-semibold text-[#d22030]">팀장 미정</b>}{log.status !== "done" && log.endDate ? ` · 완료 예정 ${md(log.endDate)}` : ""}</p>
         </div>
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={shareCustomer} className={ghost}><Icon name="user" size={18} />고객님께 링크</button>
@@ -209,7 +210,7 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
       {log.status !== "done" ? (
         <EntryComposer upload={upload} post={post} />
       ) : (
-        <Notice>공사 완료된 현장이에요. 소식을 더 올리려면 현장 정보에서 상태를 &lsquo;철거 진행 중&rsquo;으로 바꿔요.</Notice>
+        <Notice>공사 완료된 현장이에요. 소식을 더 올리려면 현장 정보에서 상태를 &lsquo;공사 중&rsquo;으로 바꿔요.</Notice>
       )}
 
       <section className="grid gap-2">
@@ -240,10 +241,10 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
         )}
       </section>
 
-      <Group title="현장 정보" aside={canEdit ? <button type="button" onClick={() => setInfoOpen(true)}>고치기</button> : undefined}>
-        <Row title="고객님 호칭" right={<span className="text-[15px] font-medium text-[#4e5968]">{log.customer || "미입력"}</span>} onClick={canEdit ? () => setInfoOpen(true) : undefined} />
-        <Row title="담당 팀장" right={log.crewName ? <span className="text-[15px] font-medium text-[#4e5968]">{log.crewName}</span> : <Chip tone="danger">미정</Chip>} onClick={canEdit ? () => setInfoOpen(true) : undefined} />
-        <Row title="날짜" right={<span className="text-[15px] font-medium text-[#4e5968]">{log.startDate ? `${md(log.startDate)} ~ ${md(log.endDate || log.startDate)}` : "미정"}</span>} onClick={canEdit ? () => setInfoOpen(true) : undefined} />
+      <Group title="현장 정보" footer={canEdit ? "줄을 누르면 고칠 수 있어요." : undefined}>
+        <Row title="고객님 호칭" right={<span className="text-[15px] font-medium text-[#4e5968]">{log.customer || "없음"}</span>} onClick={canEdit ? () => setInfoOpen(true) : undefined} />
+        <Row title="담당 팀장" right={log.crewName ? <span className="text-[15px] font-medium text-[#4e5968]">{log.crewName}</span> : <Chip tone="danger">팀장 미정</Chip>} onClick={canEdit ? () => setInfoOpen(true) : undefined} />
+        <Row title="날짜" right={<span className="text-[15px] font-medium text-[#4e5968]">{siteRange(log.startDate, log.endDate)}</span>} onClick={canEdit ? () => setInfoOpen(true) : undefined} />
         <Row title="공사 계획" right={<span className="text-[15px] font-medium text-[#4e5968]">{(log.plan ?? []).length}일</span>} onClick={canEdit ? () => setInfoOpen(true) : undefined} />
         {log.scope ? <Row title="작업 범위" sub={log.scope} /> : null}
       </Group>
@@ -306,9 +307,9 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
         </details>
         <label className={field} htmlFor="f-status">상태
           <select id="f-status" value={statusTouched ? form.status : log.status} onChange={(e) => { setStatusTouched(true); setForm({ ...form, status: e.target.value as FieldLog["status"] }); }} className={input}>
-            <option value="scheduled">공사 예정</option>
-            <option value="working">철거 진행 중</option>
-            <option value="done">공사 완료</option>
+            <option value="scheduled">착수 전</option>
+            <option value="working">공사 중</option>
+            <option value="done">완료</option>
           </select>
         </label>
         {(statusTouched ? form.status : log.status) === "done" && (<label className={field} htmlFor="f-done">완료일<input id="f-done" type="date" value={form.completedAt} onChange={(e) => setForm({ ...form, completedAt: e.target.value })} className={input} /></label>)}

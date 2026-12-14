@@ -207,10 +207,7 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
       </Group>
 
       {log.status !== "done" ? (
-        <section className="grid gap-2">
-          <h2 className="px-1 text-[15px] font-bold">소식 올리기</h2>
-          <div className="rounded-2xl bg-white p-4"><EntryComposer upload={upload} post={post} /></div>
-        </section>
+        <EntryComposer upload={upload} post={post} />
       ) : (
         <Notice>공사 완료된 현장이에요. 소식을 더 올리려면 현장 정보에서 상태를 &lsquo;철거 진행 중&rsquo;으로 바꿔요.</Notice>
       )}

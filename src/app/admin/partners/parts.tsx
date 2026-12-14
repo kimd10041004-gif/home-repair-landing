@@ -85,7 +85,7 @@ function Row({ k, children }: { k: string; children: React.ReactNode }) {
 
 export function Section({ title, aside, children, id }: { title: string; aside?: React.ReactNode; children: React.ReactNode; id?: string }) {
   return (
-    <section id={id} className="grid gap-2 rounded-xl border border-slate-200 bg-white p-4">
+    <section id={id} className="grid gap-2 rounded-2xl bg-white p-4">
       <div className="flex items-center justify-between gap-2"><h2 className="font-bold">{title}</h2>{aside}</div>
       {children}
     </section>

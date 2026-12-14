@@ -83,8 +83,8 @@ export default function EntryComposer({ upload, post, allowTimeEdit = true }: Pr
   const chip = (on: boolean) => `min-h-11 rounded-lg border px-3 text-sm ${on ? "border-[#23392f] bg-[#23392f] text-white" : "border-slate-300 bg-white"}`;
 
   return (
-    <section className="rounded-xl border border-slate-300 bg-white p-4">
-      <h2 className="text-lg font-bold">소식 올리기</h2>
+    <section className="rounded-2xl bg-white p-4">
+      <h2 className="text-[17px] font-bold text-[#191f28]">소식 올리기</h2>
       <div className="mt-3 flex flex-wrap gap-2">
         {KINDS.map((k) => (
           <button key={k.value} type="button" className={chip(kind === k.value)} onClick={() => { setKind(k.value); if (k.template) setText(k.template); else if (KINDS.some((x) => x.template && x.template === text)) setText(""); }}>{k.label}</button>
@@ -130,7 +130,7 @@ export default function EntryComposer({ upload, post, allowTimeEdit = true }: Pr
         )}
       </div>
       {error && <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">{error}</p>}
-      <button type="button" onClick={submit} disabled={posting || uploading > 0 || (!text.trim() && photos.length === 0)} className="mt-4 min-h-14 w-full rounded-lg bg-[#8b6343] text-lg font-bold text-white disabled:opacity-50">
+      <button type="button" onClick={submit} disabled={posting || uploading > 0 || (!text.trim() && photos.length === 0)} className="mt-4 h-14 w-full rounded-xl bg-[#23392f] text-[17px] font-bold text-white active:opacity-80 disabled:opacity-40">
         {posting ? "올리는 중..." : uploading > 0 ? "사진 다 올라가면 눌러 주세요" : "고객님께 소식 올리기"}
       </button>
     </section>

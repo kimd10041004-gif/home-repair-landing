@@ -32,11 +32,12 @@ export const MORE_GROUPS: MoreGroup[] = [
     ],
   },
   {
-    title: "영업·승인",
-    links: [
-      { href: "/admin/sales", label: "영업 연락", desc: "먼저 연락할 업체·고객사, 통화 기록, 다음 연락일" },
-      { href: "/admin/approvals", label: "승인함", desc: "지급·상담 지우기 요청과 승인" },
-    ],
+    title: "영업",
+    links: [{ href: "/admin/sales", label: "영업 연락", desc: "먼저 연락할 업체·고객사, 통화 기록, 다음 연락일" }],
+  },
+  {
+    title: "요청·승인",
+    links: [{ href: "/admin/approvals", label: "승인함", desc: "업체 지급·상담 지우기를 요청하고 승인해요" }],
   },
   {
     title: "업체",

@@ -73,11 +73,11 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
     const due = d.sales.filter((x) => !x.dnc && x.next_at && x.next_at <= today() && !["won", "refused", "paused"].includes(x.status))
       .map((x) => ({ id: x.id, name: x.name, next_at: x.next_at as string, status: x.status, kind: x.kind }));
     const leads = !can.leads ? [] : (wide("inq.view") ? d.leads : d.leads.slice(0, 2));
-    const sites = !can.sites ? [] : (wide("site.view") ? d.sites : d.sites.slice(0, 2));
+    const sites = !can.sites ? (can.sched ? d.sites.map((x) => ({ ...x, schedOnly: true })) : []) : (wide("site.view") ? d.sites : d.sites.slice(0, 2));
     return json({
       today: today(),
       leads: leads.map((l) => ({ id: l.id, area: l.area, name: l.name, phone: wide("cust.pii") ? l.phone : "", status: l.status, source: l.source ?? "web", createdAt: l.createdAt, updatedAt: l.updatedAt, wantDate: l.wantDate, total: l.quote?.total ?? 0, type: l.quote?.type ?? "", siteId: l.siteId })),
-      sites: sites.map((s) => ({ id: s.id, title: s.title, customer: s.customer, status: s.status, startDate: s.startDate, endDate: s.endDate, completedAt: s.completedAt, crewName: s.crewName ?? "", done: (s.checklist ?? []).filter((c) => c.done).length, total: (s.checklist ?? []).length, plan: s.plan ?? [] })),
+      sites: sites.map((s) => ({ id: s.id, title: s.title, customer: s.customer, status: s.status, startDate: s.startDate, endDate: s.endDate, completedAt: s.completedAt, crewName: s.crewName ?? "", done: (s.checklist ?? []).filter((c) => c.done).length, total: (s.checklist ?? []).length, plan: s.plan ?? [], ...("schedOnly" in s ? { schedOnly: true } : {}) })),
       jobs: can.ptn ? [{ id: "J1", org: "예시 인테리어", status: "requested", title: "예시 상가 원상복구", addr: "예시 강남구", createdAt: new Date().toISOString() }] : [],
       ptn: can.ptn && ac.root ? ptnTodos(d.ptn, []).map((t) => ({ id: t.id, tone: t.tone, title: t.title, detail: t.detail, href: ptnTodoHref(t) })) : [],
       errors: [], sales: can.sales ? due : [], approvals: ac.root || canAt(ac, "pay.approve", { ...home, branch: null }) ? 1 : 0, myRequests: ac.root ? 0 : 1,
@@ -118,13 +118,14 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
     if (parts[1] && method === "POST" && b.action === "link") return json({ ok: true, setupUrl: `${window.location.origin}/admin/setup?t=S예시링크-실제로는-한-번만-보여요` });
   }
   if (parts[0] === "me") return json({ root: true, name: "사장님" });
+  // 휴대폰 알림: 예시에서는 켜진 서버처럼 보이게(실제 구독은 하지 않음)
+  if (parts[0] === "push" && method === "GET") return json({ enabled: true, publicKey: "BDemo", devices: 0 });
   if (parts[0] === "sales") {
     if (!parts[1] && method === "GET") return json({ ok: true, items: d.sales });
     const t = d.sales.find((x) => x.id === parts[1]);
     if (t && method === "GET") return json({ ok: true, item: t, log: t.id === "sDemo00001" ? demoSalesLog() : [] });
   }
   if (parts[0] === "approvals" && !parts[1] && method === "GET") return json({ ok: true, items: demoApprovals(), canApprove: { pay: true, "lead.delete": true } });
-  if (parts[0] === "push" && method === "GET") return json({ publicKey: null, devices: 0 });
   return json({ error: "예시 화면이라 저장되지 않아요." }, 400);
 }
 

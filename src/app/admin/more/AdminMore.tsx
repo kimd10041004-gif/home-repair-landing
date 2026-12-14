@@ -18,7 +18,8 @@ export default function AdminMore({ groups = MORE_GROUPS, root = true, name = "�
       <p className="mt-1 text-sm text-slate-500">{name}{root ? "" : " · 직원 계정"}으로 로그인했어요.</p>
       {groups.map((g) => (
         <section key={g.title} className="mt-6">
-          <h2 className="text-sm font-bold text-slate-500">{g.title}{g.note ? <span className="ml-2 font-normal text-slate-400">{g.note}</span> : null}</h2>
+          <h2 className="text-sm font-bold text-slate-500">{g.title}</h2>
+          {g.note ? <p className="mt-0.5 text-[13px] leading-snug text-slate-400">{g.note}</p> : null}
           <ul className="mt-2 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
             {g.links.map((l) => {
               const inner = (

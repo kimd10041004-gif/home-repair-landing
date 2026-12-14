@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { actorOf } from "@/lib/actor";
 import { canSeeLead, maskLead } from "@/lib/leadAccess";
-import { canSeeSite, maskSite } from "@/lib/siteAccess";
+import { canSeeSite, maskSite, siteCtx } from "@/lib/siteAccess";
 import { appRoleOf, canAt, DEFAULT_BRANCH, DEFAULT_COMPANY, hasAny } from "@/lib/orgShared";
 import { orgRpc } from "@/lib/orgApi";
 import { actorArg } from "@/lib/actor";
@@ -22,6 +22,7 @@ export async function GET(req: NextRequest) {
   const seeSites = hasAny(a, "site.view");
   const seePtn = canAt(a, "ptn.view", { company: DEFAULT_COMPANY, branch: null, team: null, owner: null });
   const seeSales = hasAny(a, "sales.view");
+  const seeSched = hasAny(a, "sched.view");
   const home = { company: DEFAULT_COMPANY, branch: DEFAULT_BRANCH, team: null, owner: null };
   const errors: string[] = [];
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
@@ -31,7 +32,10 @@ export async function GET(req: NextRequest) {
       errors.push("leads");
       return [];
     }),
-    (seeSites ? listFieldLogs() : Promise.resolve([])).then((all) => all.filter((l) => canSeeSite(a, l)).map((l) => maskSite(a, l))).catch((e) => {
+    // 현장 일지 권한이 없어도 일정 권한이 있으면 오늘·내일 일정에는 보여 준다(상담 직원이 방문 날짜를 잡을 때)
+    (seeSites || seeSched ? listFieldLogs() : Promise.resolve([])).then((all) => all
+      .filter((l) => canSeeSite(a, l) || canAt(a, "sched.view", siteCtx(l)))
+      .map((l) => ({ ...maskSite(a, l), schedOnly: !canSeeSite(a, l) }))).catch((e) => {
       console.error("[api/admin/today] sites", e);
       errors.push("sites");
       return [];
@@ -97,6 +101,7 @@ export async function GET(req: NextRequest) {
       done: (s.checklist ?? []).filter((c) => c.done).length,
       total: (s.checklist ?? []).length,
       plan: s.plan ?? [],
+      ...(s.schedOnly ? { schedOnly: true } : {}),
     })),
     jobs,
     ptn,
@@ -105,7 +110,7 @@ export async function GET(req: NextRequest) {
       root: a.root,
       name: a.name,
       can: {
-        leads: seeLeads, addLead: hasAny(a, "inq.edit"), sites: seeSites, addSite: canAt(a, "site.edit", { ...home }), sched: hasAny(a, "sched.view"),
+        leads: seeLeads, addLead: hasAny(a, "inq.edit"), sites: seeSites, addSite: canAt(a, "site.edit", { ...home }), sched: seeSched,
         ptn: seePtn, sales: seeSales, addSales: hasAny(a, "sales.edit"), contractApp: a.root || appRoleOf(a) !== null, quote: a.root || appRoleOf(a) === "manager",
       },
     },

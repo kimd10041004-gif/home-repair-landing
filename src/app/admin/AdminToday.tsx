@@ -163,7 +163,9 @@ export default function AdminToday() {
           <h2 id="site-h" className="text-sm font-bold text-slate-500">오늘·내일 현장</h2>
           {can.sched && <Link href="/admin/schedule" className="text-sm font-semibold text-[#23392f]">2주 일정 ›</Link>}
         </div>
-        {[
+        {todaySites.length === 0 && tomorrowSites.length === 0 ? (
+          <p className="mt-2 rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-500">오늘·내일 잡힌 현장이 없어요.</p>
+        ) : [
           { day: data.today, rows: todaySites, label: "오늘" },
           { day: tomorrow, rows: tomorrowSites, label: "내일" },
         ].map(({ day, rows, label }) => (
@@ -173,17 +175,23 @@ export default function AdminToday() {
               <p className="mt-1 text-sm text-slate-500">일정 없음</p>
             ) : (
               <ul className="mt-1 divide-y divide-slate-100">
-                {rows.map(({ s, text }) => (
-                  <li key={s.id}>
-                    <Link href={`/admin/sites/${s.id}`} className="flex items-center gap-3 py-2">
+                {rows.map(({ s, text }) => {
+                  const body = (
+                    <>
                       <span className="min-w-0 flex-1">
                         <b className="block truncate text-sm">{s.title}</b>
                         <span className="text-xs text-slate-500">{text}</span>
                       </span>
                       <span className={`shrink-0 text-xs font-semibold ${s.crewName ? "text-slate-600" : "text-[#c2410c]"}`}>{s.crewName ? `${s.crewName} 팀장` : "팀장 미정"}</span>
-                    </Link>
-                  </li>
-                ))}
+                    </>
+                  );
+                  return (
+                    <li key={s.id}>
+                      {s.schedOnly ? <div className="flex items-center gap-3 py-2">{body}</div>
+                        : <Link href={`/admin/sites/${s.id}`} className="flex items-center gap-3 py-2">{body}</Link>}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
@@ -200,7 +208,7 @@ export default function AdminToday() {
           {can.contractApp && <a href={CONTRACT_APP.home} target="_blank" rel="noopener noreferrer" className="flex min-h-14 items-center justify-center rounded-xl border border-slate-300 bg-white px-2 text-center font-semibold">계약서 앱 ↗</a>}
           {!me.root && <Link href="/admin/account" className="flex min-h-14 items-center justify-center rounded-xl border border-slate-300 bg-white px-2 text-center font-semibold">내 계정</Link>}
         </div>
-        {can.contractApp && <p className="mt-2 text-xs leading-5 text-slate-500">견적서·계약서·인건비는 계약서 앱에 있어요. 직원은 같은 아이디·비밀번호로 들어가요.</p>}
+        {can.contractApp && <p className="mt-2 text-xs leading-5 text-slate-500">{me.root ? "견적서·계약서·인건비는 계약서 앱에 있어요. 직원은 관리 화면과 같은 아이디·비밀번호로 들어가요." : "계약서 앱도 이 아이디·비밀번호로 들어가요."}</p>}
       </section>
     </div>
   );

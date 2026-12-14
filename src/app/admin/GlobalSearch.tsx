@@ -69,7 +69,7 @@ export default function GlobalSearch({ open, onClose, menus }: { open: boolean; 
     const menuRows: Hit[] = menus
       .filter((m) => !k || norm(`${m.label}${m.desc ?? ""}`).includes(k))
       .map((m) => ({ key: `m-${m.href}-${m.label}`, label: m.label, sub: m.desc ?? "", href: m.href, external: m.external, section: m.external ? "contract" : sectionOf(m.href) }));
-    if (menuRows.length) out.push({ title: "메뉴", rows: k ? menuRows : menuRows.slice(0, 12) });
+    if (menuRows.length) out.push({ title: "메뉴", rows: menuRows });
     if (!k || !data) return out;
     const pick = (title: string, list: Rec[], f: (r: Rec) => Hit | null) => {
       const rows = list.map(f).filter((x): x is Hit => Boolean(x));

@@ -146,8 +146,8 @@ export default function AdminToday() {
         : rest.length > 0 && (
           <Group icon="today" title="지금 할 일" aside={<span className="tabular-nums text-[#8b95a1]">{rest.length}건 더</span>}>
             {rest.map((t) => (
-              <Row key={t.id} tone={TODO_TONE[t.tone]} title={t.title} sub={t.detail} href={t.action ? undefined : t.href}
-                action={t.action ? <span className="flex items-center gap-2"><Link href={t.href} className={`${smallBtn} bg-[#f2f4f6] text-[#191f28]`}>열기</Link><a href={t.action.href} className={smallBtn}>{t.action.label}</a></span> : undefined} />
+              <Row key={t.id} tone={TODO_TONE[t.tone]} title={t.title} sub={t.detail} href={t.href}
+                action={t.action ? <a href={t.action.href} className={smallBtn}><Icon name="phone" size={16} />{t.action.label}</a> : undefined} />
             ))}
           </Group>
         ))}

@@ -275,7 +275,7 @@ export default function PartnersAdmin({ base = "/admin" }: { base?: string }) {
   }
 
   return (
-    <main className="mx-auto grid max-w-2xl gap-5 px-4 pb-32 pt-5">
+    <div className="mx-auto grid max-w-2xl gap-5 px-4 pb-32 pt-5">
       <PageHead section="partners" title="업체" sub={list ? `할 일 ${todoCount}건 · 업체 ${real.length}곳` : undefined} />
       {err && <p className="rounded-2xl bg-[#fff4e0] p-4 text-[15px] text-[#a35c00]">{err}</p>}
       {needConnect && <ConnectCard onDone={reload} />}
@@ -296,6 +296,6 @@ export default function PartnersAdmin({ base = "/admin" }: { base?: string }) {
         </>
       )}
       <Sheet open={!!sheet} title={sheetTitle} onClose={close}>{sheetBody}</Sheet>
-    </main>
+    </div>
   );
 }

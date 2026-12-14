@@ -57,13 +57,13 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
     if (next) setSheet(next);
   }, [p, sp, myJobs]);
 
-  if (!list) return <main className="mx-auto max-w-2xl px-4 pt-5 text-[15px] text-[#6b7684]">불러오는 중…</main>;
+  if (!list) return <div className="mx-auto max-w-2xl px-4 pt-5 text-[15px] text-[#6b7684]">불러오는 중…</div>;
   if (!p) return (
-    <main className="mx-auto grid max-w-2xl gap-4 px-4 pb-32 pt-5">
+    <div className="mx-auto grid max-w-2xl gap-4 px-4 pb-32 pt-5">
       <PageHead section="partners" title="업체" back={{ href: `${base}/partners?tab=list`, label: "업체" }} />
       {err && <p className="rounded-2xl bg-[#fff4e0] p-4 text-[15px] text-[#a35c00]">{err}</p>}
       {needConnect ? <ConnectCard onDone={reload} /> : !err && <p className="text-[15px] text-[#4e5968]">업체를 찾을 수 없어요. 지워졌거나 주소가 잘못됐어요.</p>}
-    </main>
+    </div>
   );
 
   const portal = PORTAL_KINDS.includes(p.kind);
@@ -146,7 +146,7 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
   }
 
   return (
-    <main className="mx-auto grid max-w-2xl gap-6 px-4 pb-32 pt-3">
+    <div className="mx-auto grid max-w-2xl gap-6 px-4 pb-32 pt-3">
       <PageHead section="partners"
         back={{ href: `${base}/partners`, label: "업체" }}
         title={p.name}
@@ -191,6 +191,6 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
       </Group>
 
       <Sheet open={!!sheet} title={title} onClose={close}>{body}</Sheet>
-    </main>
+    </div>
   );
 }

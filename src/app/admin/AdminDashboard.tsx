@@ -69,7 +69,7 @@ export default function AdminDashboard({ initialData }: { initialData: SiteData 
   }
 
   return (
-    <div className="mx-auto grid max-w-2xl gap-6 px-4 pb-52 pt-5 text-[#191f28] md:max-w-4xl md:pb-32">
+    <div className="mx-auto grid max-w-2xl gap-6 px-4 pb-52 pt-5 text-[#191f28] md:max-w-4xl md:pb-32 [&>*]:min-w-0">
       <PageHead section="site" title="홈페이지 내용" sub="홈페이지에 보이는 사진·가격·문구·자주 묻는 질문을 고쳐요. 저장하면 곧 반영돼요." />
       <div className="sticky top-[57px] z-30 -mx-4 bg-[#f2f4f6]/95 px-4 py-2 backdrop-blur">
         <Segmented label="편집할 내용" value={tab} onChange={setTab} items={[{ key: "photos", label: "사진" }, { key: "pricing", label: "서비스·가격" }, { key: "copy", label: "문구" }, { key: "faq", label: "질문" }]} />
@@ -160,7 +160,7 @@ function PhotosTab({
   return (
     <div className="flex flex-col gap-10">
       <section>
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-[17px] font-bold text-[#191f28]">작업 예시 사진</h2>
           <button
             type="button"
@@ -173,15 +173,15 @@ function PhotosTab({
         <div className="mt-4 flex flex-col gap-4">
           {workCases.map((c, i) => (
             <div key={c.id} className="rounded-2xl bg-white p-4">
-              <div className="flex items-start gap-4">
-                <div className="w-40 shrink-0">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
+                <div className="w-full sm:w-40 sm:shrink-0">
                   <PhotoUploadButton
                     currentUrl={c.photoUrl || undefined}
                     onUploaded={(url) => updateWorkCase(c.id, { photoUrl: url })}
                     label="사진 선택"
                   />
                 </div>
-                <div className="flex-1 flex flex-col gap-2">
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
                   <div className="flex gap-2">
                     <select
                       value={c.category}
@@ -244,7 +244,7 @@ function PhotosTab({
                     />
                   )}
                 </div>
-                <div className="flex shrink-0 flex-col gap-1">
+                <div className="flex shrink-0 flex-row gap-2 sm:flex-col sm:gap-1">
                   <button
                     type="button"
                     onClick={() => moveWorkCase(c.id, -1)}
@@ -277,7 +277,7 @@ function PhotosTab({
       </section>
 
       <section>
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-[17px] font-bold text-[#191f28]">회사소개 사진</h2>
           <button
             type="button"
@@ -384,7 +384,7 @@ function PricingTab({
   return (
     <div className="flex flex-col gap-10">
       <section>
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-[17px] font-bold text-[#191f28]">생활 집수리 서비스 항목</h2>
           <button
             type="button"
@@ -397,15 +397,15 @@ function PricingTab({
         <div className="mt-4 flex flex-col gap-4">
           {repairCategories.map((c, i) => (
             <div key={c.id} className="rounded-2xl bg-white p-4">
-              <div className="flex items-start gap-4">
-                <div className="w-32 shrink-0">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
+                <div className="w-full sm:w-32 sm:shrink-0">
                   <PhotoUploadButton
                     currentUrl={c.imageUrl || undefined}
                     onUploaded={(url) => updateCategory(c.id, { imageUrl: url })}
                     label="사진 선택"
                   />
                 </div>
-                <div className="flex flex-1 flex-col gap-2">
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
                   <input
                     value={c.title}
                     onChange={(e) => updateCategory(c.id, { title: e.target.value })}
@@ -432,7 +432,7 @@ function PricingTab({
                     className="min-h-11 rounded-xl border border-[#e5e8eb] bg-white px-3 text-[15px] text-[#191f28] outline-none focus:border-[#23392f]"
                   />
                 </div>
-                <div className="flex shrink-0 flex-col gap-1">
+                <div className="flex shrink-0 flex-row gap-2 sm:flex-col sm:gap-1">
                   <button
                     type="button"
                     onClick={() => moveCategory(c.id, -1)}
@@ -694,7 +694,7 @@ function FaqTab({
         const categoryFaqs = data.faqs.filter((f) => f.category === category).sort((a, b) => a.order - b.order);
         return (
           <section key={category}>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-[17px] font-bold text-[#191f28]">{label} FAQ</h2>
               <button
                 type="button"
@@ -707,8 +707,8 @@ function FaqTab({
             <div className="mt-4 flex flex-col gap-3">
               {categoryFaqs.map((f, i) => (
                 <div key={f.id} className="rounded-2xl bg-white p-4">
-                  <div className="flex items-start gap-3">
-                    <div className="flex flex-1 flex-col gap-2">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+                    <div className="flex min-w-0 flex-1 flex-col gap-2">
                       <input
                         value={f.question}
                         onChange={(e) => updateFaq(f.id, { question: e.target.value })}
@@ -723,7 +723,7 @@ function FaqTab({
                         className="rounded-xl border border-[#e5e8eb] bg-white px-3 py-2.5 text-[15px] text-[#191f28] outline-none focus:border-[#23392f]"
                       />
                     </div>
-                    <div className="flex shrink-0 flex-col gap-1">
+                    <div className="flex shrink-0 flex-row gap-2 sm:flex-col sm:gap-1">
                       <button
                         type="button"
                         onClick={() => moveFaq(category, f.id, -1)}

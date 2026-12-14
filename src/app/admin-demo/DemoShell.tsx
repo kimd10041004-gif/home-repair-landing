@@ -51,7 +51,7 @@ let db: Db | null = null;
 const DEMO_AS: { key: string; label: string; role: string | null; name: string; team: string | null; person?: string }[] = [
   { key: "", label: "사장님", role: null, name: "사장님", team: null },
   { key: "manager", label: "실장", role: "r-manager", name: "김예시", team: null },
-  { key: "inbound", label: "상담", role: "r-inbound", name: "박예시", team: null },
+  { key: "inbound", label: "상담", role: "r-inbound", name: "박예시", team: "tm-cs" },
   { key: "outbound", label: "영업", role: "r-outbound", name: "정예시", team: null },
   { key: "leader", label: "팀장", role: "r-leader", name: "이예시", team: "tm-field1", person: "pDemoLee01" },
 ];
@@ -184,7 +184,24 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
     }
     if (parts[1] === "people") return json({ me: demoActor().id, people: d.org.people.filter((p) => p.status === "active").map((p) => ({ id: p.id, name: p.name })), teams: d.org.teams.map((t) => ({ id: t.id, name: t.name })) });
     if (!parts[1] && method === "GET") return json(d.org);
+    // 직원 고치기(소속·역할 옮기기): 실제 oa_person_save처럼 그 회사 소속을 새 자리로 바꾼다(예시라 메모리에서만)
+    if (!parts[1] && method === "POST" && typeof b.id === "string" && b.id) {
+      const p = d.org.people.find((x) => x.id === b.id);
+      if (!p || p.root) return json({ error: "이 일을 할 권한이 없어요." }, 403);
+      const mem = { id: Date.now(), company: String(b.company), branch: b.branch ? String(b.branch) : null, team: b.team ? String(b.team) : null, role: String(b.role), since: new Date().toISOString() };
+      p.members = [...p.members.filter((m) => m.company !== mem.company), mem];
+      return json({ ok: true, id: p.id });
+    }
     if (!parts[1] && method === "POST") return json({ ok: true, id: "pDemoAdded", setupUrl: `${window.location.origin}/admin/setup?t=S예시링크-실제로는-한-번만-보여요` }, 201);
+    if (parts[1] === "units" && method === "POST") {
+      const x = (b.data ?? {}) as Record<string, string>;
+      const now = new Date().toISOString();
+      const st = (x.status || "active") as "active" | "off" | "closed";
+      if (b.kind === "company") { const c = d.org.companies.find((y) => y.id === x.id); if (c) Object.assign(c, { name: x.name, status: st }); else d.org.companies.push({ id: x.id, name: x.name, kind: (x.type || "franchise") as "franchise", parent_id: "dada-hq", status: st, created_at: now }); }
+      if (b.kind === "branch") { const c = d.org.branches.find((y) => y.id === x.id); if (c) Object.assign(c, { name: x.name, region: x.region ?? "", status: st }); else d.org.branches.push({ id: x.id, company_id: x.company, name: x.name, region: x.region ?? "", status: st, created_at: now }); }
+      if (b.kind === "team") { const c = d.org.teams.find((y) => y.id === x.id); if (c) Object.assign(c, { name: x.name, branch_id: x.branch || null, status: st }); else d.org.teams.push({ id: x.id, company_id: x.company, branch_id: x.branch || null, name: x.name, status: st, created_at: now }); }
+      return json({ ok: true });
+    }
     if (parts[1] && method === "POST" && b.action === "link") return json({ ok: true, setupUrl: `${window.location.origin}/admin/setup?t=S예시링크-실제로는-한-번만-보여요` });
   }
   if (parts[0] === "site-data" && method === "PUT") return json(b);

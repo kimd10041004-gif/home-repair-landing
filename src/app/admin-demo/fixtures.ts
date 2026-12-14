@@ -114,7 +114,8 @@ export function demoOrg(): OrgData {
       { id: "dada", name: "다다철거", kind: "direct", parent_id: "dada-hq", status: "active", created_at: at(9000) },
     ],
     branches: [{ id: "dada-main", company_id: "dada", name: "본점", region: "", status: "active", created_at: at(9000) }],
-    teams: [{ id: "tm-field1", company_id: "dada", branch_id: "dada-main", name: "현장 1팀", status: "active", created_at: at(3000) }],
+    teams: [{ id: "tm-field1", company_id: "dada", branch_id: "dada-main", name: "현장 1팀", status: "active", created_at: at(3000) },
+      { id: "tm-cs", company_id: "dada", branch_id: "dada-main", name: "상담팀", status: "active", created_at: at(2500) }],
     roles: [
       role("r-owner", "사장", "그 회사의 모든 일. 고칠 수 없는 역할이에요.", ALL, 1, true),
       role("r-manager", "실장", "운영 전반. 돈이 나가는 일과 직원 권한은 사장님 승인.", { "inq.view": "company", "inq.edit": "company", "inq.approve": "company", "sales.view": "company", "sales.edit": "company", "quote.view": "company", "quote.edit": "company", "contract.view": "company", "contract.edit": "company", "site.view": "company", "site.edit": "company", "sched.view": "company", "sched.edit": "company", "ptn.view": "company", "ptn.edit": "company", "settle.view": "company", "settle.edit": "company", "pay.view": "company", "pay.edit": "company", "money.view": "company", "cust.pii": "company", "staff.view": "company", "web.view": "company", "web.edit": "company", "org.view": "company" }, 10),
@@ -127,11 +128,11 @@ export function demoOrg(): OrgData {
     people: [
       { id: "p-root", login: null, name: "사장님", phone: "", status: "active", root: true, hasPass: true, setupOpen: false, setupExp: null, locked: false, lastLogin: null, createdAt: at(9000), members: [] },
       { id: "pDemoKim01", login: "kim", name: "김예시", phone: "01000000001", status: "active", root: false, hasPass: true, setupOpen: false, setupExp: null, locked: false, lastLogin: at(40), createdAt: at(5000), members: [{ id: 1, company: "dada", branch: "dada-main", team: null, role: "r-manager", since: at(5000) }] },
-      { id: "pDemoPark1", login: "park", name: "박예시", phone: "01000000002", status: "active", root: false, hasPass: true, setupOpen: false, setupExp: null, locked: false, lastLogin: at(5), createdAt: at(4000), members: [{ id: 2, company: "dada", branch: "dada-main", team: null, role: "r-inbound", since: at(4000) }] },
+      { id: "pDemoPark1", login: "park", name: "박예시", phone: "01000000002", status: "active", root: false, hasPass: true, setupOpen: false, setupExp: null, locked: false, lastLogin: at(5), createdAt: at(4000), members: [{ id: 2, company: "dada", branch: "dada-main", team: "tm-cs", role: "r-inbound", since: at(4000) }] },
       { id: "pDemoLee01", login: "lee", name: "이예시", phone: "01000000003", status: "active", root: false, hasPass: true, setupOpen: false, setupExp: null, locked: false, lastLogin: at(200), createdAt: at(3000), members: [{ id: 3, company: "dada", branch: "dada-main", team: "tm-field1", role: "r-leader", since: at(3000) }] },
       { id: "pDemoChoi1", login: "choi", name: "최예시", phone: "01000000005", status: "active", root: false, hasPass: true, setupOpen: false, setupExp: null, locked: false, lastLogin: at(900), createdAt: at(600), members: [{ id: 5, company: "dada", branch: "dada-main", team: "tm-field1", role: "r-leader", since: at(600) }] },
       { id: "pDemoNew01", login: "jung", name: "정예시", phone: "01000000004", status: "active", root: false, hasPass: true, setupOpen: false, setupExp: null, locked: false, lastLogin: at(60), createdAt: at(2000), members: [{ id: 4, company: "dada", branch: "dada-main", team: null, role: "r-outbound", since: at(2000) }] },
-      { id: "pDemoHan01", login: "han", name: "한예시", phone: "", status: "invited", root: false, hasPass: false, setupOpen: true, setupExp: at(-3000), locked: false, lastLogin: null, createdAt: at(30), members: [{ id: 6, company: "dada", branch: "dada-main", team: null, role: "r-inbound", since: at(30) }] },
+      { id: "pDemoHan01", login: "han", name: "한예시", phone: "", status: "invited", root: false, hasPass: false, setupOpen: true, setupExp: at(-3000), locked: false, lastLogin: null, createdAt: at(30), members: [{ id: 6, company: "dada", branch: "dada-main", team: "tm-cs", role: "r-inbound", since: at(30) }] },
     ],
     perm_keys: PERM_KEYS,
   };

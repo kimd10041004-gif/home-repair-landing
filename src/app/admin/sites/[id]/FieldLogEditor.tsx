@@ -43,6 +43,18 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
       .then((d) => setTeams(Array.isArray(d?.teams) ? d.teams : []))
       .catch(() => setTeams([]));
   }, [canTeam]);
+  // 담당 팀장 고르기: 계약서 앱 인원표 이름(볼 수 있는 사람만). 못 불러오면 직접 적기만
+  const [crewNames, setCrewNames] = useState<string[]>([]);
+  useEffect(() => {
+    if (!canTeam) return;
+    fetch("/api/admin/staff/app", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const rows = (Array.isArray(d?.roster) ? d.roster : []) as { name?: string; role?: string }[];
+        setCrewNames(rows.filter((x) => x.name).sort((a, b) => Number(b.role === "leader") - Number(a.role === "leader")).map((x) => x.name as string).slice(0, 12));
+      })
+      .catch(() => setCrewNames([]));
+  }, [canTeam]);
   const [form, setForm] = useState({ team: initial.team ?? "", title: initial.title, customer: initial.customer, scope: initial.scope, startDate: initial.startDate, endDate: initial.endDate, status: initial.status, completedAt: initial.completedAt, plan: initial.plan ?? [], crewName: initial.crewName ?? "", checklist: (initial.checklist ?? []).map((c) => ({ id: c.id, label: c.label })) });
   const [lastPosted, setLastPosted] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -252,6 +264,10 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
           <button type="button" onClick={shareCustomer} className={ghost}><Icon name="user" size={18} />고객님께 링크</button>
           {!leaderView && <button type="button" onClick={shareCrew} className={ghost}><Icon name="sites" size={18} />팀장에게 링크</button>}
         </div>
+        {lead?.phone && (
+          <button type="button" onClick={() => { window.location.href = `sms:${lead.phone.replace(/[^0-9+]/g, "")}?body=${encodeURIComponent(`[다다철거] ${form.customer ? `${form.customer}, ` : ""}${form.title} 현장 일지입니다. 공사 소식과 사진을 이 링크에서 보실 수 있어요.\n${window.location.origin}/site/${log.id}`)}`; }}
+            className="-mt-1 text-center text-[14px] font-semibold text-[#0e7a3e] active:underline">고객님 번호로 바로 문자 보내기</button>
+        )}
         {!leaderView && <p className="-mt-2 text-[12px] leading-5 text-[#8b95a1]">팀장용 링크로는 이 현장에 소식·사진만 올릴 수 있고, 금액·다른 현장·관리자 화면은 못 봐요.</p>}
       </div>
 
@@ -305,6 +321,14 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
           <label className={field} htmlFor="f-crew">담당 팀장 (선택)
             <input id="f-crew" value={form.crewName} onChange={(e) => setForm({ ...form, crewName: e.target.value })} placeholder="예: 박기사" className={input} />
           </label>
+        )}
+        {!leaderView && crewNames.length > 0 && (
+          <div className="-mt-2 flex flex-wrap gap-1.5" aria-label="계약서 앱 팀장 이름에서 고르기">
+            {crewNames.map((n) => (
+              <button key={n} type="button" onClick={() => setForm({ ...form, crewName: n })}
+                className={`inline-flex h-9 items-center rounded-full px-3 text-[14px] font-semibold ${form.crewName === n ? "bg-[#23392f] text-white" : "bg-white text-[#4e5968] ring-1 ring-[#e5e8eb]"}`}>{n}</button>
+            ))}
+          </div>
         )}
         <label className={field} htmlFor="f-scope">작업 범위 (완료 확인서에 들어가요)
           <textarea id="f-scope" value={form.scope} onChange={(e) => setForm({ ...form, scope: e.target.value })} rows={3} placeholder="예: 거실·주방·욕실 2칸 철거, 공용부 보양, 폐기물 반출" className={textarea} />

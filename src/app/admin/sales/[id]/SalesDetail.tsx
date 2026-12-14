@@ -95,7 +95,7 @@ export default function SalesDetail({ id, base = "/admin" }: { id: string; base?
         <NextCard title="연락 거절" text="다시 연락하지 말라고 한 곳이에요. 연락 목록에서 빠져 있어요." tone="none" />
       ) : t.status === "won" ? (
         <NextCard title="거래 시작" text={t.partner_id ? "업체 명부에 넣었어요." : "업체 명부에 넣으면 현장 요청·정산까지 이어져요."} tone="done"
-          action={!t.partner_id ? <Link href={`${base}/partners`} className={btnBlock}>업체 명부 열기</Link> : undefined} />
+          action={!t.partner_id ? <Link href={`${base}/partners?add=1&name=${encodeURIComponent(t.name)}`} className={btnBlock}>업체로 등록하기</Link> : undefined} />
       ) : (
         <NextCard title={`다음 연락 · ${d.text}`} tone={d.tone} text={log[0] ? `지난번: ${CHANNEL_LABEL[log[0].channel]} · ${RESULT_LABEL[log[0].result]}${log[0].memo ? ` · ${log[0].memo}` : ""}` : "아직 연락 전이에요."}
           action={t.canEdit ? <button type="button" className={canCall ? `${ghost} w-full` : btnBlock} onClick={() => setSheet("touch")}>연락 결과 남기기</button> : undefined} />

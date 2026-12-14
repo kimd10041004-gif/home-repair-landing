@@ -53,11 +53,14 @@ function fetchLeads(): Promise<{ ok: boolean; data: unknown }> {
 
 
 /** 셀인해·당근·전화로 받은 문의를 직접 넣는 칸 */
-function ManualForm({ onDone, onCancel }: { onDone: (id: string) => void; onCancel: () => void }) {
+function ManualForm({ onDone, onCancel, existing = [], base = "/admin" }: { onDone: (id: string) => void; onCancel: () => void; existing?: Lead[]; base?: string }) {
   const [f, setF] = useState({ source: "" as LeadSource | "", name: "", phone: "", area: "", wantDate: "", memo: "", called: true });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const set = (k: keyof typeof f, v: string | boolean) => setF((p) => ({ ...p, [k]: v }));
+  // 같은 번호로 이미 들어온 상담(내가 볼 수 있는 것 중). 두 번 넣지 않게 알려만 준다
+  const digitsOf = (v: string) => v.replace(/[^0-9]/g, "");
+  const dup = digitsOf(f.phone).length >= 10 ? existing.filter((l) => digitsOf(l.phone) === digitsOf(f.phone)) : [];
   async function submit() {
     setBusy(true);
     setErr(null);
@@ -97,6 +100,13 @@ function ManualForm({ onDone, onCancel }: { onDone: (id: string) => void; onCanc
           <input type="tel" value={f.phone} aria-invalid={!phoneOk(f.phone)} onChange={(e) => set("phone", fmtPhone(e.target.value))} inputMode="tel" autoComplete="off" placeholder="010-0000-0000" className={dsInput} />
         </label>
       </div>
+      {dup.length > 0 && (
+        <div className="rounded-xl bg-[#fff8e6] p-3 text-[14px] leading-relaxed text-[#8a5a00]" role="status">
+          같은 번호로 받은 상담이 {dup.length}건 있어요.{" "}
+          {dup.slice(0, 2).map((l) => <a key={l.id} href={`${base}/leads/${l.id}`} className="font-semibold underline underline-offset-2">{l.area} ({LEAD_STAGE_LABEL[l.status] ?? l.status})</a>).reduce<React.ReactNode[]>((acc, el, i) => (i ? [...acc, ", ", el] : [el]), [])}
+          <span className="block text-[13px]">같은 손님이면 새로 넣지 말고 그 상담에 이어서 적어 주세요.</span>
+        </div>
+      )}
       <label className={dsLabel}>희망 날짜
         <input type="date" value={f.wantDate} onChange={(e) => set("wantDate", e.target.value)} className={dsInput} />
       </label>
@@ -178,7 +188,7 @@ export default function LeadsInbox({ base = "/admin" }: { base?: string }) {
       />
 
       <Sheet open={adding} title="새 상담 넣기" onClose={() => setAdding(false)}>
-        <ManualForm onCancel={() => setAdding(false)} onDone={(id) => router.push(`${base}/leads/${id}`)} />
+        <ManualForm existing={leads ?? []} base={base} onCancel={() => setAdding(false)} onDone={(id) => router.push(`${base}/leads/${id}`)} />
       </Sheet>
 
       <ListLayout side={<>
@@ -193,7 +203,7 @@ export default function LeadsInbox({ base = "/admin" }: { base?: string }) {
 
       {error && <Notice tone="danger">{error}</Notice>}
       {!leads && !error && <Skeleton rows={5} />}
-      {leads && shown.length === 0 && <Empty title={query ? "찾는 상담이 없어요" : "해당하는 상담이 없어요"} text={query ? "다른 말로 찾아보세요" : undefined} />}
+      {leads && shown.length === 0 && <Empty title={query ? "찾는 상담이 없어요" : leads.length === 0 ? "보이는 상담이 아직 없어요" : "해당하는 상담이 없어요"} text={query ? "다른 말로 찾아보세요" : leads.length === 0 ? "전화·당근으로 받은 문의는 '새 상담'으로 넣어 주세요. 맡은 상담만 보는 역할이면 배정받은 상담만 떠요." : undefined} />}
       {shown.length > 0 && (
         <Group footer="개인정보 보관: 상담이 끝난 신청은 마지막 변경일부터 1년이 지나면 자동으로 지워져요.">
           {shown.map((l) => {

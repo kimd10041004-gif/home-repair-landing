@@ -66,7 +66,7 @@ function FoundForm({ co, jobs, amount, partners, onSaved }: { co: string; jobs: 
   );
 }
 
-type SheetState = { kind: "job"; job: Job } | { kind: "found"; co: string } | { kind: "approve"; p: PtnPartner } | { kind: "month"; p: PtnPartner; month: string } | { kind: "add" } | { kind: "selfjoin" } | null;
+type SheetState = { kind: "job"; job: Job } | { kind: "found"; co: string } | { kind: "approve"; p: PtnPartner } | { kind: "month"; p: PtnPartner; month: string } | { kind: "add"; name?: string } | { kind: "selfjoin" } | null;
 
 function TodoTab({ list, jobs, base, open }: { list: PtnList; jobs: Job[]; base: string; open: (s: SheetState) => void }) {
   const todos = ptnTodos(list, jobs);
@@ -240,7 +240,9 @@ export default function PartnersAdmin({ base = "/admin" }: { base?: string }) {
   const { list, jobs, err, needConnect, load } = usePartners();
   const router = useRouter();
   const [tab, setTab] = useTab();
-  const [sheet, setSheet] = useState<SheetState>(null);
+  const sp = useSearchParams();
+  // 영업 화면 '업체로 등록'에서 오면 이름을 채운 등록 시트를 바로 연다 (?add=1&name=…)
+  const [sheet, setSheet] = useState<SheetState>(() => (sp.get("add") === "1" ? { kind: "add", name: (sp.get("name") ?? "").slice(0, 60) } : null));
   const [msg, setMsg] = useState("");
   const close = () => setSheet(null);
   const reload = () => void load();
@@ -275,7 +277,7 @@ export default function PartnersAdmin({ base = "/admin" }: { base?: string }) {
       </div>
     );
   } else if (sheet?.kind === "month") { const p = live(sheet.p); sheetTitle = `${p.name} · ${monthLabel(sheet.month)} 정산`; sheetBody = <MonthSheetBody p={p} month={sheet.month} onDone={reload} />; }
-  else if (sheet?.kind === "add") { sheetTitle = "새 업체 등록"; sheetBody = <AddPartner kind="jobgiver" onClose={close} onSaved={(_, id) => { close(); reload(); router.push(`${base}/partners/${id}`); }} />; }
+  else if (sheet?.kind === "add") { sheetTitle = "새 업체 등록"; sheetBody = <AddPartner kind="jobgiver" name={sheet.name ?? ""} onClose={close} onSaved={(_, id) => { close(); reload(); router.push(`${base}/partners/${id}`); }} />; }
   else if (sheet?.kind === "selfjoin") {
     sheetTitle = "직접 가입 신청 주소";
     sheetBody = (

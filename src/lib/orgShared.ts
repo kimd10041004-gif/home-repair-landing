@@ -272,10 +272,10 @@ export function contractAppRole(perms: Perms): AppRole {
   if (perms["site.view"] || perms["site.edit"] || perms["contract.view"]) return "leader";
   return null;
 }
-export const APP_ROLE_TEXT: Record<"manager" | "leader" | "none", { title: string; sub: string }> = {
-  manager: { title: "실장으로 들어가요", sub: "계약서 작성·모든 현장·일정. 급여·세금 자료는 사장님만" },
-  leader: { title: "팀장으로 들어가요", sub: "자기 이름이 현장 인원에 들어간 현장만 보여요" },
-  none: { title: "못 들어가요", sub: "현장이나 계약 권한이 있어야 들어가요" },
+export const APP_ROLE_TEXT: Record<"manager" | "leader" | "none", { title: string; short: string; sub: string }> = {
+  manager: { title: "실장으로 들어가요", short: "실장", sub: "계약서 작성·모든 현장·일정. 급여·세금 자료는 사장님만" },
+  leader: { title: "팀장으로 들어가요", short: "팀장", sub: "자기 이름이 현장 인원에 들어간 현장만 보여요" },
+  none: { title: "못 들어가요", short: "못 들어감", sub: "현장이나 계약 권한이 있어야 들어가요" },
 };
 
 /** 로그인한 사람의 계약서 앱 역할(다다철거 소속 권한을 합쳐서). 사장님은 null이 아니라 따로 본다. */

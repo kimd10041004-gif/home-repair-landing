@@ -84,7 +84,7 @@ export default function StaffPerson({ id, base = "/admin", api = "/api/admin/sta
           <Row title="로그인 아이디" right={<span className="font-mono text-[14px]">{p.login}</span>} />
           <Row title="소속·역할" sub={p.members.map((x) => [n("c", x.company), n("b", x.branch), n("t", x.team), n("r", x.role)].filter(Boolean).join(" · ")).join(" / ") || "없음"} onClick={!isMe && p.status !== "left" ? () => setSheet("edit") : undefined} />
           <Row title="할 수 있는 일" sub="기능별 범위 보기" onClick={() => setSheet("perms")} />
-          <Row title="계약서 앱" sub={`같은 아이디·비밀번호로 · ${app.sub}`} right={app.title} />
+          <Row title="계약서 앱" sub={app.short === "못 들어감" ? app.sub : `같은 아이디·비밀번호로 들어가요. ${app.sub}`} right={app.short} />
           {p.status !== "left" && !isMe && <Row title={p.hasPass ? "비밀번호 다시 정하기 링크" : "비밀번호 정하기 링크"} sub={p.hasPass ? "잊어버렸을 때. 만들면 지금 로그인은 끊겨요" : "처음 로그인 전에 비밀번호를 정해요"} onClick={() => { setLink(null); setSheet("link"); }} />}
         </Group>
       )}

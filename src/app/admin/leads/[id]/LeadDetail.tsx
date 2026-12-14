@@ -262,7 +262,12 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
           ? <button type="button" disabled={busy} onClick={nextAction.run} className={`${ghost} w-full`}>{nextAction.label}</button>
           : nextAction && <button type="button" disabled={busy} onClick={nextAction.run} className={lead.status === "new" && digits && !dueNext ? `${ghost} w-full` : btnBlock}>{nextAction.label}</button>;
         const waiting = Boolean(lead.nextAt && !dueNext && (lead.status === "new" || lead.status === "contacted"));
-        return <NextCard tone={dueNext || (lead.status === "new" && !waiting) || nudge ? "urgent" : waiting ? "wait" : "none"} title={dueNext ? "다시 연락할 시간" : undefined} text={text} action={action} />;
+        // 방문 없이 사진·채팅으로 견적을 내는 경우도 많아서, '연락함' 단계에는 견적서 버튼도 바로 옆에 둔다
+        const second = canEdit && !dueNext && lead.status === "contacted"
+          ? (docs.quote ? <button type="button" disabled={busy} onClick={openQuoteSheet} className={`${ghost} w-full`}>견적 보냈어요</button>
+            : canQuote ? <button type="button" onClick={() => router.push(quoteNew)} className={`${ghost} w-full`}>방문 없이 견적서 쓰기</button> : null)
+          : null;
+        return <NextCard tone={dueNext || (lead.status === "new" && !waiting) || nudge ? "urgent" : waiting ? "wait" : "none"} title={dueNext ? "다시 연락할 시간" : undefined} text={text} action={second ? <div className="grid gap-2">{action}{second}</div> : action} />;
       })()}
 
           </Slot>

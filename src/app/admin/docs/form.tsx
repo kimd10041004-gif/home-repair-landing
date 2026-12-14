@@ -104,9 +104,9 @@ export function Toggle({ on, onChange, text, sub }: { on: boolean; onChange: (v:
 }
 
 /** 흰 카드 안 입력 묶음 */
-export function Card({ title, aside, children, note }: { title: string; aside?: React.ReactNode; children: React.ReactNode; note?: React.ReactNode }) {
+export function Card({ title, aside, children, note, id }: { title: string; aside?: React.ReactNode; children: React.ReactNode; note?: React.ReactNode; id?: string }) {
   return (
-    <section className="grid gap-2">
+    <section id={id} className="grid scroll-mt-24 gap-2">
       <div className="flex items-baseline justify-between px-1"><h2 className="text-[15px] font-bold text-[#191f28]">{title}</h2>{aside}</div>
       <div className="grid gap-4 rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(17,24,39,0.05)] sm:grid-cols-2">{children}</div>
       {note ? <p className="px-1 text-[12px] leading-relaxed text-[#8b95a1]">{note}</p> : null}
@@ -140,3 +140,15 @@ export function useLeaveGuard(dirty: boolean) {
 }
 
 export const rid = () => Math.random().toString(36).slice(2, 10);
+
+/** 고치기 화면에서 칸으로 바로 가기(#sec-…). 데이터가 늦게 그려져도 한 번 더 찾아 본다 */
+export function jumpTo(sec: string) {
+  const go = (n: number) => {
+    const el = document.getElementById(`sec-${sec}`);
+    if (!el) { if (n < 10) setTimeout(() => go(n + 1), 200); return; }
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    const f = el.querySelector<HTMLElement>("input:not([type=hidden]),textarea,select");
+    if (f) setTimeout(() => f.focus({ preventScroll: true }), 350);
+  };
+  go(0);
+}

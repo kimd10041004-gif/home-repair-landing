@@ -554,7 +554,7 @@ export function DialogHost() {
           </div>
         </div>
       )}
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[calc(84px+env(safe-area-inset-bottom))] z-[70] grid justify-items-center gap-2 px-4 md:bottom-6">
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+64px)] z-[70] grid justify-items-center gap-2 px-4">
         {toasts.map((t) => (
           <p key={t.id} className="ds-toast flex max-w-[440px] items-center gap-2 rounded-2xl bg-[#191f28]/95 px-4 py-3 text-[15px] font-semibold text-white shadow-[0_8px_24px_rgba(0,0,0,0.2)]">
             <span aria-hidden className={`grid h-5 w-5 place-items-center rounded-full ${t.tone === "danger" ? "bg-[#f04452]" : t.tone === "success" ? "bg-[#12a150]" : "bg-[#6b7684]"}`}><Icon name={t.tone === "danger" ? "close" : "check"} size={13} /></span>

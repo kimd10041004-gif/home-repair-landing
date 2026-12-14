@@ -192,6 +192,13 @@ export default function LeadsInbox({ base = "/admin" }: { base?: string }) {
         </>}
       />
 
+      {/* 휴대폰: 전화 받으면서 한 손 엄지로 바로 누르게 오른쪽 아래에도 '새 상담' */}
+      {!adding && (
+        <button type="button" onClick={() => setAdding(true)} aria-label="새 상담 넣기"
+          className="fixed bottom-[calc(72px+env(safe-area-inset-bottom))] right-4 z-30 inline-flex h-14 items-center gap-1.5 rounded-full bg-[#23392f] pl-4 pr-5 text-[16px] font-bold text-white shadow-[0_6px_20px_rgba(35,57,47,0.35)] active:scale-[0.98] md:hidden">
+          <Icon name="plus" size={20} />새 상담
+        </button>
+      )}
       <Sheet open={adding} title="새 상담 넣기" onClose={() => setAdding(false)}>
         <ManualForm existing={leads ?? []} base={base} onCancel={() => setAdding(false)} onDone={(id) => router.push(`${base}/leads/${id}`)} />
       </Sheet>

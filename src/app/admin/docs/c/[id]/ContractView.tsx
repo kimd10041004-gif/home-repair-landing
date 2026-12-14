@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { CONTRACT_APP } from "../../../adminLinks";
 import {
   ACCESS_STATUS, CHECK_ITEMS, CHECK_LABEL, CLIENT_KIND, CONSENT_LABEL, CONTRACT_STATUS, IDV_RESULT, PAPER_KIND, PAY_KIND, REQ_STATUS, VAT_LABEL, WASTE,
-  consentKeys, contractCalc, dayShort, msText, num, reqText, won, type ContractDetail, type ContractData, type DocMeta,
+  consentKeys, contractCalc, contractMissing, dayShort, msText, num, reqText, won, type ContractDetail, type ContractData, type DocMeta,
 } from "@/lib/docsShared";
 import { useBase, useLeadParam, withAs } from "../../form";
 import { DocOverlay, DocPaper } from "../../DocPaper";
@@ -80,6 +80,8 @@ export default function ContractView({ id }: { id: string }) {
   const period = c.work?.start ? `${dayShort(c.work.start)}${c.work.end && c.work.end !== c.work.start ? ` ~ ${dayShort(c.work.end)}` : ""}` : "";
   const time = c.work?.tFrom ? `${c.work.tFrom}${c.work.tTo ? ` ~ ${c.work.tTo}` : ""}` : "";
 
+  // 서명 요청 전에 비어 있는 칸(작성 중일 때만). 링크를 만들기 전에 미리 알려 주고 그 칸으로 바로 보낸다
+  const miss = r.status === "draft" && c.kind !== "plumb" ? contractMissing(c) : [];
   // 지금 할 일 한 줄
   const next = alerts ? { tone: "urgent" as const, text: `계약서와 다른 분이 본인인증한 기록이 ${alerts}건 있어요. 아래 '본인인증 기록'을 보고 손님께 확인해 주세요. 확인 표시는 계약서 앱에서 해요.` }
     : r.status === "signed" && !c.done ? (r.site
@@ -87,6 +89,7 @@ export default function ContractView({ id }: { id: string }) {
         : { tone: r.canMakeSite ? "urgent" as const : "none" as const, text: r.canMakeSite ? "서명이 끝났어요. 현장 일지를 만들면 공사 일정·팀장·사진을 이어서 챙길 수 있어요." : "서명이 끝난 계약이에요. 현장 일지는 현장을 맡은 분이 만들어요." })
     : c.done ? { tone: "done" as const, text: `공사 완료 확인이 끝났어요${c.done.date ? ` (${dayShort(c.done.date)})` : ""}.` }
     : req ? { tone: "wait" as const, text: req.viewed ? "손님이 서명 링크를 열어봤어요. 서명을 기다리는 중이에요." : "손님이 아직 서명 링크를 열지 않았어요. 필요하면 다시 알려 주세요." }
+    : miss.length ? { tone: "urgent" as const, text: `서명 요청을 보내려면 먼저 ${miss.map((m) => m.label).join(", ")}을(를) 채워 주세요.` }
     : { tone: "wait" as const, text: "작성 중인 계약서예요. 내용을 확인하고 '서명 요청 링크 만들기'를 누른 뒤 카톡으로 손님께 보내요." };
   const canEdit = Boolean(meta?.canEditContract) && r.status !== "signed" && r.status !== "void";
   const editHref = withAs(`/admin/docs/c/${id}/edit`);
@@ -151,7 +154,8 @@ export default function ContractView({ id }: { id: string }) {
             {phone ? <ContactBar phone={phone} name={shownName ? `${shownName}${client.kind === "biz" ? "" : " 손님"}` : "손님"} /> : null}
             <NextCard tone={next.tone} text={next.text} action={
               <div className="grid gap-2">
-                {canEdit && r.status === "draft" && c.kind !== "plumb" && <button type="button" disabled={making} onClick={() => void makeRequest()} className={`${btn} w-full`}>{making ? "링크 만드는 중…" : "서명 요청 링크 만들기"}</button>}
+                {canEdit && miss.length > 0 && <a href={`${editHref}#sec-${miss[0].sec}`} className={`${btn} w-full`}>{miss[0].label} 채우기</a>}
+                {canEdit && r.status === "draft" && c.kind !== "plumb" && <button type="button" disabled={making} onClick={() => void makeRequest()} className={`${miss.length ? ghostOnWhite : btn} w-full`}>{making ? "링크 만드는 중…" : "서명 요청 링크 만들기"}</button>}
                 {!lim && r.status === "request" && c.reqLink && <button type="button" onClick={() => void shareReq(c.reqLink as string, reqMsg(c))} className={`${btn} w-full`}>카톡으로 서명 링크 보내기</button>}
                 {r.status === "signed" && r.site && <span className="flex gap-2"><a href={withAs(`${base}/sites/${r.site.id}`)} className={`${btn} min-w-0 flex-1`}>현장 일지 열기</a><SideButton href={`/admin/sites/${r.site.id}`} className="h-12" /></span>}
                 {r.status === "signed" && !r.site && r.canMakeSite && <button type="button" disabled={making} onClick={() => void makeSite()} className={`${btn} w-full`}>{making ? "만드는 중…" : "현장 일지 만들기"}</button>}

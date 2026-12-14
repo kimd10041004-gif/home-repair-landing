@@ -183,7 +183,7 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
     <Page wide>
       <PageHead section="sites"
         back={{ href: "/admin/sites", label: "현장" }}
-        eyebrow={<span className="flex items-center gap-1.5"><Chip tone={ST_CHIP[log.status]}>{ST_TEXT[log.status]}</Chip>{log.contractNo ? <a href={`/admin/docs?q=${encodeURIComponent(log.contractNo)}`} className="inline-flex" title="계약서 보기"><Chip>계약 {log.contractNo} ›</Chip></a> : null}{log.contractNo ? <SideButton href={`/admin/docs?q=${encodeURIComponent(log.contractNo)}`} label="옆에 계약서" /> : null}</span>}
+        eyebrow={<span className="flex items-center gap-1.5"><Chip tone={ST_CHIP[log.status]}>{ST_TEXT[log.status]}</Chip>{log.contractNo && leaderView ? <Chip>계약 {log.contractNo}</Chip> : null}{log.contractNo && !leaderView ? <a href={`/admin/docs?q=${encodeURIComponent(log.contractNo)}`} className="inline-flex" title="계약서 보기"><Chip>계약 {log.contractNo} ›</Chip></a> : null}{log.contractNo && !leaderView ? <SideButton href={`/admin/docs?q=${encodeURIComponent(log.contractNo)}`} label="옆에 계약서" /> : null}</span>}
         title={log.title}
         sub={[log.customer, siteRange(log.startDate, log.endDate), log.entries.length ? `현장 소식 ${log.entries.length}개` : ""].filter(Boolean).join(" · ")}
         right={<MoreMenu items={[
@@ -263,7 +263,9 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
             <p className="text-[24px] font-bold tabular-nums">{pct}%</p>
           </div>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#f2f4f6]"><div className="h-2 rounded-full bg-[#23392f]" style={{ width: `${pct}%` }} /></div>
-          <p className="mt-2 text-[14px] text-[#6b7684]">{log.crewName ? crewText(log.crewName) : <b className="font-semibold text-[#d22030]">팀장 미정</b>}{log.status !== "done" && log.endDate ? ` · 완료 예정 ${md(log.endDate)}` : ""}</p>
+          <p className="mt-2 text-[14px] text-[#6b7684]">{log.crewName ? crewText(log.crewName) : canEdit && !leaderView
+            ? <button type="button" onClick={() => setInfoOpen(true)} className="-my-1 inline-flex min-h-9 items-center gap-1 rounded-lg bg-[#fdecee] px-2.5 font-semibold text-[#d22030]">팀장 미정 · 정하기<Icon name="chev" size={14} /></button>
+            : <b className="font-semibold text-[#d22030]">팀장 미정</b>}{log.status !== "done" && log.endDate ? ` · 완료 예정 ${md(log.endDate)}` : ""}</p>
           {todayPlan.length > 0 && log.status !== "done" && <p className="mt-3 rounded-xl bg-[#f3f6f1] px-3.5 py-2.5 text-[15px] text-[#23392f]"><b className="mr-2 font-bold">오늘 할 일</b>{" "}{todayPlan.map((p) => p.text).join(" · ")}</p>}
         </div>
         <div className={`grid gap-2 ${leaderView ? "" : "grid-cols-2"}`}>

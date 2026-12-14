@@ -25,8 +25,10 @@ export default function QuoteEditor({ id }: { id?: string }) {
   const router = useRouter();
   const base = useBase();
   const [meta, setMeta] = useState<DocMeta | null>(null);
-  const [q, setQ] = useState<QuoteBody | null>(id ? null : blank());
-  const [orig, setOrig] = useState<string>(id ? "" : JSON.stringify(blank()));
+  // 새 견적서: 빈 견적서 하나를 만들어 처음 값으로 같이 쓴다(따로 만들면 항목 번호가 달라 손대지 않아도 '안 저장됨'으로 잡힘)
+  const [first] = useState<QuoteBody | null>(() => (id ? null : blank()));
+  const [q, setQ] = useState<QuoteBody | null>(first);
+  const [orig, setOrig] = useState<string>(first ? JSON.stringify(first) : "");
   const [approved, setApproved] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);

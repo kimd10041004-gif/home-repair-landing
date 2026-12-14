@@ -136,6 +136,8 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
       return json({ id: l.id }, 201);
     }
     const l = d.leads.find((x) => x.id === parts[1]);
+    // 한 건 보기(견적서·계약서를 상담에서 쓸 때 손님 정보 채우기에 씀) — 실제 서버와 같은 꼴
+    if (l && !parts[2] && method === "GET") return seeLead(ac, l) ? json({ ...maskL(ac, l), canEdit: true, canAssign: ac.root }) : json({ error: "신청을 찾을 수 없습니다." }, 404);
     if (l && !parts[2] && method === "PUT") {
       const was = { status: l.status, visitAt: l.visitAt ?? "", nextAt: l.nextAt ?? "" };
       const ed = (b.edits && typeof b.edits === "object" ? b.edits : {}) as Record<string, unknown>;

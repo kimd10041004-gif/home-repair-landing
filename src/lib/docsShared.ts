@@ -247,7 +247,8 @@ export function contractFromQuote(qid: string, d: QuoteData): ContractData & { q
     client: biz ? { kind: "biz", bizname: q.customer || "", name: q.custCeo || "", bizno: q.custRegno || "", phone: q.phone || "" } : { kind: "person", name: q.customer || "", phone: q.phone || "" },
     site: { addr: q.site || "", type: ({ apt: "아파트", oneroom: "원룸", officetel: "오피스텔", store: "상가" } as Record<string, string>)[q.siteType ?? ""] || "기타",
       ...(py ? { py: String(py), m2: String(Math.round(py * 3.3058 * 10) / 10) } : {}) },
-    work: { name: q.title || "" },
+    // 견적서 제목 끝의 '견적'은 계약서 공사명에 맞지 않아 뺀다(예: '○○ 아파트 철거 견적' → '○○ 아파트 철거')
+    work: { name: (q.title || "").replace(/\s*견적(서)?\s*$/, "").trim() },
     items: c.rows.map((r) => ({ name: r.name || "", desc: r.spec || "", unit: r.unit || "식", qty: String(r.qty || ""), price: r.price, waste: /폐기물 포함/.test(r.spec || "") ? "포함" : /폐기물 별도/.test(r.spec || "") ? "별도" : "" })),
     discount: c.disc,
     vat: ({ excl: "excl", add: "excl", incl: "incl", none: "none" } as Record<string, string>)[q.vat ?? ""] || "excl",
@@ -273,3 +274,14 @@ export function contractCalc(c: ContractData) {
 }
 /** 계약 금액(합계) */
 export const contractSum = (c: ContractData) => contractCalc(c).total;
+
+/** 서명 요청 전에 채워야 하는 칸(계약서 앱 missing(c, true) 중 화면에서 볼 수 있는 것. 공급자·사장님 서명은 서버가 봄).
+ *  sec는 계약서 고치기 화면의 칸 위치(#sec-…)로 바로 가기용 */
+export function contractMissing(c: Partial<ContractData>): { label: string; sec: string }[] {
+  const k = contractCalc(c as ContractData), m: { label: string; sec: string }[] = [];
+  if (!c.site?.addr?.trim()) m.push({ label: "현장 주소", sec: "site" });
+  if (!c.work?.start || !c.work?.end) m.push({ label: "공사 기간", sec: "work" });
+  if (!(k.total > 0)) m.push({ label: "공사 금액", sec: "items" });
+  if (k.pct !== 100) m.push({ label: "지급 비율 100%", sec: "pay" });
+  return m;
+}

@@ -131,7 +131,7 @@ export default function AdminToday() {
             <span className="block text-[20px] font-bold leading-snug tracking-[-0.01em] text-[#191f28]">{heroSite.s.title}</span>
             <span className="block text-[15px] text-[#6b7684]">{heroSite.text}{heroSite.s.customer ? ` · ${heroSite.s.customer}` : ""}</span>
           </Link>
-          <Link href={`/admin/sites/${heroSite.s.id}`} className="inline-flex h-12 items-center justify-center rounded-xl bg-[#23392f] text-[15px] font-semibold text-white wide:justify-self-start wide:px-8">현장 일지 열고 소식 올리기</Link>
+          <Link href={`/admin/sites/${heroSite.s.id}#post`} className="inline-flex h-12 items-center justify-center rounded-xl bg-[#23392f] text-[15px] font-semibold text-white wide:justify-self-start wide:px-8">현장 일지 열고 소식 올리기</Link>
         </div>
       )}
       {top && (can.leads || can.sites || can.ptn) && (

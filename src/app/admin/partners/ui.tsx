@@ -92,7 +92,7 @@ export function NextCard({ title, text, tone = "none", action }: { title?: strin
       <div className="flex items-start gap-2.5">
         <span aria-hidden className={`mt-[7px] h-2 w-2 shrink-0 rounded-full ${DOT[tone]}`} />
         <div>
-          <p className="text-[13px] font-semibold text-slate-500">{title ?? "다음 할 일"}</p>
+          <p className={`text-[13px] font-semibold ${tone === "urgent" ? "text-red-600" : "text-slate-500"}`}>{title ?? "다음 할 일"}</p>
           <p className="mt-0.5 text-[15px] font-medium leading-snug text-slate-900">{text}</p>
         </div>
       </div>

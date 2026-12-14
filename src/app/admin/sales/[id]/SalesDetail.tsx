@@ -93,7 +93,7 @@ export default function SalesDetail({ id, base = "/admin" }: { id: string; base?
       )}
 
       <Group title="정보">
-        <Row title="담당자" sub={t.piiHidden ? "연락처 권한이 없어 가려져 있어요" : undefined} right={t.contact_name || "없음"} />
+        <Row title="상대 담당자" sub={t.piiHidden ? "연락처 권한이 없어 가려져 있어요" : undefined} right={t.contact_name || "없음"} />
         <Row title="전화" right={t.phone ? (t.piiHidden ? t.phone : t.phone.replace(/^(\d{3})(\d{3,4})(\d{4})$/, "$1-$2-$3")) : "없음"} />
         <Row title="맡은 직원" right={t.ownerName ?? "없음"} onClick={t.canAssign ? () => setSheet("owner") : undefined} />
         {t.source && <Row title="찾은 곳" right={t.source} />}

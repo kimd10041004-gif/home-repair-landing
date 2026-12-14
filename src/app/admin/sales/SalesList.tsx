@@ -130,7 +130,7 @@ export function SalesForm({ t, onSaved }: { t?: SalesTarget; onSaved: (id: strin
       </label>
       {!hidden && (
         <div className="grid grid-cols-2 gap-3">
-          <label className={label}>담당자 <span className="text-slate-400">(선택)</span><input className={input} value={f.contact_name} onChange={(e) => setF({ ...f, contact_name: e.target.value })} placeholder="예: 김실장" /></label>
+          <label className={label}>상대 담당자 <span className="text-slate-400">(선택)</span><input className={input} value={f.contact_name} onChange={(e) => setF({ ...f, contact_name: e.target.value })} placeholder="예: 김실장" /></label>
           <label className={label}>전화 <span className="text-slate-400">(선택)</span><input className={input} inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder="010-…" /></label>
         </div>
       )}

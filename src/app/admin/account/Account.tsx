@@ -7,7 +7,8 @@ import type { Perms } from "@/lib/orgShared";
 import { Group, PageHead, Row, Sheet } from "../partners/ui";
 import { btnBlock, input, label } from "../partners/parts";
 import { call, errText, PermMatrix } from "../staff/shared";
-import { Skeleton, ask } from "../ds";
+import { Skeleton, ask, ghostOnWhite } from "../ds";
+import PushToggle from "../PushToggle";
 
 type Me = { root: true; name: string } | { root: false; person: { name: string; login: string; members: { company: string; branch: string | null; team: string | null; role: string }[] }; roles: Record<string, { name: string; perms: Perms }>; companies: { id: string; name: string }[] };
 
@@ -33,13 +34,13 @@ export default function Account({ base = "/admin" }: { base?: string }) {
   }
   return (
     <div className="mx-auto grid max-w-2xl gap-6 px-4 pb-32 pt-5 text-[#191f28]">
-      <PageHead section="account" badge title="내 계정" back={{ href: `${base}/more`, label: "전체" }} />
+      <PageHead section="account" title="내 계정" back={{ href: `${base}/more`, label: "전체" }} />
       {err && <p className="rounded-2xl bg-[#ffeeee] p-4 text-[15px] text-[#b0182a]" role="alert">{err}</p>}
       {!me && !err && <Skeleton />}
       {me?.root && (
         <>
           <Group footer="사장님 계정은 모든 회사·모든 권한이에요.">
-            <Row title="사장님" sub="주인 계정" tone="done" />
+            <Row title="사장님" sub="대표 계정" tone="done" />
           </Group>
           <Group footer="홈페이지 관리와 계약서 앱이 같은 사장님 비밀번호를 써요. 바꾸면 계약서 앱에서는 새 비밀번호로 다시 로그인해요.">
             <Row title="비밀번호 바꾸기" sub="홈페이지 관리·계약서 앱 함께" onClick={() => setPw(true)} />
@@ -60,7 +61,14 @@ export default function Account({ base = "/admin" }: { base?: string }) {
           </Group>
         </>
       )}
-      <button type="button" onClick={() => void logout()} className="h-12 rounded-xl bg-white text-[15px] font-semibold text-[#6b7684]">로그아웃</button>
+      {me && (
+        <section className="grid gap-2">
+          <h2 className="px-1 text-[15px] font-bold">이 휴대폰 알림</h2>
+          <PushToggle />
+          {!me.root && <p className="px-1 text-[13px] leading-snug text-[#8b95a1]">내가 볼 수 있는 일만 알려요(맡은 상담, 승인 요청 결과 등).</p>}
+        </section>
+      )}
+      <button type="button" onClick={() => void logout()} className={`${ghostOnWhite} w-full text-[#4e5968]`}>로그아웃</button>
       <Sheet open={perms} title="내가 할 수 있는 일" onClose={() => setPerms(false)}>
         <PermMatrix perms={merged} readOnly />
       </Sheet>

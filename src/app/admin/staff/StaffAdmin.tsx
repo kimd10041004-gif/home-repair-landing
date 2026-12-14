@@ -31,7 +31,7 @@ export default function StaffAdmin({ base = "/admin", api = "/api/admin/staff" }
 
   return (
     <div className="mx-auto grid max-w-2xl gap-5 px-4 py-6 pb-32 text-[#191f28]">
-      <PageHead section="staff" badge title="직원·권한" back={{ href: `${base}/more`, label: "전체" }} sub="누가 무엇을 볼 수 있고 할 수 있는지 정해요." />
+      <PageHead section="staff" title="직원·권한" back={{ href: `${base}/more`, label: "전체" }} sub="누가 무엇을 볼 수 있고 할 수 있는지 정해요." />
       <div className="sticky top-[57px] z-30 -mx-4 bg-[#f2f4f6]/95 px-4 py-2 backdrop-blur">
         <Segmented label="직원·권한 칸" value={tab} onChange={go} items={TABS.map((t) => ({ ...t, quiet: true, count: t.key === "people" ? counts.people : t.key === "roles" ? counts.roles : undefined }))} />
       </div>

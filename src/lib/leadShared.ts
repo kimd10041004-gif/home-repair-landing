@@ -1,6 +1,11 @@
 // 상담 신청 공용 타입·이름표 (화면과 서버가 같이 쓴다. 저장소 코드는 leads.ts)
 
 export type LeadStatus = "new" | "contacted" | "visit" | "quoted" | "won" | "lost";
+/** 목록·칩에 보이는 단계 이름(상담 탭 이름과 같다). 연락함·방문 예정은 '상담 중' 안의 세부 상태 */
+export const LEAD_STAGE_LABEL: Record<LeadStatus, string> = { new: "새 문의", contacted: "상담 중", visit: "상담 중", quoted: "견적 보냄", won: "계약", lost: "보류·취소" };
+/** 세부 상태가 단계 이름과 다를 때만 붙이는 말 */
+export const leadSubStatus = (s: LeadStatus): string => (s === "contacted" ? "연락함" : s === "visit" ? "방문 예정" : "");
+
 export const LEAD_STATUS_LABEL: Record<LeadStatus, string> = {
   new: "새 문의",
   contacted: "연락함",

@@ -55,7 +55,7 @@ export function Icon({ name, size = 20, className = "" }: { name: IconName; size
   const p = { fill: "none", stroke: "currentColor", strokeWidth: 1.9, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" className={className}>
-      {name === "today" && <><rect x="3.5" y="5" width="17" height="15" rx="2.5" {...p} /><path d="M3.5 9.5h17M8 3v4M16 3v4M8 14l2.5 2.5L16 12" {...p} /></>}
+      {name === "today" && <><circle cx="12" cy="12" r="4" {...p} /><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7" {...p} /></>}
       {name === "leads" && <><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 3.5V17A2.5 2.5 0 0 1 4 14.5z" {...p} /><path d="M8.5 9h7M8.5 12.5h4.5" {...p} /></>}
       {name === "sales" && <><path d="M5 4.5h3l1.5 4-2 1.3a11 11 0 0 0 5.7 5.7l1.3-2 4 1.5v3a2 2 0 0 1-2 2A15.5 15.5 0 0 1 3 6.5a2 2 0 0 1 2-2z" {...p} /><path d="M15 4a5 5 0 0 1 5 5M15 7.5a1.5 1.5 0 0 1 1.5 1.5" {...p} /></>}
       {name === "sites" && <><path d="M4 20V9.5L12 4l8 5.5V20" {...p} /><path d="M9.5 20v-6h5v6" {...p} /></>}
@@ -130,25 +130,25 @@ export function SectionBadge({ section, size = 40 }: { section: SectionKey; size
 
 // ── 화면 틀 ────────────────────────────────────────────────────────────────
 /** 화면 하나를 감싼다(옆 여백 16, 묶음 사이 24, 아래 탭 높이만큼 비움) */
-export function Page({ children, narrow }: { children: React.ReactNode; narrow?: boolean }) {
-  return <div className={`mx-auto grid ${narrow ? "max-w-lg" : "max-w-2xl"} gap-6 px-4 pb-32 pt-5 text-[#191f28]`}>{children}</div>;
+export function Page({ children, narrow, wide }: { children: React.ReactNode; narrow?: boolean; /** PC(큰 화면)에서 넓게: 두 줄 배치용 */ wide?: boolean }) {
+  return <div className={`mx-auto grid ${narrow ? "max-w-lg" : wide ? "max-w-2xl lg:max-w-5xl" : "max-w-2xl"} gap-6 px-4 pb-32 pt-5 text-[#191f28]`}>{children}</div>;
 }
 
 /** 화면 머리: (뒤로) · 구역 표시 · 큰 제목 · 회색 한 줄 · 오른쪽 작은 버튼.
- *  section을 주면 목록 화면은 큰 제목 옆에 구역 아이콘, 상세 화면(back)은 위에 구역 이름이 색으로 붙는다. */
+ *  화면마다 색을 바꾸지 않는다(강조색은 진녹 하나). badge를 주면 큰 제목 옆에 구역 아이콘 타일. */
 export function PageHead({ title, sub, back, right, eyebrow, section, badge }: { title: React.ReactNode; sub?: React.ReactNode; back?: { href: string; label: string }; right?: React.ReactNode; eyebrow?: React.ReactNode; section?: SectionKey; badge?: boolean }) {
   const sc = section ? SECTIONS[section] : null;
   return (
     <header className="grid gap-1">
       {back && (
-        <Link href={back.href} className="-ml-2 inline-flex min-h-11 items-center gap-0.5 justify-self-start rounded-lg px-1.5 text-[15px] font-semibold active:bg-white" style={{ color: sc?.color ?? "#4e5968" }}>
+        <Link href={back.href} className="-ml-2 inline-flex min-h-11 items-center gap-0.5 justify-self-start rounded-lg px-1.5 text-[15px] font-semibold text-[#4e5968] active:bg-white" >
           <Icon name="back" size={20} />{back.label}
         </Link>
       )}
       {eyebrow && <div className="text-[13px] font-semibold text-[#8b95a1]">{eyebrow}</div>}
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          {sc && (badge ?? !back) && <SectionBadge section={section!} size={44} />}
+          {sc && badge && <SectionBadge section={section!} size={44} />}
           <h1 className="min-w-0 break-keep text-[26px] font-bold leading-[34px] tracking-[-0.02em]">{title}</h1>
         </div>
         {right && <div className="flex shrink-0 items-center gap-2">{right}</div>}
@@ -159,13 +159,13 @@ export function PageHead({ title, sub, back, right, eyebrow, section, badge }: {
 }
 
 /** 여러 줄을 묶은 흰 카드. title은 카드 위 작은 머리말, aside는 오른쪽 작은 링크 */
-export function Group({ title, aside, footer, children, id, icon }: { title?: React.ReactNode; aside?: React.ReactNode; footer?: React.ReactNode; children: React.ReactNode; id?: string; icon?: SectionKey }) {
+export function Group({ title, aside, footer, children, id }: { title?: React.ReactNode; aside?: React.ReactNode; footer?: React.ReactNode; children: React.ReactNode; id?: string; /** 예전 호환(쓰지 않음) */ icon?: SectionKey }) {
   return (
     <section id={id} className="grid scroll-mt-28 gap-2">
       {(title || aside) && (
         <div className="flex items-baseline justify-between px-1">
-          {title && <h2 className="flex items-center gap-1.5 text-[15px] font-bold text-[#191f28]">{icon && <span aria-hidden style={{ color: SECTIONS[icon].color }}><Icon name={SECTIONS[icon].icon} size={18} /></span>}{title}</h2>}
-          {aside && <div className="text-[14px] font-semibold text-[#4e5968]">{aside}</div>}
+          {title && <h2 className="flex items-center gap-1.5 text-[15px] font-bold text-[#191f28]">{title}</h2>}
+          {aside && <div className="text-[14px] font-medium text-[#6b7684]">{aside}</div>}
         </div>
       )}
       <ul className="divide-y divide-[#f2f4f6] overflow-hidden rounded-2xl bg-white shadow-[0_1px_3px_rgba(17,24,39,0.05)]">{children}</ul>
@@ -238,7 +238,7 @@ export function Segmented<T extends string>({ items, value, onChange, label }: {
 /** 걸러 보기 칩(5개 이상이면 옆으로 넘김). 고른 칩은 진녹 */
 export function FilterChips<T extends string>({ items, value, onChange, label }: { items: { key: T; label: string; count?: number; hot?: boolean }[]; value: T; onChange: (k: T) => void; label: string }) {
   return (
-    <div role="tablist" aria-label={label} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none]">
+    <div role="tablist" aria-label={label} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] [mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]">
       {items.map((t) => {
         const on = value === t.key;
         return (
@@ -249,6 +249,46 @@ export function FilterChips<T extends string>({ items, value, onChange, label }:
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/** 목록 화면 오른쪽 위 '+ 새 ○○' 버튼. 새로 만들기는 모든 목록에서 이 자리·이 모양 하나 */
+export function AddButton({ label: text, onClick, href }: { label: string; onClick?: () => void; href?: string }) {
+  const cls = `${smallBtn} pl-2.5 pr-3.5`;
+  const inner = <><Icon name="plus" size={18} />{text}</>;
+  return href ? <Link href={href} className={cls}>{inner}</Link> : <button type="button" onClick={onClick} className={cls}>{inner}</button>;
+}
+
+/** 작은 고르기(담당 같은 둘째 거르기). 단계 칩보다 한 단계 가볍게 */
+export function MiniChips<T extends string>({ items, value, onChange, label: lb }: { items: { key: T; label: string }[]; value: T; onChange: (k: T) => void; label: string }) {
+  return (
+    <div role="group" aria-label={lb} className="flex flex-wrap items-center gap-1.5">
+      <span className="mr-1 text-[13px] font-semibold text-[#8b95a1]">{lb}</span>
+      {items.map((t) => (
+        <button key={t.key} type="button" aria-pressed={value === t.key} onClick={() => onChange(t.key)}
+          className={`h-8 rounded-full px-3 text-[13px] font-semibold ${value === t.key ? "bg-[#191f28] text-white" : "bg-white text-[#4e5968] ring-1 ring-[#e5e8eb]"}`}>{t.label}</button>
+      ))}
+    </div>
+  );
+}
+
+/** 전화번호 한 줄 + 전화(큰 버튼)·문자. 상담·영업·직원·업체 상세에서 똑같이 쓴다 */
+export function ContactBar({ phone, name, onCopy, smsBody }: { phone: string; name?: string; onCopy?: () => void; smsBody?: string }) {
+  const digits = phone.replace(/[^0-9]/g, "");
+  return (
+    <div className="grid gap-3 rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(17,24,39,0.05)]">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          {name && <p className="truncate text-[13px] font-semibold text-[#8b95a1]">{name}</p>}
+          <p className="text-[19px] font-bold tabular-nums tracking-[-0.01em] text-[#191f28]">{fmtPhone(phone)}</p>
+        </div>
+        {onCopy && <button type="button" onClick={onCopy} className={`${smallGhost} shrink-0`}><Icon name="copy" size={16} />복사</button>}
+      </div>
+      <div className="grid grid-cols-[2fr_1fr] gap-2">
+        <a href={`tel:${digits}`} className={btn}><Icon name="phone" size={18} />전화</a>
+        <a href={`sms:${digits}${smsBody ? `?body=${encodeURIComponent(smsBody)}` : ""}`} className={ghost}><Icon name="sms" size={18} />문자</a>
+      </div>
     </div>
   );
 }
@@ -275,7 +315,7 @@ export function NextCard({ title, text, tone = "none", action }: { title?: strin
         </p>
         <p className="mt-1 text-[16px] font-semibold leading-snug text-[#191f28]">{text}</p>
       </div>
-      {action}
+      {action && <div className="grid gap-2 md:flex md:flex-wrap md:[&>*]:w-auto md:[&>*]:min-w-[200px]">{action}</div>}
     </div>
   );
 }
@@ -391,7 +431,7 @@ export function Sheet({ open, title, onClose, children }: { open: boolean; title
 }
 
 /** '⋯' 버튼 하나로 드문 일들을 모은다(시트로 열림) */
-export function MoreMenu({ title = "더 하기", items }: { title?: string; items: ({ label: string; sub?: string; onClick?: () => void; href?: string; danger?: boolean } | false | null | undefined)[] }) {
+export function MoreMenu({ title = "더보기", items }: { title?: string; items: ({ label: string; sub?: string; onClick?: () => void; href?: string; danger?: boolean } | false | null | undefined)[] }) {
   const [open, setOpen] = useState(false);
   const shown = items.filter(Boolean) as { label: string; sub?: string; onClick?: () => void; href?: string; danger?: boolean }[];
   if (!shown.length) return null;
@@ -436,6 +476,7 @@ export function DialogHost() {
   const [req, setReq] = useState<AskReq | null>(null);
   const [toasts, setToasts] = useState<ToastReq[]>([]);
   const okRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     bus.ask = (r) => setReq(r);
     bus.toast = (t) => { setToasts((x) => [...x.slice(-1), t]); window.setTimeout(() => setToasts((x) => x.filter((y) => y.id !== t.id)), 2600); };
@@ -443,7 +484,8 @@ export function DialogHost() {
   }, []);
   useEffect(() => {
     if (!req) return;
-    okRef.current?.focus();
+    // 지우기처럼 되돌릴 수 없는 일은 '취소'에 먼저 초점(엔터 한 번에 지워지지 않게)
+    (req.danger ? cancelRef : okRef).current?.focus();
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") done(false); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -459,7 +501,7 @@ export function DialogHost() {
             <h2 id={titleId} className="text-[19px] font-bold leading-snug text-[#191f28]">{req.title}</h2>
             {req.text && <div className="mt-2 text-[15px] leading-relaxed text-[#4e5968]">{req.text}</div>}
             <div className="mt-5 grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => done(false)} className={ghost}>{req.cancel ?? "취소"}</button>
+              <button ref={cancelRef} type="button" onClick={() => done(false)} className={ghost}>{req.cancel ?? "취소"}</button>
               <button ref={okRef} type="button" onClick={() => done(true)} className={req.danger ? `${btn} bg-[#f04452] active:bg-[#d22030]` : btn}>{req.ok ?? "확인"}</button>
             </div>
           </div>

@@ -2,16 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { LEAD_SOURCE_LABEL, LEAD_STATUS_LABEL, leadSource, type Lead, type LeadStatus } from "@/lib/leadShared";
+import { LEAD_SOURCE_LABEL, LEAD_STAGE_LABEL, LEAD_STATUS_LABEL, leadSubStatus, leadSource, type Lead, type LeadStatus } from "@/lib/leadShared";
 import { manwon } from "@/lib/pricing";
-import { ago } from "../LeadsInbox";
-import { Chip, Group, Icon, MoreMenu, Notice, Page, PageHead, QuickActions, Row, Sheet, btn, btnBlock, ghost, ghostOnWhite, input, label, type ChipTone, ask, useNotice, NoticeLine, shortDate } from "../../ds";
+import { ago, STATUS_CHIP } from "../LeadsInbox";
+import { Chip, ContactBar, Group, Icon, MoreMenu, NextCard, Notice, Page, PageHead, Row, Sheet, btn, btnBlock, ghost, ghostOnWhite, input, label, ask, useNotice, NoticeLine, shortDate } from "../../ds";
 
 const FLOW: LeadStatus[] = ["new", "contacted", "visit", "quoted", "won", "lost"];
 
 /** 지금 상태에서 다음에 할 일 한 줄 */
 const NEXT: Record<LeadStatus, string> = {
-  new: "손님께 전화나 문자로 먼저 연락하고 '연락함'으로 바꿔 주세요.",
+  new: "손님께 전화나 문자로 먼저 연락하고 '연락했어요'를 눌러 주세요.",
   contacted: "방문 날짜를 잡거나, 사진으로 충분하면 견적서를 만들어 보내세요.",
   visit: "방문 뒤 견적서를 만들어 보내고 '견적 보냄'으로 바꿔 주세요.",
   quoted: "손님 답을 기다리는 중이에요. 3일이 지나면 한 번 더 연락해 보세요.",
@@ -20,7 +20,8 @@ const NEXT: Record<LeadStatus, string> = {
 };
 
 type Who = { id: string; name: string };
-const STATUS_CHIP: Record<LeadStatus, ChipTone> = { new: "danger", contacted: "warn", visit: "info", quoted: "info", won: "accent", lost: "neutral" };
+/** '상담 중 · 방문 예정'처럼 단계 + 세부 상태 */
+const stageText = (s: LeadStatus) => [LEAD_STAGE_LABEL[s], leadSubStatus(s)].filter(Boolean).join(" · ");
 
 export default function LeadDetail({ initial, canEdit = true, canAssign = true, canDelete = true }: { initial: Lead; canEdit?: boolean; canAssign?: boolean; canDelete?: boolean }) {
   const router = useRouter();
@@ -99,7 +100,7 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
   }
 
   async function remove() {
-    if (!(await ask({ title: "이 신청을 지울까요?", text: "사진과 연락처도 모두 지워져요. 되돌릴 수 없어요.", ok: "지우기", danger: true }))) return;
+    if (!(await ask({ title: "이 상담을 지울까요?", text: "사진과 연락처도 모두 지워져요. 되돌릴 수 없어요.", ok: "지우기", danger: true }))) return;
     const r = await fetch(`/api/admin/leads/${lead.id}`, { method: "DELETE" });
     if (r.ok) router.push("/admin/leads");
     else say.err("지우지 못했어요. 다시 해 주세요.");
@@ -128,12 +129,12 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
   }
 
   const digits = lead.phone.replace(/[^0-9]/g, "");
-  const smsBody = encodeURIComponent(`안녕하세요, 다다철거입니다. ${leadSource(lead) === "web" ? "홈페이지로 남겨주신" : "문의 주신"} ${lead.area} 철거 상담 건으로 연락드렸습니다.`);
+  const smsBody = `안녕하세요, 다다철거입니다. ${leadSource(lead) === "web" ? "홈페이지로 남겨주신" : "문의 주신"} ${lead.area} 철거 상담 건으로 연락드렸습니다.`;
 
   const src = leadSource(lead);
   // 상태마다 큰 버튼 하나
   const nextAction: { label: string; run: () => void } | null = !canEdit ? null
-    : lead.status === "new" ? { label: "연락했어요", run: () => void save({ status: "contacted" }, "'연락함'으로 바꿨어요.") }
+    : lead.status === "new" ? { label: digits || lead.piiHidden ? "연락했어요" : `${LEAD_SOURCE_LABEL[leadSource(lead)]} 채팅으로 연락했어요`, run: () => void save({ status: "contacted" }, "'연락함'으로 바꿨어요.") }
     : lead.status === "contacted" ? { label: "방문 잡았어요", run: () => void save({ status: "visit" }, "'방문 예정'으로 바꿨어요.") }
     : lead.status === "visit" ? { label: "견적 보냈어요", run: () => void save({ status: "quoted" }, "'견적 보냄'으로 바꿨어요.") }
     : lead.status === "quoted" ? { label: "계약 연결하기", run: () => setSheet("contract") }
@@ -144,13 +145,13 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
     <Page>
       <PageHead section="leads"
         back={{ href: "/admin/leads", label: "상담" }}
-        eyebrow={<span className="flex items-center gap-1.5"><Chip tone={STATUS_CHIP[lead.status]}>{LEAD_STATUS_LABEL[lead.status]}</Chip><Chip>{LEAD_SOURCE_LABEL[src]}</Chip></span>}
+        eyebrow={<span className="flex items-center gap-1.5"><Chip tone={STATUS_CHIP[lead.status]}>{stageText(lead.status)}</Chip><Chip>{LEAD_SOURCE_LABEL[src]}</Chip></span>}
         title={lead.area}
         sub={<>{lead.name ? `${lead.name} · ` : ""}{ago(lead.createdAt)} 접수{lead.wantDate ? ` · 희망 ${shortDate(lead.wantDate)}` : ""}</>}
         right={<MoreMenu items={[
           !lead.piiHidden && !!digits && { label: "전화번호 복사", sub: lead.phone, onClick: () => void copyPhone() },
           { label: "견적서에 옮길 내용 복사", sub: "손님 정보와 계산 내용", onClick: () => void copyForContract() },
-          canDelete ? { label: "이 신청 삭제", sub: "사진과 연락처도 함께 지워져요", onClick: () => void remove(), danger: true }
+          canDelete ? { label: "이 상담 지우기", sub: "사진과 연락처도 함께 지워져요", onClick: () => void remove(), danger: true }
             : canEdit ? { label: "지우기 요청", sub: "승인되면 지워져요", onClick: () => void requestRemove(), danger: true } : null,
         ]} />}
       />
@@ -158,27 +159,21 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
       {lead.piiHidden ? (
         <Notice>손님 연락처는 가려져 있어요. 연락처를 볼 권한이 있는 사람이 연락해 주세요.</Notice>
       ) : digits ? (
-        <QuickActions items={[
-          { label: "전화", icon: "phone", href: `tel:${digits}`, primary: true },
-          { label: "문자", icon: "sms", href: `sms:${digits}?&body=${smsBody}` },
-          { label: "번호 복사", icon: "copy", onClick: () => void copyPhone() },
-        ]} />
+        <ContactBar phone={lead.phone} name={lead.name ? `${lead.name} 손님` : "손님"} onCopy={() => void copyPhone()} smsBody={smsBody} />
       ) : (
-        <Notice>전화번호 없이 넣은 문의예요. {LEAD_SOURCE_LABEL[src]} 채팅으로 연락해 주세요.</Notice>
+        <Notice tone="warn">전화번호 없이 넣은 상담이에요. {LEAD_SOURCE_LABEL[src]} 채팅으로 연락해 주세요.</Notice>
       )}
 
       <NoticeLine n={say.notice} />
 
-      <div className="grid gap-3 rounded-2xl bg-white p-5">
-        <p className="text-[13px] font-bold text-[#8b95a1]">다음 할 일</p>
-        <p className="-mt-2 text-[17px] font-semibold leading-snug">{NEXT[lead.status]}</p>
-        {nextAction && <button type="button" disabled={busy} onClick={nextAction.run} className={btnBlock}>{nextAction.label}</button>}
-      </div>
+      <NextCard tone={lead.status === "new" ? "urgent" : "none"}
+        text={lead.status === "new" && !digits && !lead.piiHidden ? `${LEAD_SOURCE_LABEL[src]} 채팅으로 먼저 연락하고 '연락했어요'를 눌러 주세요.` : NEXT[lead.status]}
+        action={nextAction && <button type="button" disabled={busy} onClick={nextAction.run} className={lead.status === "new" && digits ? `${ghost} w-full` : btnBlock}>{nextAction.label}</button>} />
 
       <Group title="진행">
-        <Row title="진행 상태" onClick={canEdit ? () => setSheet("status") : undefined} right={<Chip tone={STATUS_CHIP[lead.status]}>{LEAD_STATUS_LABEL[lead.status]}</Chip>} />
+        <Row title="진행 상태" onClick={canEdit ? () => setSheet("status") : undefined} right={<Chip tone={STATUS_CHIP[lead.status]}>{stageText(lead.status)}</Chip>} />
         <Row title="담당" onClick={canAssign && people && people.length > 0 ? () => setSheet("assign") : undefined}
-          right={<span className={`text-[15px] font-medium ${lead.assignee ? "text-[#191f28]" : "text-[#8b95a1]"}`}>{lead.assignee ? who(lead.assignee) : "아직 안 맡김"}</span>} />
+          right={<span className={`text-[15px] font-medium ${lead.assignee ? "text-[#191f28]" : "text-[#8b95a1]"}`}>{lead.assignee ? who(lead.assignee) : "담당 없음"}</span>} />
         {lead.siteId
           ? <Row title="현장 일지" sub="이 상담으로 만든 현장" href={`/admin/sites/${lead.siteId}`} right={<Chip tone="accent">있음</Chip>} />
           : <Row title="계약·현장 일지" sub="서명 링크 연결 또는 바로 만들기" onClick={() => setSheet("contract")} right={<Chip>아직</Chip>} />}
@@ -230,7 +225,7 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
       <Sheet open={sheet === "status"} title="진행 상태 바꾸기" onClose={() => setSheet(null)}>
         <ul className="divide-y divide-[#f2f4f6] overflow-hidden rounded-2xl bg-white">
           {FLOW.map((s) => (
-            <Row key={s} title={LEAD_STATUS_LABEL[s]} onClick={() => { setSheet(null); if (s !== lead.status) void save({ status: s }, `'${LEAD_STATUS_LABEL[s]}'(으)로 바꿨어요.`); }}
+            <Row key={s} title={stageText(s)} onClick={() => { setSheet(null); if (s !== lead.status) void save({ status: s }, `'${LEAD_STATUS_LABEL[s]}'(으)로 바꿨어요.`); }}
               selected={lead.status === s} />
           ))}
         </ul>
@@ -238,7 +233,7 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
 
       <Sheet open={sheet === "assign"} title="담당 정하기" onClose={() => setSheet(null)}>
         <ul className="divide-y divide-[#f2f4f6] overflow-hidden rounded-2xl bg-white">
-          {[{ id: "", name: "안 맡김" }, ...(people ?? [])].map((x) => (
+          {[{ id: "", name: "담당 없음" }, ...(people ?? [])].map((x) => (
             <Row key={x.id || "none"} title={x.name} onClick={() => { setSheet(null); if (x.id !== (lead.assignee ?? "")) void save({ assignee: x.id }, x.id ? `${x.name}님에게 맡겼어요.` : "담당을 비웠어요."); }}
               selected={(lead.assignee ?? "") === x.id} />
           ))}

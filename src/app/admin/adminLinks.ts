@@ -27,7 +27,7 @@ export const MORE_GROUPS: MoreGroup[] = [
   {
     title: "일 받기",
     links: [
-      { href: "/admin/leads", label: "문의·상담", desc: "홈페이지·전화 문의 접수함, 직접 넣기", section: "leads", count: "leads" },
+      { href: "/admin/leads", label: "상담", desc: "홈페이지·전화 문의 접수함, 직접 넣기", section: "leads", count: "leads" },
       { href: "/admin/sales", label: "영업 연락", desc: "먼저 연락할 업체·고객사, 통화 기록, 다음 연락일", section: "sales", count: "sales" },
     ],
   },
@@ -43,16 +43,16 @@ export const MORE_GROUPS: MoreGroup[] = [
   {
     title: "현장",
     links: [
-      { href: "/admin/sites", label: "현장 일지", desc: "현장 소식·사진, 공정 체크, 고객님 링크", section: "sites" },
-      { href: "/admin/schedule", label: "2주 일정", desc: "팀장 미정·예정일 지난 현장", section: "schedule" },
+      { href: "/admin/sites", label: "현장", desc: "현장 일지: 소식·사진, 공정 체크, 고객님 링크", section: "sites" },
+      { href: "/admin/schedule", label: "일정", desc: "오늘부터 2주, 팀장 미정·예정일 지난 현장", section: "schedule" },
     ],
   },
   {
-    title: "돈",
+    title: "정산·승인",
     note: "인건비·세금은 계약서 앱에서 열리고 사장님만 봐요.",
     links: [
       { href: "/admin/approvals", label: "승인함", desc: "업체 지급·정산 조건·상담 지우기 요청과 승인", section: "approvals", count: "approvals" },
-      { href: "/admin/partners?tab=month", label: "업체 정산서", desc: "업체별 월 정산서, 지급 기록", section: "partners", icon: "won" },
+      { href: "/admin/partners?tab=month", label: "업체 정산", desc: "업체별 월 정산서, 지급 기록", section: "partners", icon: "won" },
       { href: CONTRACT_APP.home, label: "인건비·세금", desc: "팀장·일용직 일당, 업체 일감 수수료, 손익", external: true, perm: "root", section: "contract", icon: "won" },
     ],
   },
@@ -67,7 +67,7 @@ export const MORE_GROUPS: MoreGroup[] = [
 ];
 
 /** 전체 화면 맨 아래 줄 */
-export const ACCOUNT_LINK: MoreLink = { href: "/admin/account", label: "내 계정", desc: "누구로 로그인했는지, 비밀번호 바꾸기", section: "account" };
+export const ACCOUNT_LINK: MoreLink = { href: "/admin/account", label: "내 계정", desc: "누구로 로그인했는지, 비밀번호 바꾸기, 알림", section: "account" };
 
 /** 지금 주소가 어느 주 메뉴에 속하는지 */
 export function activeTab(path: string): string {

@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { LEAD_SOURCE_LABEL, LEAD_SOURCES, LEAD_STATUS_LABEL, leadSource, type Lead, type LeadSource, type LeadStatus } from "@/lib/leadShared";
+import { LEAD_SOURCE_LABEL, LEAD_SOURCES, LEAD_STAGE_LABEL, leadSubStatus, leadSource, type Lead, type LeadSource, type LeadStatus } from "@/lib/leadShared";
 import { manwon } from "@/lib/pricing";
-import { Empty, FilterChips, Group, Icon, Notice, Page, PageHead, Row, SearchBox, Segmented, Sheet, Skeleton, btn, ghost, input as dsInput, label as dsLabel, textarea, type ChipTone, fmtPhone, phoneOk, shortDate } from "../ds";
+import { AddButton, Empty, FilterChips, Group, Icon, MiniChips, Notice, Page, PageHead, Row, SearchBox, Sheet, Skeleton, btn, ghost, input as dsInput, label as dsLabel, textarea, type ChipTone, fmtPhone, phoneOk, shortDate } from "../ds";
 
 /** 탭 순서 = 상담 흐름 순서. 관리자 홈 흐름 막대의 링크(?tab=)와 이름을 맞춘다. */
 const TABS: { id: string; label: string; match: (s: LeadStatus) => boolean }[] = [
@@ -16,12 +16,13 @@ const TABS: { id: string; label: string; match: (s: LeadStatus) => boolean }[] =
   { id: "lost", label: "보류·취소", match: (s) => s === "lost" },
   { id: "all", label: "전체", match: () => true },
 ];
-const STATUS_CHIP: Record<LeadStatus, ChipTone> = {
+/** 단계마다 다른 색 하나(같은 색 = 같은 단계) */
+export const STATUS_CHIP: Record<LeadStatus, ChipTone> = {
   new: "danger",
   contacted: "warn",
-  visit: "info",
+  visit: "warn",
   quoted: "info",
-  won: "accent",
+  won: "success",
   lost: "neutral",
 };
 
@@ -39,7 +40,7 @@ export function ago(iso: string): string {
 function staleText(l: Lead): string | null {
   const h = (Date.now() - Date.parse(l.status === "new" ? l.createdAt : l.updatedAt)) / 3600000;
   if (l.status === "new" && h >= 3) return "아직 연락 전";
-  if (l.status === "quoted" && h >= 72) return `견적 뒤 ${Math.floor(h / 24)}일`;
+  if (l.status === "quoted" && h >= 72) return `견적 보낸 지 ${Math.floor(h / 24)}일`;
   if ((l.status === "contacted" || l.status === "visit") && h >= 120) return `${Math.floor(h / 24)}일째 멈춤`;
   return null;
 }
@@ -109,7 +110,7 @@ function ManualForm({ onDone, onCancel }: { onDone: (id: string) => void; onCanc
       {err && <Notice tone="danger">{err}</Notice>}
       <div className="grid grid-cols-3 gap-2">
         <button type="button" onClick={onCancel} className={ghost}>닫기</button>
-        <button type="button" onClick={() => void submit()} disabled={busy || !f.source || f.area.trim().length < 2} className={`col-span-2 ${btn}`}>{busy ? "넣는 중" : "접수함에 넣기"}</button>
+        <button type="button" onClick={() => void submit()} disabled={busy || !f.source || f.area.trim().length < 2} className={`col-span-2 ${btn}`}>{busy ? "넣는 중" : "상담에 넣기"}</button>
       </div>
     </div>
   );
@@ -172,11 +173,11 @@ export default function LeadsInbox({ base = "/admin" }: { base?: string }) {
         sub={leads ? (newCount ? <>진행 중 {openCount}건 · <b className="font-semibold text-[#d22030]">새 문의 {newCount}건</b></> : `진행 중 ${openCount}건 · 새 문의 없음`) : "홈페이지 신청과 직접 넣은 문의가 함께 모여요"}
         right={<>
           <button type="button" onClick={() => void load()} aria-label="새로고침" className="grid h-11 w-11 place-items-center rounded-full bg-white text-[#4e5968] ring-1 ring-[#e5e8eb]"><Icon name="refresh" size={19} /></button>
-          <button type="button" onClick={() => setAdding(true)} className="inline-flex h-11 items-center gap-1 rounded-full bg-[#23392f] pl-3 pr-4 text-[14px] font-semibold text-white"><Icon name="plus" size={18} />넣기</button>
+          <AddButton label="새 상담" onClick={() => setAdding(true)} />
         </>}
       />
 
-      <Sheet open={adding} title="문의 직접 넣기" onClose={() => setAdding(false)}>
+      <Sheet open={adding} title="새 상담 넣기" onClose={() => setAdding(false)}>
         <ManualForm onCancel={() => setAdding(false)} onDone={(id) => router.push(`${base}/leads/${id}`)} />
       </Sheet>
 
@@ -185,8 +186,8 @@ export default function LeadsInbox({ base = "/admin" }: { base?: string }) {
         <FilterChips label="상담 단계" value={tab} onChange={setTab}
           items={TABS.map((x) => ({ key: x.id, label: x.label, count: leads ? count(x.id) : undefined, hot: x.id === "new" }))} />
         {multi && (
-          <Segmented label="담당" value={owner} onChange={setOwner}
-            items={[{ key: "all", label: "담당 전체" }, { key: "me", label: "내가 맡은 것" }, { key: "none", label: "안 맡긴 것" }]} />
+          <MiniChips label="담당" value={owner} onChange={setOwner}
+            items={[{ key: "all", label: "모두" }, { key: "me", label: "나" }, { key: "none", label: "담당 없음" }]} />
         )}
       </div>
 
@@ -200,10 +201,10 @@ export default function LeadsInbox({ base = "/admin" }: { base?: string }) {
             const src = leadSource(l);
             return (
               <Row key={l.id} href={`/admin/leads/${l.id}`}
-                chip={{ text: LEAD_STATUS_LABEL[l.status], tone: STATUS_CHIP[l.status] }}
+                chip={{ text: LEAD_STAGE_LABEL[l.status], tone: STATUS_CHIP[l.status] }}
                 title={l.area}
                 sub={[l.quote?.type, l.quote ? `예상 ${manwon(l.quote.total)}` : "", l.photos.length ? `사진 ${l.photos.length}장` : "", l.name].filter(Boolean).join(" · ") || l.memo || "내용 없음"}
-                meta={<>{LEAD_SOURCE_LABEL[src]} · {ago(l.createdAt)}{l.wantDate ? ` · 희망 ${shortDate(l.wantDate)}` : ""}{multi ? ` · ${l.assignee ? `담당 ${nameOf(l.assignee)}` : "안 맡김"}` : ""}{stale && <b className="font-semibold text-[#d22030]"> · {stale}</b>}</>}
+                meta={<>{leadSubStatus(l.status) ? `${leadSubStatus(l.status)} · ` : ""}{LEAD_SOURCE_LABEL[src]} · {ago(l.createdAt)}{l.wantDate ? ` · 희망 ${shortDate(l.wantDate)}` : ""}{multi && l.assignee ? ` · 담당 ${l.assignee === staff?.me ? "나" : nameOf(l.assignee)}` : ""}{stale && <b className="font-semibold text-[#d22030]"> · {stale}</b>}</>}
               />
             );
           })}

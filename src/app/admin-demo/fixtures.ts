@@ -1,5 +1,6 @@
 // 예시 화면(/admin-demo) 전용 가짜 데이터. 실제 손님·업체 정보가 아니다. 날짜는 오늘 기준으로 만든다.
 import type { Lead } from "@/lib/leadShared";
+import type { ContractData, ContractDetail, QuoteData } from "@/lib/docsShared";
 import type { FieldCheckItem, FieldLog } from "@/lib/fieldLog";
 import { addMonth, seoulMonth, type PtnList, type PtnPartner, type PtnKind, type Settle } from "@/lib/ptnShared";
 import type { Approval, LogItem, OrgData, Perms, Role, SalesTarget, SalesTouch } from "@/lib/orgShared";
@@ -177,5 +178,70 @@ export function demoApprovals(): Approval[] {
   return [
     { id: 2, company: "dada", kind: "pay", target: `pDemoJob03:${addMonth(seoulMonth(), -1)}`, title: `예시 시험 일감업체 ${Number(addMonth(seoulMonth(), -1).slice(5))}월 지급 150,000원`, amount: 150000, payload: {}, note: "11월분 정산서 확인 끝", status: "pending", requestedAt: at(40), requestedBy: "pDemoKim01", requester: "김예시", decidedAt: null, decider: null, decisionNote: "", doneAt: null, canDecide: true, mine: false },
     { id: 1, company: "dada", kind: "lead.delete", target: "LDemo9", title: "상담 지우기 · 예시구 예시동", amount: null, payload: {}, note: "중복 문의", status: "done", requestedAt: at(3000), requestedBy: "pDemoPark1", requester: "박예시", decidedAt: at(2900), decider: "사장님", decisionNote: "", doneAt: at(2900), canDecide: false, mine: false },
+  ];
+}
+
+// ── 계약·견적 예시 (가짜 계약서·견적서) ─────────────────────────────────────
+
+export type DemoContract = { id: string; status: string; updated: number; data: ContractData; extra: Omit<ContractDetail, "ok" | "role" | "status" | "updated" | "data"> };
+const msAgo = (h: number) => Date.now() - h * 3600000;
+const SUP = { name: "다다워크", brand: "다다철거", rep: "예시대표", bizno: "000-00-00000", addr: "예시시 예시구", phone: "010-0000-0000", lic: "실내건축공사업(예시)", ins: "영업배상", insCo: "예시화재", insLimit: "1억", bank: "예시은행", acct: "000-0000-0000", holder: "다다워크" };
+const COND = { cancel: { days: 7, before: 10, after: 30, refund: 7 }, late: 1, delay: 3, defectM: 1, confirmDays: 3, noticeDays: 2, waste: "포함", wasteNote: "1톤 차량 2대 기준", keep: "창호·현관문" };
+
+export function demoContracts(): DemoContract[] {
+  return [
+    { id: "CDemo0001", status: "signed", updated: msAgo(30), data: { no: "D-2612-001", title: "예시 동탄 아파트 전체 철거", date: ymd(-3), vat: "excl", discount: 0,
+        client: { kind: "person", name: "예시 고객E", phone: "010-0000-0005", birth: "1980-01-01", addr: "예시 화성 동탄" },
+        site: { addr: "예시 화성 동탄 예시아파트 101동", type: "아파트", py: "33", m2: "109", year: "2008" },
+        work: { name: "아파트 전체 철거", start: ymd(0), end: ymd(2), tFrom: "09:00", tTo: "17:00" },
+        items: [{ name: "주방 철거", desc: "상하부장·타일", qty: "1", unit: "식", price: 1200000, waste: "포함" }, { name: "욕실 철거", desc: "2곳, 방수층 남김", qty: "2", unit: "곳", price: 1400000 }, { name: "바닥재 철거", desc: "강마루", qty: "33", unit: "평", price: 990000 }],
+        pay: { dep: 30, mid: 0, bal: 70, midWhen: "", balDays: 3 }, payments: [{ id: "p1", kind: "dep", date: ymd(-3), amount: 1077000, method: "계좌이체", payer: "예시 고객E", memo: "" }],
+        special: ["철거 중 발견되는 배관 누수는 따로 상의해요.", "엘리베이터 보양은 다다철거가 해요."], check: { elev: true, mgmt: true, util: true, breaker: false, photo: true, waste: "포함" }, ...COND,
+        staff: ["예시팀장"], schedMemo: "첫날 보양 먼저", sup: SUP, costs: [{ id: "k1", label: "폐기물 처리", amount: 600000, memo: "1톤 2대" }], crewWage: { 예시팀장: 250000 },
+        signedAt: msAgo(70), signer: "예시 고객E", reqLink: "https://sign.example/s/?t=예시", idv: { at: new Date(msAgo(71)).toISOString(), test: true } },
+      extra: { requests: [{ status: "signed", created: msAgo(74), viewed: msAgo(72), signed: msAgo(70), expires: msAgo(-600), signer: "예시 고객E" }],
+        idvLog: [{ at: msAgo(70.5), result: "signed", src: "server", seen: true, cur: true }, { at: msAgo(71), result: "ok", src: "server", test: true, seen: true, cur: true }],
+        changes: [], doneSigns: [], papers: [], access: { status: "filled", created: msAgo(60), filled: msAgo(50), purge: msAgo(-60) }, progress: { link: { views: 4, lastView: msAgo(5), created: msAgo(48) }, posts: 2 },
+        files: [{ kind: "철거 전 내부", name: "전1.jpg", size: 1, created: msAgo(40) }, { kind: "철거 전 내부", name: "전2.jpg", size: 1, created: msAgo(40) }] } },
+    { id: "CDemo0002", status: "sent", updated: msAgo(5), data: { no: "D-2612-002", title: "예시 정자동 욕실 철거", date: ymd(0), vat: "incl", discount: 0,
+        client: { kind: "person", name: "예시 고객D", phone: "010-0000-0004", addr: "예시 성남 분당구 정자동" },
+        site: { addr: "예시 성남 분당구 정자동 예시빌라", type: "빌라", py: "24", year: "1999" },
+        work: { name: "욕실 1곳 철거", start: ymd(2), end: ymd(2), tFrom: "09:00", tTo: "15:00" },
+        items: [{ name: "욕실 철거", desc: "타일·도기·천장재", qty: "1", unit: "곳", price: 880000, waste: "포함" }],
+        pay: { dep: 50, mid: 0, bal: 50, midWhen: "", balDays: 0 }, special: ["이웃 동의서는 손님이 받아요."], ...COND, staff: ["예시팀장"], sup: SUP, reqLink: "https://sign.example/s/?t=예시2" },
+      extra: { requests: [{ status: "pending", created: msAgo(5), viewed: msAgo(2), expires: msAgo(-160) }],
+        idvLog: [{ at: msAgo(1.5), result: "name_mismatch", src: "server", seen: false, cur: true }],
+        changes: [], doneSigns: [], papers: [], access: null, progress: { link: null, posts: 0 }, files: [] } },
+    { id: "CDemo0003", status: "signed", updated: msAgo(200), data: { no: "D-2611-014", title: "예시 영통 원룸 철거", date: ymd(-12), vat: "excl", discount: 50000, kind: "biz",
+        client: { kind: "biz", name: "예시대표", bizname: "예시상회", bizno: "000-00-00001", phone: "010-0000-0007", addr: "예시 수원 영통" },
+        site: { addr: "예시 수원 영통 예시상가 2층", type: "상가", py: "15" },
+        work: { name: "원룸 원상복구 철거", start: ymd(-8), end: ymd(-7) },
+        items: [{ name: "칸막이·천장 철거", qty: "15", unit: "평", price: 1350000, waste: "포함" }],
+        pay: { dep: 30, mid: 0, bal: 70, balDays: 7 }, payments: [{ id: "q1", kind: "dep", date: ymd(-12), amount: 430000, method: "계좌이체", payer: "예시상회" }, { id: "q2", kind: "bal", date: ymd(-6), amount: 1003000, method: "계좌이체", payer: "예시상회" }],
+        special: [], ...COND, staff: ["예시팀장"], sup: SUP, signedAt: msAgo(290), signer: "예시대표",
+        done: { date: ymd(-7), signer: "예시대표", via: "현장 서명", memo: "마감 확인" } },
+      extra: { requests: [{ status: "signed", created: msAgo(300), viewed: msAgo(295), signed: msAgo(290), signer: "예시대표" }], idvLog: [],
+        changes: [{ no: 1, status: "signed", signer: "예시대표", created: msAgo(250), signed: msAgo(248), snap: { memo: "천장 철거 추가" } }],
+        doneSigns: [{ status: "signed", created: msAgo(180), signed: msAgo(178), signer: "예시대표" }], papers: [{ kind: "service", status: "signed", signer: "예시팀장", created: msAgo(260), signed: msAgo(259) }],
+        access: { status: "deleted", created: msAgo(270), filled: msAgo(265), deleted: msAgo(170), reason: "작업 끝" }, progress: { link: null, posts: 1 }, files: [{ kind: "철거 후 내부", name: "후1.jpg", size: 1, created: msAgo(180) }] } },
+  ];
+}
+
+export function demoQuotes(): { id: string; updated: number; data: QuoteData }[] {
+  const q = (id: string, h: number, o: QuoteData["quote"], total: number, approved: boolean): { id: string; updated: number; data: QuoteData } => ({
+    id, updated: msAgo(h),
+    data: { id, no: o?.no, title: o?.title, customer: o?.customer, site: o?.site, siteType: o?.siteType, total, vatLabel: o?.vat === "incl" ? "부가세 포함" : "부가세 별도", date: o?.date, updatedAt: msAgo(h),
+      quote: { ...o, ...(approved ? { approval: { at: msAgo(h - 1) } } : {}) } },
+  });
+  return [
+    q("QDemo0001", 6, { no: "Q-2612-031", title: "예시 용인 풍덕천동 아파트 철거 견적", date: ymd(0), customer: "예시 고객B", customerType: "person", phone: "010-0000-0002", site: "예시 용인 수지구 풍덕천동", siteType: "아파트", area: "33평", floor: "12층", elevator: "있음", parking: "지하 가능", workTime: "09:00~17:00", schedule: "1월 중",
+      items: [{ id: "i1", name: "주방 철거", spec: "상하부장", qty: "1", unit: "식", price: "1200000" }, { id: "i2", name: "욕실 철거", spec: "2곳", qty: "2", unit: "곳", price: "700000" }, { id: "i3", name: "바닥 철거", spec: "강마루", qty: "33", unit: "평", price: "30000" }, { id: "i4", name: "폐기물 처리", spec: "1톤", qty: "2", unit: "대", price: "250000" }],
+      stages: [{ id: "s1", name: "계약금", pct: "30", when: "계약할 때" }, { id: "s2", name: "잔금", pct: "70", when: "공사 끝난 뒤" }],
+      vat: "excl", discount: "", roundDown: true, validDays: "14", include: "보양\n폐기물 처리", exclude: "설비 원상복구\n전기 공사", remarks: "현장 확인 뒤 금액이 달라질 수 있어요.", proof: "세금계산서", proofWhen: "잔금 때", account: "예시은행 000-0000-0000" }, 4490000, false),
+    q("QDemo0002", 30, { no: "Q-2612-028", title: "예시 정자동 욕실 철거 견적", date: ymd(-1), customer: "예시 고객D", customerType: "person", site: "예시 성남 분당구 정자동", siteType: "빌라",
+      items: [{ id: "j1", name: "욕실 철거", spec: "타일·도기·천장재", qty: "1", unit: "곳", price: "800000" }], stages: [{ id: "t1", name: "계약금", pct: "50", when: "계약할 때" }, { id: "t2", name: "잔금", pct: "50", when: "작업 당일" }],
+      vat: "incl", validDays: "7", include: "폐기물 처리", remarks: "" }, 880000, true),
+    q("QDemo0003", 120, { no: "Q-2611-090", title: "예시 영통 상가 원상복구", date: ymd(-14), customer: "예시상회", customerType: "biz", custCeo: "예시대표", custRegno: "000-00-00001", site: "예시 수원 영통", siteType: "상가",
+      items: [{ id: "k1", name: "칸막이·천장 철거", qty: "15", unit: "평", price: "90000" }], vat: "excl", validDays: "14" }, 1350000, true),
   ];
 }

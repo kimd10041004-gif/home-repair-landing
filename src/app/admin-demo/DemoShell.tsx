@@ -21,7 +21,11 @@ import PartnersAdmin from "../admin/partners/PartnersAdmin";
 import PartnerDetail from "../admin/partners/[id]/PartnerDetail";
 import { LEAD_CONTACT_KINDS, LEAD_SOURCES, LEAD_STATUS_LABEL, visitText, type Lead, type LeadContactKind, type LeadLogItem, type LeadSource } from "@/lib/leadShared";
 import type { FieldLog } from "@/lib/fieldLog";
-import { demoApprovals, demoKinds, demoLeads, demoOrg, demoOrgLog, demoPartners, demoSales, demoSalesLog, demoSites } from "./fixtures";
+import { demoApprovals, demoContracts, demoKinds, demoLeads, demoOrg, demoOrgLog, demoPartners, demoQuotes, demoSales, demoSalesLog, demoSites, type DemoContract } from "./fixtures";
+import type { ContractData, ContractSum, QuoteData } from "@/lib/docsShared";
+import DocsList from "../admin/docs/DocsList";
+import ContractView from "../admin/docs/c/[id]/ContractView";
+import QuoteView from "../admin/docs/q/[id]/QuoteView";
 import SalesList from "../admin/sales/SalesList";
 import SalesDetail from "../admin/sales/[id]/SalesDetail";
 import ApprovalsInbox from "../admin/approvals/ApprovalsInbox";
@@ -38,7 +42,7 @@ const demoRoster: { name: string; role: string; linked: { id: string; name: stri
   { name: "박기사", role: "leader", linked: null },
   { name: "김반장", role: "", linked: null },
 ];
-type Db = { leads: Lead[]; sites: FieldLog[]; ptn: PtnList; log: Record<string, { at: string; ev: string }[]>; org: OrgData; sales: SalesTarget[] };
+type Db = { leads: Lead[]; sites: FieldLog[]; ptn: PtnList; log: Record<string, { at: string; ev: string }[]>; org: OrgData; sales: SalesTarget[]; contracts: DemoContract[]; quotes: { id: string; updated: number; data: QuoteData }[] };
 let db: Db | null = null;
 
 // 보는 사람 바꾸기(?as=): 역할마다 아래 탭·더보기·오늘 화면이 어떻게 달라지는지 보여 준다
@@ -158,6 +162,7 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
       return json(s);
     }
   }
+  if (parts[0] === "docs" && method === "GET") return docs(parts);
   if (parts[0] === "partners") return partners(parts, method, b, u);
   if (parts[0] === "staff") {
     if (parts[1] === "log") return json({ ok: true, items: demoOrgLog().filter((x) => !u.searchParams.get("person") || x.actor === u.searchParams.get("person") || x.target === u.searchParams.get("person")) });
@@ -203,6 +208,56 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
 }
 
 // 업체 명부 예시: 메모리에서만 바뀌고, 새로 고치면 처음으로 돌아간다.
+// 계약·견적(예시): 실제 DB(db/docs_v1.sql)와 같은 규칙으로 거른다
+function docWho(ac: Actor): { role: "owner" | "manager" | "leader"; pii: boolean; crew: string | null } | null {
+  if (ac.root) return { role: "owner", pii: true, crew: null };
+  const app = appRoleOf(ac);
+  const role = app ?? (hasAny(ac, "contract.view") || hasAny(ac, "contract.edit") ? "leader" : null);
+  return role ? { role, pii: hasAny(ac, "cust.pii"), crew: myCrewName(ac) } : null;
+}
+function cFor(w: NonNullable<ReturnType<typeof docWho>>, d: ContractData): ContractData {
+  let x: ContractData = { ...d };
+  if (w.role === "manager") { const { costs: _c, crewWage: _w, ...r } = x; void _c; void _w; x = r; }
+  if (w.role === "leader") {
+    const { pay: _p, payments: _y, costs: _c, crewWage: _w, discount: _d, reqLink: _l, cancel: _x, consents: _n, ...r } = x; void _p; void _y; void _c; void _w; void _d; void _l; void _x; void _n;
+    x = { ...r, items: (d.items ?? []).map(({ price: _q, ...it }) => { void _q; return it; }), sup: d.sup ? { ...d.sup, bank: undefined, acct: undefined, holder: undefined } : undefined, _lim: true };
+  }
+  if (!w.pii) x = { ...x, client: { ...(x.client ?? {}), phone: undefined, birth: undefined, bizno: undefined }, fill: x.fill ? { ...x.fill, phone: undefined, birth: undefined } : undefined };
+  return x;
+}
+function docs(parts: string[]): Response {
+  const d = db!;
+  const ac = demoActor();
+  const w = docWho(ac);
+  const canQ = ac.root || bestScope(ac, "quote.view") === "company" || bestScope(ac, "quote.edit") === "company";
+  const mine = (c: DemoContract) => !w || w.role !== "leader" || (Boolean(w.crew) && (c.data.staff ?? []).includes(w.crew as string));
+  if (!parts[1]) {
+    const contracts: ContractSum[] = !w ? [] : d.contracts.filter(mine).map((c) => {
+      const x = cFor(w, c.data);
+      const req = c.extra.requests.find((r) => r.status !== "void");
+      return { id: c.id, no: x.no, title: x.title, status: c.status, date: x.date, client: x.client?.bizname || x.client?.name, clientKind: x.client?.kind, addr: x.site?.addr, start: x.work?.start, end: x.work?.end, workName: x.work?.name,
+        sum: w.role === "leader" ? undefined : (x.items ?? []).reduce((s, it) => s + (it.price ?? 0), 0), vat: x.vat, signedAt: x.signedAt, updated: c.updated, staff: x.staff,
+        req, idvAlert: w.role === "leader" ? undefined : c.extra.idvLog.filter((l) => !l.seen && ["name_mismatch", "birth_mismatch", "used"].includes(l.result)).length || undefined,
+        changes: c.extra.changes.length || undefined, doneSign: c.extra.doneSigns[0]?.status, done: Boolean(x.done) };
+    });
+    return json({ ok: true, role: w?.role ?? null, canContract: Boolean(w), canQuote: canQ, contracts,
+      quotes: canQ ? d.quotes.map((q) => ({ id: q.id, no: q.data.no, title: q.data.title, customer: q.data.customer, site: q.data.site, siteType: q.data.siteType, total: q.data.total, vatLabel: q.data.vatLabel, date: q.data.date, updated: q.updated, approved: Boolean(q.data.quote?.approval), sample: q.data.quote?.sample })) : [] });
+  }
+  if (parts[1] === "c") {
+    const c = d.contracts.find((x) => x.id === parts[2]);
+    if (!w || !c || !mine(c)) return json({ error: "찾을 수 없어요. 지워졌거나 볼 권한이 없을 수 있어요." }, 404);
+    const lead = w.role === "leader";
+    return json({ ok: true, role: w.role, status: c.status, updated: c.updated, data: cFor(w, c.data), ...c.extra,
+      idvLog: lead ? [] : c.extra.idvLog, changes: lead ? [] : c.extra.changes, papers: w.role === "owner" ? c.extra.papers : [] });
+  }
+  if (parts[1] === "q") {
+    const q = d.quotes.find((x) => x.id === parts[2]);
+    if (!canQ || !q) return json({ error: "찾을 수 없어요. 지워졌거나 볼 권한이 없을 수 있어요." }, 404);
+    return json({ ok: true, updated: q.updated, data: q.data });
+  }
+  return json({ error: "찾을 수 없어요." }, 404);
+}
+
 function partners(parts: string[], method: string, b: Record<string, unknown>, u: URL): Response {
   const d = db!;
   const now = new Date().toISOString();
@@ -294,7 +349,7 @@ function partners(parts: string[], method: string, b: Record<string, unknown>, u
 
 function install() {
   if (db || typeof window === "undefined") return;
-  db = { leads: demoLeads(), sites: demoSites(), ptn: demoPartners(), log: {}, org: demoOrg(), sales: demoSales() };
+  db = { leads: demoLeads(), sites: demoSites(), ptn: demoPartners(), log: {}, org: demoOrg(), sales: demoSales(), contracts: demoContracts(), quotes: demoQuotes() };
   // 계약된 예시 상담(고객E) ↔ 예시 동탄 현장 연결
   const won = db.leads.find((l) => l.status === "won");
   if (won && db.sites[0]) won.siteId = db.sites[0].id;
@@ -365,6 +420,9 @@ export default function DemoShell({ path, siteData }: { path: string[]; siteData
     else if (a === "sales" && b) screen = <SalesDetail key={b} id={b} base={BASE} />;
     else if (a === "sales") screen = <SalesList base={BASE} />;
     else if (a === "approvals") screen = <ApprovalsInbox base={BASE} />;
+    else if (a === "docs" && b === "c" && path[2]) screen = <ContractView key={path[2]} id={path[2]} />;
+    else if (a === "docs" && b === "q" && path[2]) screen = <QuoteView key={path[2]} id={path[2]} />;
+    else if (a === "docs") screen = <DocsList />;
     else if (a === "staff" && b) screen = <StaffPerson key={b} id={b} base={BASE} />;
     else if (a === "staff") screen = <StaffAdmin base={BASE} />;
     else if (a === "partners") screen = <PartnersAdmin base={BASE} />;

@@ -108,7 +108,7 @@ export const SECTIONS: Record<SectionKey, { label: string; icon: IconName; color
   site: { label: "홈페이지", icon: "globe", color: "#1098ad", tint: "#e3f8fb" },
   account: { label: "내 계정", icon: "user", color: "#5c677d", tint: "#eef0f4" },
   more: { label: "전체", icon: "grid", color: "#4e5968", tint: "#eef0f4" },
-  contract: { label: "계약서 앱", icon: "doc", color: "#8b6343", tint: "#f6efe6" },
+  contract: { label: "계약·견적", icon: "doc", color: "#8b6343", tint: "#f6efe6" },
 };
 export function sectionOf(path: string): SectionKey {
   const p = path.replace(/^\/admin-demo/, "/admin");

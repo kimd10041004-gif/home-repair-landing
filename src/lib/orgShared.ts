@@ -105,6 +105,8 @@ export function routePerm(pathname: string, method = "GET"): string {
   if (p === "/admin/site") return `web.view@${DEFAULT_COMPANY}`;
   if (p.startsWith("/admin/staff")) return "staff.view";
   if (p.startsWith("/admin/sales")) return "sales.view";
+  // 계약·견적 보기: 계약이나 견적 중 하나라도 볼 수 있으면(무엇을 보는지는 DB가 거른다)
+  if (p.startsWith("/admin/docs")) return "contract.view|contract.edit|quote.view|quote.edit|site.view";
   // 승인함: 승인할 권한이 있거나, 승인을 요청할 일(지급 기록·업체 조건·상담 지우기)을 하는 사람만. 볼 것은 DB가 거른다(내 요청 + 내가 승인할 것)
   if (p === "/admin/approvals") return "pay.approve|inq.approve|ptn.approve|pay.edit|ptn.edit|inq.edit";
   // API
@@ -112,6 +114,7 @@ export function routePerm(pathname: string, method = "GET"): string {
   if (p === "/api/admin/push") return "any"; // 기기는 사람별로 저장, 볼 수 있는 일만 알린다
   if (p.startsWith("/api/admin/approvals")) return "any"; // 요청·승인 권한은 DB가 확인한다
   if (p.startsWith("/api/admin/sales")) return read ? "sales.view" : "sales.edit";
+  if (p.startsWith("/api/admin/docs")) return read ? "contract.view|contract.edit|quote.view|quote.edit|site.view" : "root"; // 읽기만
   if (p === "/api/admin/staff/people") return "any"; // 배정할 사람 고르기(이름만, 권한 범위 안)
   if (p.startsWith("/api/admin/leads")) {
     if (/\/(contract|convert)$/.test(p)) return "site.edit";

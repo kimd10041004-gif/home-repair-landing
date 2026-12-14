@@ -33,8 +33,9 @@ export const MORE_GROUPS: MoreGroup[] = [
   },
   {
     title: "견적·계약",
-    note: "계약서 앱에서 열려요. 직원은 관리 화면과 같은 아이디·비밀번호예요.",
+    note: "만들기·고치기·서명 요청은 계약서 앱에서 열려요. 직원은 관리 화면과 같은 아이디·비밀번호예요.",
     links: [
+      { href: "/admin/docs", label: "계약·견적 한눈에", short: "계약·견적", desc: "계약서·견적서 목록, 서명 진행, 본인인증 기록, 변경 계약·완료 확인", perm: "contract.view|contract.edit|quote.view|quote.edit|site.view", section: "contract", icon: "doc" },
       { href: CONTRACT_APP.quote, label: "견적서 만들기", short: "견적서", desc: "단가표로 견적서를 만들고 대표 승인", external: true, perm: "app.manager", section: "contract", icon: "doc" },
       { href: CONTRACT_APP.home, label: "계약서·서명", desc: "계약서 보내기, 변경계약, 완료 확인서", external: true, perm: "app", section: "contract", icon: "pen" },
       { href: CONTRACT_APP.prices, label: "단가표", desc: "철거·설비 단가", external: true, perm: "app.manager", section: "contract", icon: "price" },
@@ -76,7 +77,7 @@ export function activeTab(path: string): string {
   if (path.startsWith("/admin/sales")) return "/admin/sales";
   if (path.startsWith("/admin/sites")) return "/admin/sites";
   if (path.startsWith("/admin/schedule")) return "/admin/schedule";
-  return "/admin/more"; // 업체·승인함·직원·홈페이지 등은 모두 '전체'
+  return "/admin/more"; // 계약·견적(/admin/docs)도 '전체'에서 연다 // 업체·승인함·직원·홈페이지 등은 모두 '전체'
 }
 
 /** 찾기(위 막대)에 넣을 메뉴: 열 수 있는 주 메뉴 + 더보기 메뉴. 같은 주소는 한 번만 */

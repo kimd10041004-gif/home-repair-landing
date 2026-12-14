@@ -87,9 +87,9 @@ export default function AdminToday() {
   return (
     <Page>
       <PageHead
-        eyebrow={`${dayTitle(data.today)}${me.root ? "" : ` · ${me.name}님`}`}
+        eyebrow={dayTitle(data.today)}
         title={total ? <>할 일 <span className={urgentCount ? "text-[#d22030]" : ""}>{total}건</span></> : "급한 일 없어요"}
-        sub={total ? (urgentCount ? `그중 ${urgentCount}건은 오늘 꼭 봐야 해요` : "급한 건 없어요. 위에서부터 처리하면 돼요") : "새 문의·밀린 현장·승인 요청이 모두 비어 있어요"}
+        sub={total ? (urgentCount ? (urgentCount === total ? "모두 오늘 꼭 봐야 해요" : `그중 ${urgentCount}건은 오늘 꼭 봐야 해요`) : "급한 건 없어요. 위에서부터 처리하면 돼요") : "새 문의·밀린 현장·승인 요청이 모두 비어 있어요"}
         right={<button type="button" onClick={() => void load()} aria-label="새로고침" className={`grid h-10 w-10 place-items-center rounded-full bg-white text-[#4e5968] ring-1 ring-[#e5e8eb] ${busy ? "animate-spin" : ""}`}><Icon name="refresh" size={19} /></button>}
       />
 

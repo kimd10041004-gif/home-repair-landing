@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LEAD_SOURCE_LABEL, LEAD_STATUS_LABEL, leadSource, type Lead, type LeadStatus } from "@/lib/leadShared";
@@ -19,9 +19,21 @@ const NEXT: Record<LeadStatus, string> = {
   lost: "보류·취소된 상담이에요. 다시 연락이 오면 상태를 바꾸면 돼요.",
 };
 
-export default function LeadDetail({ initial }: { initial: Lead }) {
+type Who = { id: string; name: string };
+
+export default function LeadDetail({ initial, canEdit = true, canAssign = true, canDelete = true }: { initial: Lead; canEdit?: boolean; canAssign?: boolean; canDelete?: boolean }) {
   const router = useRouter();
   const [lead, setLead] = useState(initial);
+  const [people, setPeople] = useState<Who[] | null>(null);
+  // 담당자 이름(배정할 수 있는 사람만 목록을 받는다. 못 받으면 '맡은 사람 있음'으로만 보임)
+  useEffect(() => {
+    if (!canAssign && !initial.assignee) return;
+    fetch("/api/admin/staff/people", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { people?: Who[] } | null) => setPeople(d?.people ?? []))
+      .catch(() => setPeople([]));
+  }, [canAssign, initial.assignee]);
+  const who = (id?: string) => (id ? (people?.find((p) => p.id === id)?.name ?? (id === "p-root" ? "사장님" : "직원")) : "");
   const [note, setNote] = useState(initial.note);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -36,6 +48,7 @@ export default function LeadDetail({ initial }: { initial: Lead }) {
       if (!r.ok) throw new Error(d.error);
       setLead(d);
       setMsg(ok);
+      if (d.canEdit === false) router.refresh();
     } catch (e) {
       setMsg(e instanceof Error && e.message ? e.message : "저장하지 못했습니다.");
     } finally {
@@ -116,7 +129,9 @@ export default function LeadDetail({ initial }: { initial: Lead }) {
         <span className="shrink-0 rounded bg-slate-100 px-2 py-1 text-xs font-semibold">{LEAD_STATUS_LABEL[lead.status]}</span>
       </div>
 
-      {digits ? (
+      {lead.piiHidden ? (
+        <p className="mt-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-600">손님 연락처는 가려져 있어요. 연락처를 볼 권한이 있는 사람이 연락해 주세요.</p>
+      ) : digits ? (
         <div className="mt-4 grid grid-cols-3 gap-2">
           <a href={`tel:${digits}`} className="flex min-h-12 items-center justify-center rounded-lg bg-[#23392f] font-semibold text-white">전화</a>
           <a href={`sms:${digits}?&body=${smsBody}`} className="flex min-h-12 items-center justify-center rounded-lg border border-[#23392f] font-semibold">문자</a>
@@ -127,6 +142,21 @@ export default function LeadDetail({ initial }: { initial: Lead }) {
       )}
 
       <p className="mt-4 rounded-xl border border-slate-200 bg-white p-3 text-sm"><b className="mr-1 text-[#23392f]">다음 할 일</b>{NEXT[lead.status]}</p>
+
+      <section className="mt-4 rounded-xl border border-slate-200 bg-white p-3 text-sm">
+        <div className="flex items-center justify-between gap-3">
+          <span><b className="mr-1 text-[#23392f]">담당</b>{lead.assignee ? who(lead.assignee) : "아직 안 맡김"}</span>
+          {canAssign && people && people.length > 0 ? (
+            <label className="flex items-center gap-2">
+              <span className="sr-only">담당자 바꾸기</span>
+              <select value={lead.assignee ?? ""} disabled={busy} onChange={(e) => save({ assignee: e.target.value }, e.target.value ? `${who(e.target.value)}님에게 맡겼습니다.` : "담당을 비웠습니다.")} className="min-h-11 rounded-lg border border-slate-300 bg-white px-2 text-base">
+                <option value="">안 맡김</option>
+                {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </label>
+          ) : null}
+        </div>
+      </section>
 
       {msg && <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm" role="status">{msg}</p>}
 
@@ -164,12 +194,12 @@ export default function LeadDetail({ initial }: { initial: Lead }) {
         <h2 className="text-sm font-bold text-slate-500">진행 상태</h2>
         <div className="mt-2 flex flex-wrap gap-2">
           {FLOW.map((s) => (
-            <button key={s} type="button" disabled={busy} onClick={() => save({ status: s }, `'${LEAD_STATUS_LABEL[s]}'(으)로 바꿨습니다.`)} className={`min-h-11 rounded-lg border px-3 text-sm ${lead.status === s ? "border-[#23392f] bg-[#23392f] text-white" : "border-slate-300 bg-white"}`}>{LEAD_STATUS_LABEL[s]}</button>
+            <button key={s} type="button" disabled={busy || !canEdit} onClick={() => save({ status: s }, `'${LEAD_STATUS_LABEL[s]}'(으)로 바꿨습니다.`)} className={`min-h-11 rounded-lg border px-3 text-sm ${lead.status === s ? "border-[#23392f] bg-[#23392f] text-white" : "border-slate-300 bg-white"}`}>{LEAD_STATUS_LABEL[s]}</button>
           ))}
         </div>
-        <label className="mt-4 block text-sm font-bold text-slate-500" htmlFor="lead-note">사장님 메모 <span className="font-normal">(손님에게 안 보임)</span></label>
+        <label className="mt-4 block text-sm font-bold text-slate-500" htmlFor="lead-note">내부 메모 <span className="font-normal">(손님에게 안 보임)</span></label>
         <textarea id="lead-note" value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder="예: 12/10 오후 3시 방문 약속, 보증금 문제로 날짜 유동적" className="mt-1 w-full rounded-lg border border-slate-300 p-3 text-base" />
-        <button type="button" disabled={busy || note === lead.note} onClick={() => save({ note }, "메모를 저장했습니다.")} className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 font-semibold disabled:opacity-40">메모 저장</button>
+        <button type="button" disabled={busy || !canEdit || note === lead.note} onClick={() => save({ note }, "메모를 저장했습니다.")} className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 font-semibold disabled:opacity-40">메모 저장</button>
       </section>
 
       <section className="mt-6 rounded-xl border border-[#e85c2c] bg-[#fff7f3] p-4">
@@ -203,7 +233,7 @@ export default function LeadDetail({ initial }: { initial: Lead }) {
         )}
       </section>
 
-      <button type="button" onClick={remove} className="mt-10 text-sm text-red-600 underline">이 신청 삭제 (개인정보 함께 삭제)</button>
+      {canDelete ? <button type="button" onClick={remove} className="mt-10 text-sm text-red-600 underline">이 신청 삭제 (개인정보 함께 삭제)</button> : null}
     </div>
   );
 }

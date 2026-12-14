@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getLead, updateLeadState } from "@/lib/leads";
+import { actorOf } from "@/lib/actor";
+import { canEditLead } from "@/lib/leadAccess";
 import { CONTRACT_ERROR_TEXT, fetchContractSummary } from "@/lib/contractImport";
 import { createFieldLog, getFieldLog, listFieldLogs } from "@/lib/fieldLog";
 
@@ -11,7 +13,9 @@ type Ctx = { params: Promise<{ id: string }> };
 export async function POST(req: NextRequest, { params }: Ctx) {
   const { id } = await params;
   const lead = await getLead(id);
-  if (!lead) return NextResponse.json({ error: "신청을 찾을 수 없습니다." }, { status: 404 });
+  const a = await actorOf(req);
+  // 상담을 고칠 수 있는 사람만(주소 권한: 현장 만들기는 미들웨어가 확인)
+  if (!lead || !a || !canEditLead(a, lead)) return NextResponse.json({ error: "신청을 찾을 수 없습니다." }, { status: 404 });
   let link = "";
   try {
     link = String(((await req.json()) as { link?: unknown }).link ?? "");

@@ -29,9 +29,18 @@ async function shareOrCopy(title: string, text: string, setMsg: (m: string) => v
   }
 }
 
-export default function FieldLogEditor({ initial, initialMsg }: { initial: FieldLog; initialMsg?: string }) {
+export default function FieldLogEditor({ initial, initialMsg, canEdit = true, canTeam = true }: { initial: FieldLog; initialMsg?: string; canEdit?: boolean; canTeam?: boolean }) {
   const [log, setLog] = useState<FieldLog>(initial);
-  const [form, setForm] = useState({ title: initial.title, customer: initial.customer, scope: initial.scope, startDate: initial.startDate, endDate: initial.endDate, status: initial.status, completedAt: initial.completedAt, plan: initial.plan ?? [], crewName: initial.crewName ?? "", checklist: (initial.checklist ?? []).map((c) => ({ id: c.id, label: c.label })) });
+  const [teams, setTeams] = useState<{ id: string; name: string }[]>([]);
+  // 맡은 팀 고르기: 팀이 있고, 팀을 정할 수 있는 사람에게만 보인다
+  useEffect(() => {
+    if (!canTeam) return;
+    fetch("/api/admin/staff/people", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setTeams(Array.isArray(d?.teams) ? d.teams : []))
+      .catch(() => setTeams([]));
+  }, [canTeam]);
+  const [form, setForm] = useState({ team: initial.team ?? "", title: initial.title, customer: initial.customer, scope: initial.scope, startDate: initial.startDate, endDate: initial.endDate, status: initial.status, completedAt: initial.completedAt, plan: initial.plan ?? [], crewName: initial.crewName ?? "", checklist: (initial.checklist ?? []).map((c) => ({ id: c.id, label: c.label })) });
   const [lastPosted, setLastPosted] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(initialMsg ?? null);
@@ -215,6 +224,15 @@ export default function FieldLogEditor({ initial, initialMsg }: { initial: Field
         <input id="f-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className={input} />
         <label className="mt-3 block text-sm font-semibold" htmlFor="f-customer">고객님 호칭 (선택)</label>
         <input id="f-customer" value={form.customer} onChange={(e) => setForm({ ...form, customer: e.target.value })} placeholder="예: 김OO 고객님" className={input} />
+        {canTeam && teams.length > 0 && (
+          <>
+            <label className="mt-3 block text-sm font-semibold" htmlFor="f-team">맡은 팀 <span className="font-normal text-slate-500">(그 팀 팀장 계정에 이 현장이 보여요)</span></label>
+            <select id="f-team" value={form.team} onChange={(e) => setForm({ ...form, team: e.target.value })} className={input}>
+              <option value="">팀 없음</option>
+              {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+          </>
+        )}
         <label className="mt-3 block text-sm font-semibold" htmlFor="f-crew">담당 팀장 (선택)</label>
         <input id="f-crew" value={form.crewName} onChange={(e) => setForm({ ...form, crewName: e.target.value })} placeholder="예: 박기사" className={input} />
         <label className="mt-3 block text-sm font-semibold" htmlFor="f-scope">작업 범위 <span className="font-normal text-slate-500">(완료 확인서에 들어갑니다)</span></label>
@@ -260,8 +278,8 @@ export default function FieldLogEditor({ initial, initialMsg }: { initial: Field
           <option value="done">공사 완료</option>
         </select>
         {(statusTouched ? form.status : log.status) === "done" && (<><label className="mt-3 block text-sm font-semibold" htmlFor="f-done">완료일</label><input id="f-done" type="date" value={form.completedAt} onChange={(e) => setForm({ ...form, completedAt: e.target.value })} className={input} /></>)}
-        <button type="button" onClick={() => void saveInfo()} disabled={busy} className="mt-4 min-h-12 w-full rounded-lg bg-[#23392f] font-semibold text-white disabled:opacity-50">현장 정보 저장</button>
-        {log.status !== "done" && <button type="button" onClick={complete} disabled={busy} className="mt-2 min-h-12 w-full rounded-lg border border-[#23392f] font-semibold">공사 완료 처리 (완료 확인서 열기)</button>}
+        <button type="button" onClick={() => void saveInfo()} disabled={busy || !canEdit} className="mt-4 min-h-12 w-full rounded-lg bg-[#23392f] font-semibold text-white disabled:opacity-50">현장 정보 저장</button>
+        {log.status !== "done" && canEdit && <button type="button" onClick={complete} disabled={busy} className="mt-2 min-h-12 w-full rounded-lg border border-[#23392f] font-semibold">공사 완료 처리 (완료 확인서 열기)</button>}
       </section>
 
       <div className="mt-10 flex flex-wrap gap-x-6 gap-y-3 text-sm">

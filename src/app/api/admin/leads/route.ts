@@ -1,18 +1,34 @@
 import { NextRequest, NextResponse } from "next/server";
-import { listLeads, sanitizeManual, saveSubmission, updateLeadState } from "@/lib/leads";
+import { sanitizeManual, saveSubmission, updateLeadState } from "@/lib/leads";
+import { actorOf } from "@/lib/actor";
+import { visibleLeads } from "@/lib/leadAccess";
+import { bestScope, DEFAULT_BRANCH, DEFAULT_COMPANY, type Actor } from "@/lib/orgShared";
 
-// 인증은 middleware.ts가 처리한다(/api/admin/*).
-export async function GET() {
+// 로그인·주소 권한은 middleware.ts가, 상담 하나하나를 볼 수 있는지는 여기서(leadAccess) 거른다.
+export async function GET(req: NextRequest) {
+  const a = await actorOf(req);
+  if (!a) return NextResponse.json({ error: "다시 로그인해 주세요." }, { status: 401 });
   try {
-    return NextResponse.json(await listLeads());
+    return NextResponse.json(await visibleLeads(a));
   } catch (error) {
     console.error("[api/admin/leads] list failed", error);
     return NextResponse.json({ error: "접수함을 불러오지 못했습니다." }, { status: 500 });
   }
 }
 
-/** 사장님이 셀인해·당근·전화로 받은 문의를 접수함에 직접 넣는다. 알림은 보내지 않는다. */
+/** 새 상담이 어느 회사·지점에 들어가고 누가 맡는지: 넣은 사람의 소속. '맡은 것만' 권한이면 넣은 사람이 맡는다. */
+function placeFor(a: Actor): { company: string; branch: string; assignee?: string } {
+  if (a.root) return { company: DEFAULT_COMPANY, branch: DEFAULT_BRANCH };
+  const m = a.m.find((x) => a.r[x.r]?.["inq.edit"]) ?? a.m[0];
+  const company = m?.c ?? DEFAULT_COMPANY;
+  const branch = m?.b ?? (company === DEFAULT_COMPANY ? DEFAULT_BRANCH : "");
+  return bestScope(a, "inq.edit") === "own" ? { company, branch, assignee: a.id } : { company, branch };
+}
+
+/** 셀인해·당근·전화로 받은 문의를 접수함에 직접 넣는다. 알림은 보내지 않는다. */
 export async function POST(req: NextRequest) {
+  const a = await actorOf(req);
+  if (!a) return NextResponse.json({ error: "다시 로그인해 주세요." }, { status: 401 });
   let body: unknown;
   try {
     body = await req.json();
@@ -24,8 +40,9 @@ export async function POST(req: NextRequest) {
   try {
     await saveSubmission(parsed.lead);
     const status = (body as Record<string, unknown>).status;
+    const place = placeFor(a);
     // 이미 통화한 문의는 '연락함'으로 바로 넣을 수 있다.
-    if (status === "contacted") await updateLeadState(parsed.lead.id, { status: "contacted" });
+    await updateLeadState(parsed.lead.id, { ...(status === "contacted" ? { status: "contacted" } : {}), ...place });
     return NextResponse.json({ id: parsed.lead.id }, { status: 201 });
   } catch (error) {
     console.error("[api/admin/leads] manual save failed", error);

@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import PushToggle from "../PushToggle";
-import { MORE_GROUPS } from "../adminLinks";
+import { MORE_GROUPS, type MoreGroup } from "../adminLinks";
 
-export default function AdminMore() {
+export default function AdminMore({ groups = MORE_GROUPS, root = true, name = "사장님" }: { groups?: MoreGroup[]; root?: boolean; name?: string }) {
   const router = useRouter();
   async function logout() {
     await fetch("/api/admin/logout", { method: "POST" });
@@ -15,7 +15,8 @@ export default function AdminMore() {
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 pb-28 text-slate-900">
       <h1 className="text-2xl font-bold">더보기</h1>
-      {MORE_GROUPS.map((g) => (
+      <p className="mt-1 text-sm text-slate-500">{name}{root ? "" : " · 직원 계정"}으로 로그인했어요.</p>
+      {groups.map((g) => (
         <section key={g.title} className="mt-6">
           <h2 className="text-sm font-bold text-slate-500">{g.title}{g.note ? <span className="ml-2 font-normal text-slate-400">{g.note}</span> : null}</h2>
           <ul className="mt-2 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
@@ -42,10 +43,12 @@ export default function AdminMore() {
           </ul>
         </section>
       ))}
-      <section className="mt-6">
-        <h2 className="text-sm font-bold text-slate-500">이 휴대폰</h2>
-        <PushToggle />
-      </section>
+      {root ? (
+        <section className="mt-6">
+          <h2 className="text-sm font-bold text-slate-500">이 휴대폰</h2>
+          <PushToggle />
+        </section>
+      ) : null}
       <button type="button" onClick={() => void logout()} className="mt-8 min-h-12 w-full rounded-xl border border-slate-300 bg-white font-semibold text-slate-700">로그아웃</button>
     </div>
   );

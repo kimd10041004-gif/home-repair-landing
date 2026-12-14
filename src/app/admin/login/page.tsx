@@ -26,7 +26,9 @@ function LoginForm() {
         setError(data.error ?? "로그인에 실패했습니다.");
         return;
       }
-      const next = searchParams.get("next") ?? "/admin";
+      const want = searchParams.get("next") ?? "/admin";
+      // 다른 사이트로 넘어가지 않게 관리자 주소만
+      const next = /^\/admin(\/|$|\?)/.test(want) && !want.startsWith("//") ? want : "/admin";
       router.push(next);
       router.refresh();
     } catch {

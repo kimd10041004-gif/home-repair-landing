@@ -18,11 +18,12 @@ function Icon({ name, on }: { name: string; on: boolean }) {
 }
 
 /** 관리자 메뉴. 휴대폰은 아래 탭, PC는 위 메뉴. 순서가 현장 흐름(오늘 → 상담 → 현장 → 일정)과 같다. */
-export default function AdminNav({ path: pathProp }: { path?: string }) {
+export default function AdminNav({ path: pathProp, tabs, staffName }: { path?: string; tabs?: string[]; staffName?: string }) {
   const routePath = usePathname() ?? "";
   const path = pathProp ?? routePath;
-  if (path.startsWith("/admin/login")) return null;
+  if (path.startsWith("/admin/login") || path.startsWith("/admin/setup")) return null;
   const on = activeTab(path);
+  const shown = MAIN_TABS.filter((t) => !tabs || tabs.includes(t.href));
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
@@ -31,16 +32,17 @@ export default function AdminNav({ path: pathProp }: { path?: string }) {
             <span className="grid h-7 w-7 place-items-center rounded-md bg-[#23392f] text-[11px] font-black text-white">DA</span>
             다다 관리
           </Link>
+          {staffName ? <span className="truncate text-xs text-slate-500">{staffName}</span> : null}
           <nav aria-label="관리자 메뉴" className="ml-auto hidden gap-1 md:flex">
-            {MAIN_TABS.map((t) => (
+            {shown.map((t) => (
               <Link key={t.href} href={t.href} aria-current={on === t.href ? "page" : undefined} className={`flex min-h-11 items-center rounded-lg px-4 text-sm font-semibold ${on === t.href ? "bg-[#23392f] text-white" : "text-slate-600 hover:bg-slate-100"}`}>{t.label}</Link>
             ))}
           </nav>
         </div>
       </header>
       <nav aria-label="관리자 메뉴" className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
-        <ul className="mx-auto grid max-w-2xl grid-cols-5">
-          {MAIN_TABS.map((t) => {
+        <ul className="mx-auto grid max-w-2xl" style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}>
+          {shown.map((t) => {
             const active = on === t.href;
             return (
               <li key={t.href}>

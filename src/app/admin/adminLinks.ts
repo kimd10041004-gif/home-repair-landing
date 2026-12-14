@@ -15,7 +15,8 @@ export const MAIN_TABS = [
   { href: "/admin/more", label: "더보기", icon: "more" },
 ] as const;
 
-export type MoreLink = { href: string; label: string; desc: string; external?: boolean };
+/** perm: orgShared.routePerm 모양의 권한(없으면 주소로 판단). root = 사장님만 */
+export type MoreLink = { href: string; label: string; desc: string; external?: boolean; perm?: string };
 export type MoreGroup = { title: string; note?: string; links: MoreLink[] };
 
 /** 더보기 화면: 흐름 순서(견적·계약 → 업체 → 정산 → 홈페이지)로 나눈다. */
@@ -24,9 +25,9 @@ export const MORE_GROUPS: MoreGroup[] = [
     title: "견적·계약",
     note: "계약서 앱이라 로그인이 따로예요.",
     links: [
-      { href: CONTRACT_APP.quote, label: "견적서 만들기", desc: "단가표로 견적서를 만들고 대표 승인", external: true },
-      { href: CONTRACT_APP.home, label: "계약서·서명", desc: "계약서 보내기, 변경계약, 완료 확인서", external: true },
-      { href: CONTRACT_APP.prices, label: "단가표", desc: "철거·설비 단가", external: true },
+      { href: CONTRACT_APP.quote, label: "견적서 만들기", desc: "단가표로 견적서를 만들고 대표 승인", external: true, perm: "root" },
+      { href: CONTRACT_APP.home, label: "계약서·서명", desc: "계약서 보내기, 변경계약, 완료 확인서", external: true, perm: "root" },
+      { href: CONTRACT_APP.prices, label: "단가표", desc: "철거·설비 단가", external: true, perm: "root" },
     ],
   },
   {
@@ -38,11 +39,18 @@ export const MORE_GROUPS: MoreGroup[] = [
   {
     title: "인건비·정산",
     note: "계약서 앱이라 로그인이 따로예요.",
-    links: [{ href: CONTRACT_APP.home, label: "일정·인건비·세금", desc: "팀장·일용직 일당, 업체 일감 수수료, 손익", external: true }],
+    links: [{ href: CONTRACT_APP.home, label: "일정·인건비·세금", desc: "팀장·일용직 일당, 업체 일감 수수료, 손익", external: true, perm: "root" }],
   },
   {
     title: "홈페이지",
     links: [{ href: "/admin/site", label: "홈페이지 내용", desc: "사진·가격·문구·자주 묻는 질문" }],
+  },
+  {
+    title: "직원·권한",
+    links: [
+      { href: "/admin/staff", label: "직원·역할·조직", desc: "직원 추가·막기, 역할(권한 묶음), 회사·지점·팀, 기록" },
+      { href: "/admin/account", label: "내 계정", desc: "누구로 로그인했는지, 비밀번호 바꾸기" },
+    ],
   },
 ];
 

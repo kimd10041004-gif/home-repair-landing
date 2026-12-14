@@ -1,36 +1,78 @@
 import { NextRequest, NextResponse } from "next/server";
 import { deleteLead, getLead, isValidLeadId, updateLeadState } from "@/lib/leads";
+import { actorOf, actorArg } from "@/lib/actor";
+import { canAssignLead, canEditLead, canSeeLead, leadCtx, logLead, maskLead } from "@/lib/leadAccess";
+import { canAt } from "@/lib/orgShared";
+import { orgRpc } from "@/lib/orgApi";
 
 type Ctx = { params: Promise<{ id: string }> };
+const NOT_FOUND = () => NextResponse.json({ error: "신청을 찾을 수 없습니다." }, { status: 404 });
 
-export async function GET(_req: NextRequest, { params }: Ctx) {
+export async function GET(req: NextRequest, { params }: Ctx) {
+  const a = await actorOf(req);
+  if (!a) return NextResponse.json({ error: "다시 로그인해 주세요." }, { status: 401 });
   const { id } = await params;
   const lead = await getLead(id);
-  return lead ? NextResponse.json(lead) : NextResponse.json({ error: "신청을 찾을 수 없습니다." }, { status: 404 });
+  // 볼 수 없는 상담은 없는 것처럼(있는지도 알 수 없게)
+  if (!lead || !canSeeLead(a, lead)) return NOT_FOUND();
+  const shown = maskLead(a, lead);
+  await logLead(a, "lead.view", lead, { pii: !shown.piiHidden });
+  return NextResponse.json({ ...shown, canEdit: canEditLead(a, lead), canAssign: canAssignLead(a, lead) });
 }
 
 export async function PUT(req: NextRequest, { params }: Ctx) {
+  const a = await actorOf(req);
+  if (!a) return NextResponse.json({ error: "다시 로그인해 주세요." }, { status: 401 });
   const { id } = await params;
-  let body: unknown;
+  let body: Record<string, unknown>;
   try {
-    body = await req.json();
+    body = (await req.json()) as Record<string, unknown>;
+    if (!body || typeof body !== "object") throw new Error();
   } catch {
     return NextResponse.json({ error: "잘못된 요청입니다." }, { status: 400 });
   }
+  const lead = await getLead(id);
+  if (!lead || !canSeeLead(a, lead)) return NOT_FOUND();
+  if (!canEditLead(a, lead)) return NextResponse.json({ error: "이 상담을 고칠 권한이 없어요." }, { status: 403 });
+  // 회사·지점 옮기기는 아직 사장님만(2단계 이후 지점 사이 넘기기)
+  const { company: _c, branch: _b, ...rest } = body;
+  const input: Record<string, unknown> = a.root ? body : rest;
+  void _c;
+  void _b;
+  const wantAssignee = typeof input.assignee === "string" ? input.assignee : undefined;
+  if (wantAssignee !== undefined && wantAssignee !== (lead.assignee ?? "")) {
+    if (!canAssignLead(a, lead)) return NextResponse.json({ error: "담당자를 바꿀 권한이 없어요." }, { status: 403 });
+    if (wantAssignee) {
+      // 받는 사람이 이 사람이 볼 수 있는 직원 중 하나인지(다른 회사 사람에게 넘기지 않게)
+      const org = await orgRpc("oa_org", { p_actor: actorArg(a) });
+      const people = (org.people as { id: string; status: string }[] | undefined) ?? [];
+      if (!people.some((p) => p.id === wantAssignee && p.status === "active")) return NextResponse.json({ error: "담당자를 다시 골라 주세요." }, { status: 400 });
+    }
+  } else {
+    delete input.assignee;
+  }
   try {
-    const lead = await updateLeadState(id, body);
-    return lead ? NextResponse.json(lead) : NextResponse.json({ error: "신청을 찾을 수 없습니다." }, { status: 404 });
+    const updated = await updateLeadState(id, input);
+    if (!updated) return NOT_FOUND();
+    if (wantAssignee !== undefined && wantAssignee !== (lead.assignee ?? "")) await logLead(a, "lead.assign", lead, { from: lead.assignee ?? "", to: wantAssignee });
+    return NextResponse.json({ ...maskLead(a, updated), canEdit: canEditLead(a, updated), canAssign: canAssignLead(a, updated) });
   } catch (error) {
     console.error("[api/admin/leads/:id] update failed", error);
     return NextResponse.json({ error: "저장하지 못했습니다." }, { status: 500 });
   }
 }
 
-export async function DELETE(_req: NextRequest, { params }: Ctx) {
+export async function DELETE(req: NextRequest, { params }: Ctx) {
+  const a = await actorOf(req);
+  if (!a) return NextResponse.json({ error: "다시 로그인해 주세요." }, { status: 401 });
   const { id } = await params;
   if (!isValidLeadId(id)) return NextResponse.json({ error: "잘못된 요청입니다." }, { status: 400 });
+  const lead = await getLead(id);
+  if (!lead || !canSeeLead(a, lead)) return NOT_FOUND();
+  if (!canAt(a, "inq.approve", leadCtx(lead))) return NextResponse.json({ error: "상담을 지울 권한이 없어요." }, { status: 403 });
   try {
     await deleteLead(id);
+    await logLead(a, "lead.delete", lead, { area: lead.area, status: lead.status });
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error("[api/admin/leads/:id] delete failed", error);

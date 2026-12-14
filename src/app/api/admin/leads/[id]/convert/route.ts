@@ -1,14 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getLead, updateLeadState } from "@/lib/leads";
+import { actorOf } from "@/lib/actor";
+import { canEditLead } from "@/lib/leadAccess";
 import { createFieldLog, getFieldLog, sanitizeMeta, saveMeta } from "@/lib/fieldLog";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 // 계약된 상담을 현장 일지로 만든다. 이미 만든 현장이 있으면 그 현장을 돌려준다.
-export async function POST(_req: NextRequest, { params }: Ctx) {
+export async function POST(req: NextRequest, { params }: Ctx) {
   const { id } = await params;
   const lead = await getLead(id);
-  if (!lead) return NextResponse.json({ error: "신청을 찾을 수 없습니다." }, { status: 404 });
+  const a = await actorOf(req);
+  // 상담을 고칠 수 있는 사람만(주소 권한: 현장 만들기는 미들웨어가 확인)
+  if (!lead || !a || !canEditLead(a, lead)) return NextResponse.json({ error: "신청을 찾을 수 없습니다." }, { status: 404 });
   if (lead.siteId && (await getFieldLog(lead.siteId))) return NextResponse.json({ siteId: lead.siteId });
   try {
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());

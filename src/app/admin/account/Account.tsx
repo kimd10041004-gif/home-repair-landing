@@ -1,0 +1,97 @@
+"use client";
+
+// 내 계정: 누구로 로그인했는지, 소속·역할, 할 수 있는 일, 비밀번호 바꾸기(직원)
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import type { Perms } from "@/lib/orgShared";
+import { Group, PageHead, Row, Sheet } from "../partners/ui";
+import { btnBlock, input, label } from "../partners/parts";
+import { call, errText, PermMatrix } from "../staff/shared";
+
+type Me = { root: true; name: string } | { root: false; person: { name: string; login: string; members: { company: string; branch: string | null; team: string | null; role: string }[] }; roles: Record<string, { name: string; perms: Perms }>; companies: { id: string; name: string }[] };
+
+export default function Account({ base = "/admin" }: { base?: string }) {
+  const router = useRouter();
+  const [me, setMe] = useState<Me | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [pw, setPw] = useState(false);
+  const [perms, setPerms] = useState(false);
+  useEffect(() => {
+    call<Me>("/api/admin/me", "GET").then(setMe).catch((e) => setErr(errText(e)));
+  }, []);
+  async function logout() {
+    await fetch("/api/admin/logout", { method: "POST" });
+    router.push("/admin/login");
+    router.refresh();
+  }
+  const merged: Perms = {};
+  if (me && !me.root) for (const r of Object.values(me.roles)) for (const [k, v] of Object.entries(r.perms)) {
+    const o = ["own", "team", "branch", "company", "all"];
+    if (!merged[k] || o.indexOf(v) > o.indexOf(merged[k])) merged[k] = v;
+  }
+  return (
+    <div className="mx-auto grid max-w-2xl gap-5 px-4 py-6 pb-32 text-slate-900">
+      <PageHead title="내 계정" back={{ href: `${base}/more`, label: "더보기" }} />
+      {err && <p className="rounded-2xl bg-red-50 p-4 text-[15px] text-red-700">{err}</p>}
+      {!me && !err && <p className="text-[15px] text-slate-500">불러오는 중…</p>}
+      {me?.root && (
+        <Group footer="사장님 계정은 모든 회사·모든 권한이에요. 비밀번호는 홈페이지 설정(환경 설정)에서 바꿔요.">
+          <Row title="사장님" sub="주인 계정" tone="done" />
+        </Group>
+      )}
+      {me && !me.root && (
+        <>
+          <Group title="나">
+            <Row title={me.person.name} sub={`아이디 ${me.person.login}`} />
+            {me.person.members.map((m, i) => (
+              <Row key={i} title={me.roles[m.role]?.name ?? "역할"} sub={me.companies.find((c) => c.id === m.company)?.name ?? m.company} />
+            ))}
+            <Row title="내가 할 수 있는 일" sub="기능별 범위 보기" onClick={() => setPerms(true)} />
+          </Group>
+          <Group footer="비밀번호를 바꾸면 이 휴대폰 말고 다른 기기의 로그인은 끊겨요.">
+            <Row title="비밀번호 바꾸기" onClick={() => setPw(true)} />
+          </Group>
+        </>
+      )}
+      <button type="button" onClick={() => void logout()} className="h-12 rounded-xl bg-white text-[15px] font-semibold text-slate-700">로그아웃</button>
+      <Sheet open={perms} title="내가 할 수 있는 일" onClose={() => setPerms(false)}>
+        <PermMatrix perms={merged} readOnly />
+      </Sheet>
+      <Sheet open={pw} title="비밀번호 바꾸기" onClose={() => setPw(false)}>
+        <PasswordForm onDone={() => setPw(false)} />
+      </Sheet>
+    </div>
+  );
+}
+
+function PasswordForm({ onDone }: { onDone: () => void }) {
+  const [cur, setCur] = useState("");
+  const [next, setNext] = useState("");
+  const [again, setAgain] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [ok, setOk] = useState(false);
+  async function submit() {
+    if (next !== again) return setErr("새 비밀번호 두 칸이 달라요.");
+    setBusy(true);
+    setErr(null);
+    try {
+      await call("/api/admin/me", "PUT", { current: cur, next });
+      setOk(true);
+    } catch (e) {
+      setErr(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (ok) return <div className="grid gap-4"><p className="text-[15px]">비밀번호를 바꿨어요.</p><button type="button" className={btnBlock} onClick={onDone}>닫기</button></div>;
+  return (
+    <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+      <label className={label}>지금 비밀번호<input className={input} type="password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} /></label>
+      <label className={label}>새 비밀번호 <span className="text-slate-400">(10자 이상)</span><input className={input} type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} /></label>
+      <label className={label}>새 비밀번호 한 번 더<input className={input} type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} /></label>
+      {err && <p className="rounded-xl bg-red-50 p-3 text-[14px] text-red-700" role="alert">{err}</p>}
+      <button type="submit" className={btnBlock} disabled={busy || !cur || next.length < 10}>{busy ? "바꾸는 중" : "바꾸기"}</button>
+    </form>
+  );
+}

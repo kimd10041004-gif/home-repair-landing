@@ -51,6 +51,15 @@ export type LeadSubmission = {
   source?: LeadSource;
 };
 
-export type LeadState = { status: LeadStatus; note: string; siteId: string; updatedAt: string };
-export type Lead = LeadSubmission & LeadState;
+export type LeadState = {
+  status: LeadStatus; note: string; siteId: string; updatedAt: string;
+  /** 맡은 직원(org_people.id). 없으면 아직 안 맡김 */
+  assignee?: string;
+  /** 어느 회사·지점 상담인지. 예전 상담은 없음 → 다다철거 본점으로 본다 */
+  company?: string; branch?: string;
+};
+export type Lead = LeadSubmission & LeadState & {
+  /** 이 사람에게는 손님 이름·전화가 가려져 보임(손님 연락처 권한 없음) */
+  piiHidden?: boolean;
+};
 

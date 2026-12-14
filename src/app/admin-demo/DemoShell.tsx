@@ -17,11 +17,14 @@ import PartnersAdmin from "../admin/partners/PartnersAdmin";
 import PartnerDetail from "../admin/partners/[id]/PartnerDetail";
 import { LEAD_SOURCES, type Lead, type LeadSource } from "@/lib/leadShared";
 import type { FieldLog } from "@/lib/fieldLog";
-import { demoKinds, demoLeads, demoPartners, demoSites } from "./fixtures";
+import { demoKinds, demoLeads, demoOrg, demoOrgLog, demoPartners, demoSites } from "./fixtures";
+import StaffAdmin from "../admin/staff/StaffAdmin";
+import StaffPerson from "../admin/staff/[id]/StaffPerson";
+import type { OrgData } from "@/lib/orgShared";
 import { KIND_LABEL, PARTNER_SITE, ptnTodoHref, ptnTodos, type PtnKind, type PtnList } from "@/lib/ptnShared";
 
 const BASE = "/admin-demo";
-type Db = { leads: Lead[]; sites: FieldLog[]; ptn: PtnList; log: Record<string, { at: string; ev: string }[]> };
+type Db = { leads: Lead[]; sites: FieldLog[]; ptn: PtnList; log: Record<string, { at: string; ev: string }[]>; org: OrgData };
 let db: Db | null = null;
 
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json" } });
@@ -67,6 +70,14 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
     }
   }
   if (parts[0] === "partners") return partners(parts, method, b, u);
+  if (parts[0] === "staff") {
+    if (parts[1] === "log") return json({ ok: true, items: demoOrgLog().filter((x) => !u.searchParams.get("person") || x.actor === u.searchParams.get("person") || x.target === u.searchParams.get("person")) });
+    if (parts[1] === "people") return json({ me: "p-root", people: d.org.people.filter((p) => p.status === "active").map((p) => ({ id: p.id, name: p.name })), teams: d.org.teams.map((t) => ({ id: t.id, name: t.name })) });
+    if (!parts[1] && method === "GET") return json(d.org);
+    if (!parts[1] && method === "POST") return json({ ok: true, id: "pDemoAdded", setupUrl: `${window.location.origin}/admin/setup?t=S예시링크-실제로는-한-번만-보여요` }, 201);
+    if (parts[1] && method === "POST" && b.action === "link") return json({ ok: true, setupUrl: `${window.location.origin}/admin/setup?t=S예시링크-실제로는-한-번만-보여요` });
+  }
+  if (parts[0] === "me") return json({ root: true, name: "사장님" });
   if (parts[0] === "push" && method === "GET") return json({ publicKey: null, devices: 0 });
   return json({ error: "예시 화면이라 저장되지 않아요." }, 400);
 }
@@ -163,7 +174,7 @@ function partners(parts: string[], method: string, b: Record<string, unknown>, u
 
 function install() {
   if (db || typeof window === "undefined") return;
-  db = { leads: demoLeads(), sites: demoSites(), ptn: demoPartners(), log: {} };
+  db = { leads: demoLeads(), sites: demoSites(), ptn: demoPartners(), log: {}, org: demoOrg() };
   const orig = window.fetch.bind(window);
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -216,6 +227,8 @@ export default function DemoShell({ path }: { path: string[] }) {
     } else if (a === "schedule") screen = <ScheduleView logs={db.sites.map(summary)} today={today()} />;
     else if (a === "more") screen = <AdminMore />;
     else if (a === "partners" && b) screen = <PartnerDetail key={b} id={b} base={BASE} />;
+    else if (a === "staff" && b) screen = <StaffPerson key={b} id={b} base={BASE} />;
+    else if (a === "staff") screen = <StaffAdmin base={BASE} />;
     else if (a === "partners") screen = <PartnersAdmin base={BASE} />;
     else screen = <p className="mx-auto max-w-2xl px-4 py-6 text-slate-600">홈페이지 내용 편집 화면은 예시에 없어요. 지금과 같아요.</p>;
   }

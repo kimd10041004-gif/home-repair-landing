@@ -1,0 +1,210 @@
+"use client";
+
+// 직원·권한 화면 공용 부품: 불러오기, 권한표, 직원 입력, 비밀번호 정하기 링크 안내
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AREAS, SCOPE_LABEL, scopeRank, type Action, type OrgData, type Person, type Perms, type Role, type Scope } from "@/lib/orgShared";
+import { btnBlock, copy, ghost, input, label } from "../partners/parts";
+
+export async function call<T = Record<string, unknown>>(url: string, method: string, body?: unknown): Promise<T> {
+  const r = await fetch(url, { method, headers: body ? { "Content-Type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined, cache: "no-store" });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error((d as { error?: string }).error ?? "처리하지 못했어요.");
+  return d as T;
+}
+export const errText = (e: unknown) => (e instanceof Error && e.message ? e.message : "처리하지 못했어요.");
+
+/** 직원·권한 데이터 불러오기 */
+export function useOrg(api = "/api/admin/staff") {
+  const [data, setData] = useState<OrgData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    try {
+      setData(await call<OrgData>(api, "GET"));
+      setError(null);
+    } catch (e) {
+      setError(errText(e));
+    }
+  }, [api]);
+  useEffect(() => {
+    let live = true;
+    call<OrgData>(api, "GET")
+      .then((d) => live && (setData(d), setError(null)))
+      .catch((e) => live && setError(errText(e)));
+    return () => {
+      live = false;
+    };
+  }, [api]);
+  return { data, error, load };
+}
+
+/** 이름 찾기 도우미 */
+export function useNames(d: OrgData | null) {
+  return useMemo(() => {
+    const m = new Map<string, string>();
+    for (const c of d?.companies ?? []) m.set(`c:${c.id}`, c.name);
+    for (const b of d?.branches ?? []) m.set(`b:${b.id}`, b.name);
+    for (const t of d?.teams ?? []) m.set(`t:${t.id}`, t.name);
+    for (const r of d?.roles ?? []) m.set(`r:${r.id}`, r.name);
+    for (const p of d?.people ?? []) m.set(`p:${p.id}`, p.name);
+    const n = (k: "c" | "b" | "t" | "r" | "p", id: string | null | undefined) => (id ? (m.get(`${k}:${id}`) ?? "") : "");
+    /** "실장 · 본점 · 현장 1팀" */
+    const where = (p: Person) =>
+      p.root ? "사장님 · 모든 권한" : p.members.map((x) => [n("r", x.role), (d?.companies.length ?? 0) > 2 ? n("c", x.company) : "", n("b", x.branch), n("t", x.team)].filter(Boolean).join(" · ")).join(" / ") || "소속 없음";
+    return { n, where };
+  }, [d]);
+}
+
+/** 사람 상태 → 점 색·설명 */
+export function personTone(p: Person): { tone: "urgent" | "wait" | "done" | "none"; text: string } {
+  if (p.root) return { tone: "done", text: "사장님" };
+  if (p.status === "left") return { tone: "none", text: "그만둠" };
+  if (p.status === "paused") return { tone: "none", text: "잠시 막음" };
+  if (p.locked) return { tone: "urgent", text: "비밀번호 5번 틀려 잠김(15분)" };
+  if (p.status === "invited") return { tone: "wait", text: p.setupOpen ? "비밀번호 정하기 기다림" : "링크가 지났어요. 새 링크를 보내 주세요." };
+  return { tone: "done", text: p.lastLogin ? `마지막 로그인 ${new Date(p.lastLogin).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric" })}` : "아직 로그인 안 함" };
+}
+
+/** 권한표: 기능마다 보기·하기·승인 범위를 고른다. readOnly면 글로만 보여 준다. */
+export function PermMatrix({ perms, onChange, readOnly, allowAll }: { perms: Perms; onChange?: (p: Perms) => void; readOnly?: boolean; allowAll?: boolean }) {
+  const scopes: Scope[] = allowAll ? ["own", "team", "branch", "company", "all"] : ["own", "team", "branch", "company"];
+  const set = (key: string, v: string) => {
+    const next = { ...perms };
+    if (!v) delete next[key];
+    else next[key] = v as Scope;
+    onChange?.(next);
+  };
+  const actLabel = (a: string) => (a === "pii" ? "보기" : ({ view: "보기", edit: "하기", approve: "승인" } as Record<Action, string>)[a as Action]);
+  return (
+    <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white">
+      {AREAS.map((area) => {
+        const on = area.actions.some((x) => perms[`${area.id}.${x}`]);
+        return (
+          <li key={area.id} className="px-4 py-3">
+            <div className="flex items-baseline justify-between gap-2">
+              <b className={`text-[15px] ${on ? "text-slate-900" : "text-slate-400"}`}>{area.label}</b>
+              <span className="truncate text-[12px] text-slate-400">{area.desc}</span>
+            </div>
+            <div className="mt-2 grid grid-cols-3 gap-2">
+              {area.actions.map((x) => {
+                const key = `${area.id}.${x}`;
+                const v = perms[key] ?? "";
+                return readOnly ? (
+                  <span key={key} className={`rounded-lg px-2 py-1.5 text-center text-[13px] ${v ? "bg-[#e8ede4] text-[#23392f]" : "bg-slate-50 text-slate-300"}`}>
+                    {actLabel(x)} {v ? SCOPE_LABEL[v] : "없음"}
+                  </span>
+                ) : (
+                  <label key={key} className="grid gap-0.5 text-[12px] text-slate-500">
+                    {actLabel(x)}
+                    <select value={v} onChange={(e) => set(key, e.target.value)} className={`h-10 rounded-lg border px-1.5 text-[14px] ${v ? "border-[#23392f] bg-[#f3f6f1] text-slate-900" : "border-slate-200 bg-white text-slate-400"}`}>
+                      <option value="">없음</option>
+                      {scopes.map((s) => <option key={s} value={s}>{SCOPE_LABEL[s]}</option>)}
+                    </select>
+                  </label>
+                );
+              })}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** 역할이 할 수 있는 일을 한 줄로 */
+export function roleSummary(r: Role): string {
+  const on = AREAS.filter((a) => a.actions.some((x) => r.perms[`${a.id}.${x}`])).map((a) => {
+    const best = Math.max(...a.actions.map((x) => scopeRank(r.perms[`${a.id}.${x}`])));
+    return best <= 1 ? `${a.label}(맡은 것)` : best === 2 ? `${a.label}(팀)` : a.label;
+  });
+  return on.length ? on.join(" · ") : "할 수 있는 일 없음";
+}
+
+/** 직원 추가·고치기 입력 */
+export type PersonDraft = { id?: string; name: string; login: string; phone: string; company: string; branch: string; team: string; role: string };
+
+export function PersonForm({ d, draft, onSaved, submitLabel }: { d: OrgData; draft: PersonDraft; onSaved: (r: { setupUrl?: string | null; id: string; name: string; login: string }) => void; submitLabel: string }) {
+  const [f, setF] = useState<PersonDraft>(draft);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const set = <K extends keyof PersonDraft>(k: K, v: PersonDraft[K]) => setF((x) => ({ ...x, [k]: v }));
+  const companies = d.companies.filter((c) => c.status === "active" && c.kind !== "hq");
+  const branches = d.branches.filter((b) => b.company_id === f.company && b.status === "active");
+  const teams = d.teams.filter((t) => t.company_id === f.company && t.status === "active" && (!t.branch_id || t.branch_id === f.branch));
+  const roles = d.roles.filter((r) => r.status === "active" && r.side === "inside" && (r.company_id === null || r.company_id === f.company) && (d.root || !r.locked));
+  async function submit() {
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await call<{ id: string; setupUrl?: string | null }>("/api/admin/staff", "POST", f);
+      onSaved({ ...r, name: f.name.trim(), login: f.login });
+    } catch (e) {
+      setErr(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="grid gap-4">
+      <label className={label}>이름<input className={input} value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="예: 김지은" autoComplete="off" /></label>
+      <label className={label}>로그인 아이디 <span className="text-slate-400">(영어 소문자·숫자 3자 이상)</span>
+        <input className={input} value={f.login} onChange={(e) => set("login", e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, ""))} placeholder="예: jieun" autoCapitalize="none" autoComplete="off" inputMode="email" />
+      </label>
+      <label className={label}>전화번호 <span className="text-slate-400">(선택)</span><input className={input} value={f.phone} onChange={(e) => set("phone", e.target.value)} inputMode="tel" placeholder="010-0000-0000" /></label>
+      {companies.length > 1 && (
+        <label className={label}>회사
+          <select className={input} value={f.company} onChange={(e) => setF((x) => ({ ...x, company: e.target.value, branch: "", team: "", role: "" }))}>
+            {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </label>
+      )}
+      <div className="grid grid-cols-2 gap-3">
+        <label className={label}>지점
+          <select className={input} value={f.branch} onChange={(e) => setF((x) => ({ ...x, branch: e.target.value, team: "" }))}>
+            <option value="">지점 없음</option>
+            {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>
+        </label>
+        <label className={label}>팀
+          <select className={input} value={f.team} onChange={(e) => set("team", e.target.value)} disabled={!teams.length}>
+            <option value="">{teams.length ? "팀 없음" : "만든 팀 없음"}</option>
+            {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select>
+        </label>
+      </div>
+      <fieldset className="grid gap-2">
+        <legend className={label}>역할</legend>
+        {roles.map((r) => (
+          <label key={r.id} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${f.role === r.id ? "border-[#23392f] bg-[#f3f6f1]" : "border-slate-200 bg-white"}`}>
+            <input type="radio" name="role" className="mt-1 h-4 w-4 accent-[#23392f]" checked={f.role === r.id} onChange={() => set("role", r.id)} />
+            <span className="min-w-0">
+              <b className="block text-[15px]">{r.name}</b>
+              <span className="block text-[13px] leading-snug text-slate-500">{r.about || roleSummary(r)}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      {err && <p className="rounded-xl bg-red-50 p-3 text-[14px] text-red-700" role="alert">{err}</p>}
+      <button type="button" className={btnBlock} disabled={busy || !f.name.trim() || f.login.length < 3 || !f.role} onClick={() => void submit()}>{busy ? "저장하는 중" : submitLabel}</button>
+    </div>
+  );
+}
+
+/** 새 직원에게 보낼 비밀번호 정하기 링크 안내 */
+export function SetupLinkView({ name, login, url, onDone }: { name: string; login: string; url: string; onDone: () => void }) {
+  const [msg, setMsg] = useState<string | null>(null);
+  const text = `[다다 관리] ${name}님, 직원 계정을 만들었어요.\n아래 링크에서 72시간 안에 비밀번호를 정해 주세요. 링크는 한 번만 쓸 수 있어요.\n아이디: ${login}\n${url}`;
+  return (
+    <div className="grid gap-4">
+      <p className="text-[15px] leading-relaxed text-slate-700">
+        <b>{name}</b>님에게 이 안내를 카톡이나 문자로 보내 주세요. 비밀번호는 본인이 정하고, 사장님도 볼 수 없어요.
+      </p>
+      <pre className="whitespace-pre-wrap break-all rounded-xl bg-slate-50 p-3 font-sans text-[14px] leading-relaxed text-slate-800">{text}</pre>
+      {msg && <p className="text-[14px] text-emerald-700" role="status">{msg}</p>}
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" className={ghost} onClick={() => copy(text, setMsg)}>안내 복사</button>
+        <button type="button" className={btnBlock} onClick={onDone}>다 했어요</button>
+      </div>
+      <p className="text-[13px] text-slate-500">링크는 이 화면에서만 보여요. 잃어버리면 직원 화면에서 새 링크를 만들면 돼요(예전 링크는 바로 못 써요).</p>
+    </div>
+  );
+}

@@ -40,6 +40,9 @@ export type FieldMeta = {
   crewName?: string; // 담당 팀장
   checklist?: FieldCheckItem[]; // 공정 체크리스트
   contractNo?: string; // 계약서 앱에서 불러온 경우 계약 번호(중복 생성 방지)
+  company?: string; // 어느 회사 현장인지(없으면 다다철거)
+  branch?: string; // 어느 지점(없으면 본점)
+  team?: string; // 맡은 팀(org_teams.id). 팀장은 자기 팀 현장만 본다
   crewKey: string;
   createdAt: string;
   updatedAt: string;
@@ -121,6 +124,8 @@ export function sanitizeMeta(input: unknown, prev: FieldMeta): FieldMeta {
     crewName: typeof r.crewName === "string" ? s(r.crewName, 20).trim() : (prev.crewName ?? ""),
     checklist: Array.isArray(r.checklist) ? sanitizeChecklist(r.checklist, prev.checklist ?? []) : (prev.checklist ?? defaultChecklist()),
     contractNo: prev.contractNo,
+    // 맡은 팀: 바꿀 수 있는지는 API(siteAccess)가 먼저 확인한다. 여기서는 값 모양만. 빈 값이면 팀 없음.
+    team: r.team === "" ? undefined : typeof r.team === "string" && /^[a-z0-9][a-z0-9-]{1,39}$/.test(r.team) ? r.team : prev.team,
     crewKey: r.regenerateCrewKey === true ? newCrewKey() : prev.crewKey,
     updatedAt: new Date().toISOString(),
   };

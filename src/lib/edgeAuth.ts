@@ -14,9 +14,14 @@
 export const SESSION_COOKIE_NAME = "admin_session";
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7일
 
-type SessionPayload = {
-  u: string; // username
+export type SessionPayload = {
+  u: string; // username (사장님 계정) 또는 직원 로그인 아이디
   exp: number; // epoch ms
+  // 직원 로그인일 때만(사장님 계정은 없음 → 모든 권한)
+  p?: string; // org_people.id
+  v?: number; // 세션 번호(막거나 비밀번호를 바꾸면 올라가서 예전 로그인이 끊긴다)
+  a?: import("./orgShared").ActorSnap; // 소속·역할 권한 사본(1분마다 DB에서 새로 받는다)
+  t?: number; // 사본 받은 시각(epoch ms)
 };
 
 function base64UrlEncodeBytes(bytes: Uint8Array): string {
@@ -62,9 +67,9 @@ function getSessionSecret(): string {
   return secret;
 }
 
-export async function createSessionToken(username: string): Promise<string> {
+export async function createSessionToken(username: string, staff?: Pick<SessionPayload, "p" | "v" | "a" | "t">, exp?: number): Promise<string> {
   const secret = getSessionSecret();
-  const payload: SessionPayload = { u: username, exp: Date.now() + SESSION_TTL_MS };
+  const payload: SessionPayload = { u: username, exp: exp ?? Date.now() + SESSION_TTL_MS, ...(staff ?? {}) };
   const payloadB64 = base64UrlEncodeString(JSON.stringify(payload));
   const key = await importHmacKey(secret);
   const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payloadB64));
@@ -95,6 +100,7 @@ export async function verifySessionToken(token: string | undefined | null): Prom
     const payload = JSON.parse(json) as SessionPayload;
     if (typeof payload.exp !== "number" || Date.now() > payload.exp) return null;
     if (typeof payload.u !== "string" || !payload.u) return null;
+    if (payload.p !== undefined && (typeof payload.p !== "string" || typeof payload.v !== "number" || !payload.a || typeof payload.t !== "number")) return null;
     return payload;
   } catch (error) {
     console.error("[edgeAuth] verifySessionToken failed", error);

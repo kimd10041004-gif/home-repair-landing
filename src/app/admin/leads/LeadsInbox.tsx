@@ -126,6 +126,15 @@ export default function LeadsInbox({ base = "/admin" }: { base?: string }) {
   const [tab, setTab] = useState(() => (TABS.some((t) => t.id === params.get("tab")) ? (params.get("tab") as string) : "open"));
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(params.get("new") === "1");
+  const [owner, setOwner] = useState<"all" | "me" | "none">(() => (params.get("who") === "me" ? "me" : params.get("who") === "none" ? "none" : "all"));
+  const [staff, setStaff] = useState<{ me: string; people: { id: string; name: string }[] } | null>(null);
+  useEffect(() => {
+    fetch("/api/admin/staff/people", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setStaff(d && Array.isArray(d.people) ? d : null))
+      .catch(() => setStaff(null));
+  }, []);
+  const nameOf = (id?: string) => (id ? (staff?.people.find((p) => p.id === id)?.name ?? (id === "p-root" ? "사장님" : "직원")) : "");
 
   const apply = useCallback((r: { ok: boolean; data: unknown }) => {
     if (r.ok) {
@@ -146,8 +155,11 @@ export default function LeadsInbox({ base = "/admin" }: { base?: string }) {
   const query = q.trim().replace(/-/g, "");
   const shown = useMemo(
     () =>
-      (leads ?? []).filter((l) => t.match(l.status)).filter((l) => !query || [l.area, l.name, l.phone.replace(/-/g, ""), l.memo, l.note, l.quote?.type ?? "", LEAD_SOURCE_LABEL[leadSource(l)]].some((v) => v.includes(query))),
-    [leads, t, query],
+      (leads ?? [])
+        .filter((l) => t.match(l.status))
+        .filter((l) => owner === "all" || (owner === "me" ? l.assignee === staff?.me : !l.assignee))
+        .filter((l) => !query || [l.area, l.name, l.phone.replace(/-/g, ""), l.memo, l.note, l.quote?.type ?? "", LEAD_SOURCE_LABEL[leadSource(l)]].some((v) => v.includes(query))),
+    [leads, t, query, owner, staff?.me],
   );
 
   return (
@@ -179,6 +191,14 @@ export default function LeadsInbox({ base = "/admin" }: { base?: string }) {
         })}
       </div>
 
+      {staff && staff.people.length > 1 && (
+        <div className="mt-2 flex gap-1" role="group" aria-label="담당">
+          {([["all", "담당 전체"], ["me", "내가 맡은 것"], ["none", "안 맡긴 것"]] as const).map(([k, label]) => (
+            <button key={k} type="button" aria-pressed={owner === k} onClick={() => setOwner(k)} className={`min-h-10 rounded-lg border px-3 text-sm ${owner === k ? "border-[#23392f] bg-[#23392f] text-white" : "border-slate-200 bg-white text-slate-700"}`}>{label}</button>
+          ))}
+        </div>
+      )}
+
       {error && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       {!leads && !error && <p className="mt-6 text-sm text-slate-500">불러오는 중...</p>}
       {leads && shown.length === 0 && <p className="mt-6 text-sm text-slate-500">{query ? "찾는 상담이 없어요." : "해당하는 상담이 없어요."}</p>}
@@ -200,6 +220,7 @@ export default function LeadsInbox({ base = "/admin" }: { base?: string }) {
                   <p className="mt-0.5 text-xs text-slate-400">
                     <span className="mr-1 rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-600">{LEAD_SOURCE_LABEL[src]}</span>
                     {ago(l.createdAt)}{l.wantDate ? ` · 희망 ${l.wantDate}` : ""}
+                    {staff && staff.people.length > 1 ? ` · ${l.assignee ? `담당 ${nameOf(l.assignee)}` : "안 맡김"}` : ""}
                     {stale && <span className="ml-1 font-semibold text-[#c2410c]">· {stale}</span>}
                   </p>
                 </div>

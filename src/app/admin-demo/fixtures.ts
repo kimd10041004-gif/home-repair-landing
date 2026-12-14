@@ -2,6 +2,8 @@
 import type { Lead } from "@/lib/leadShared";
 import type { FieldCheckItem, FieldLog } from "@/lib/fieldLog";
 import { addMonth, seoulMonth, type PtnList, type PtnPartner, type PtnKind, type Settle } from "@/lib/ptnShared";
+import type { LogItem, OrgData, Perms, Role } from "@/lib/orgShared";
+import { PERM_KEYS } from "@/lib/orgShared";
 
 // fieldLog.ts는 서버 저장소 코드를 같이 불러오므로 체크리스트 기본값만 여기 둔다(같은 이름).
 const defaultChecklist = (): FieldCheckItem[] => ["엘리베이터·복도 보양", "철거 작업", "폐기물 반출", "현장 청소·정리", "철거 후 사진"].map((label, i) => ({ id: `c${i + 1}`, label, done: false }));
@@ -88,4 +90,53 @@ export function demoPartners(): PtnList {
       base("pDemoRef01", "referrer", "예시 부동산 마", {}),
     ],
   };
+}
+
+// ── 직원·권한 예시(가짜 사람) ─────────────────────────────────────────────
+
+const ALL: Perms = Object.fromEntries(PERM_KEYS.map((k) => [k, "company"]));
+const role = (id: string, name: string, about: string, perms: Perms, sort: number, locked = false): Role => ({ id, company_id: null, name, about, perms, side: "inside", locked, status: "active", sort });
+const at = (minAgo: number) => new Date(Date.now() - minAgo * 60_000).toISOString();
+
+export function demoOrg(): OrgData {
+  return {
+    me: "p-root",
+    root: true,
+    companies: [
+      { id: "dada-hq", name: "다다 본사", kind: "hq", parent_id: null, status: "active", created_at: at(9000) },
+      { id: "dada", name: "다다철거", kind: "direct", parent_id: "dada-hq", status: "active", created_at: at(9000) },
+    ],
+    branches: [{ id: "dada-main", company_id: "dada", name: "본점", region: "", status: "active", created_at: at(9000) }],
+    teams: [{ id: "tm-field1", company_id: "dada", branch_id: "dada-main", name: "현장 1팀", status: "active", created_at: at(3000) }],
+    roles: [
+      role("r-owner", "사장", "그 회사의 모든 일. 고칠 수 없는 역할이에요.", ALL, 1, true),
+      role("r-manager", "실장", "운영 전반. 돈이 나가는 일과 직원 권한은 사장님 승인.", { "inq.view": "company", "inq.edit": "company", "inq.approve": "company", "sales.view": "company", "sales.edit": "company", "quote.view": "company", "quote.edit": "company", "contract.view": "company", "contract.edit": "company", "site.view": "company", "site.edit": "company", "sched.view": "company", "sched.edit": "company", "ptn.view": "company", "ptn.edit": "company", "settle.view": "company", "settle.edit": "company", "pay.view": "company", "pay.edit": "company", "money.view": "company", "cust.pii": "company", "staff.view": "company", "web.view": "company", "web.edit": "company", "org.view": "company" }, 10),
+      role("r-inbound", "상담", "들어오는 문의를 받아 견적까지. 맡은 상담만 봐요.", { "inq.view": "own", "inq.edit": "own", "quote.view": "own", "quote.edit": "own", "cust.pii": "own", "sched.view": "company" }, 20),
+      role("r-outbound", "영업", "업체·고객사에 먼저 연락해 일감을 만들어요. 맡은 연락만 봐요.", { "sales.view": "own", "sales.edit": "own", "inq.view": "own", "inq.edit": "own", "ptn.view": "company", "cust.pii": "own" }, 30),
+      role("r-partner-mgr", "업체 관리", "업체 가입·계정·현장 요청.", { "ptn.view": "company", "ptn.edit": "company", "settle.view": "company", "contract.view": "company" }, 40),
+      role("r-settle", "정산", "정산서를 만들고 지급을 요청해요. 지급 승인은 사장님.", { "settle.view": "company", "settle.edit": "company", "pay.view": "company", "pay.edit": "company", "ptn.view": "company", "contract.view": "company", "money.view": "company" }, 50),
+      role("r-leader", "팀장", "우리 팀 현장 일지·사진·일정.", { "site.view": "team", "site.edit": "team", "sched.view": "team", "cust.pii": "team" }, 60),
+    ],
+    people: [
+      { id: "p-root", login: null, name: "사장님", phone: "", status: "active", root: true, hasPass: true, setupOpen: false, setupExp: null, locked: false, lastLogin: null, createdAt: at(9000), members: [] },
+      { id: "pDemoKim01", login: "kim", name: "김예시", phone: "01000000001", status: "active", root: false, hasPass: true, setupOpen: false, setupExp: null, locked: false, lastLogin: at(40), createdAt: at(5000), members: [{ id: 1, company: "dada", branch: "dada-main", team: null, role: "r-manager", since: at(5000) }] },
+      { id: "pDemoPark1", login: "park", name: "박예시", phone: "01000000002", status: "active", root: false, hasPass: true, setupOpen: false, setupExp: null, locked: false, lastLogin: at(5), createdAt: at(4000), members: [{ id: 2, company: "dada", branch: "dada-main", team: null, role: "r-inbound", since: at(4000) }] },
+      { id: "pDemoLee01", login: "lee", name: "이예시", phone: "01000000003", status: "active", root: false, hasPass: true, setupOpen: false, setupExp: null, locked: false, lastLogin: at(200), createdAt: at(3000), members: [{ id: 3, company: "dada", branch: "dada-main", team: "tm-field1", role: "r-leader", since: at(3000) }] },
+      { id: "pDemoNew01", login: "jung", name: "정예시", phone: "", status: "invited", root: false, hasPass: false, setupOpen: true, setupExp: at(-3000), locked: false, lastLogin: null, createdAt: at(30), members: [{ id: 4, company: "dada", branch: "dada-main", team: null, role: "r-outbound", since: at(30) }] },
+    ],
+    perm_keys: PERM_KEYS,
+  };
+}
+
+export function demoOrgLog(): LogItem[] {
+  const x = (id: number, min: number, actor: string, actorName: string, action: string, type: string, target: string, detail: Record<string, unknown> = {}): LogItem => ({ id, at: at(min), actor, actorName, company: "dada", action, type, target, detail });
+  return [
+    x(9, 5, "pDemoPark1", "박예시", "lead.view", "lead", "LDemo1", { pii: true }),
+    x(8, 6, "pDemoPark1", "박예시", "login.ok", "person", "pDemoPark1"),
+    x(7, 30, "p-root", "사장님", "person.add", "person", "pDemoNew01", { name: "정예시" }),
+    x(6, 35, "p-root", "사장님", "lead.assign", "lead", "LDemo1", { to: "pDemoPark1" }),
+    x(5, 40, "pDemoKim01", "김예시", "login.ok", "person", "pDemoKim01"),
+    x(4, 120, "pDemoLee01", "이예시", "login.fail", "person", "pDemoLee01"),
+    x(3, 3000, "p-root", "사장님", "team.add", "team", "tm-field1", { name: "현장 1팀" }),
+  ];
 }

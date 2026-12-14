@@ -133,6 +133,14 @@ export async function updateLeadState(id: string, input: unknown): Promise<Lead 
     siteId: typeof r.siteId === "string" && /^[A-Za-z0-9]{20,40}$/.test(r.siteId) ? r.siteId : prev.siteId,
     updatedAt: new Date().toISOString(),
   };
+  // 맡은 사람·소속: 누가 바꿀 수 있는지는 API(leadAccess)가 먼저 확인한다. 여기서는 값 모양만.
+  const assignee = r.assignee === "" ? "" : typeof r.assignee === "string" && /^p[A-Za-z0-9_-]{4,20}$/.test(r.assignee) ? r.assignee : prev.assignee;
+  if (assignee) state.assignee = assignee;
+  const unit = (v: unknown, old?: string) => (typeof v === "string" && /^[a-z0-9][a-z0-9-]{1,39}$/.test(v) ? v : old);
+  const company = unit(r.company, prev.company);
+  const branch = unit(r.branch, prev.branch);
+  if (company) state.company = company;
+  if (branch) state.branch = branch;
   await putJson(`${ROOT}${id}/s-${String(Date.now()).padStart(13, "0")}-${token(6)}.json`, state);
   return { ...prev, ...state };
 }

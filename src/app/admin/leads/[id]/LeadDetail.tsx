@@ -23,6 +23,11 @@ type Who = { id: string; name: string };
 /** '상담 중 · 방문 예정'처럼 단계 + 세부 상태 */
 const stageText = (s: LeadStatus) => [LEAD_STAGE_LABEL[s], leadSubStatus(s)].filter(Boolean).join(" · ");
 
+/** 서울 기준 오늘부터 k일 뒤 YYYY-MM-DD */
+function seoulDayAfter(k: number): string {
+  return new Date(Date.now() + 9 * 3600_000 + k * 86400_000).toISOString().slice(0, 10);
+}
+
 export default function LeadDetail({ initial, canEdit = true, canAssign = true, canDelete = true }: { initial: Lead; canEdit?: boolean; canAssign?: boolean; canDelete?: boolean }) {
   const [openedAt] = useState(() => Date.now()); // 견적 보낸 지 며칠(화면 연 때 기준)
   const router = useRouter();
@@ -250,7 +255,7 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
       <section className="grid gap-2">
         <label className="px-1 text-[15px] font-bold" htmlFor="lead-note">내부 메모 <span className="font-medium text-[#8b95a1]">손님에게 안 보여요</span></label>
         <div className="grid gap-2 rounded-2xl bg-white p-4">
-          <textarea id="lead-note" value={note} onChange={(e) => setNote(e.target.value)} rows={3} disabled={!canEdit} placeholder="예: 12/10 오후 3시 방문 약속, 보증금 문제로 날짜 유동적" className="block w-full resize-none rounded-xl bg-[#f9fafb] p-3.5 text-base outline-none placeholder:text-[#b0b8c1] focus:ring-1 focus:ring-[#23392f]" />
+          <textarea id="lead-note" value={note} onChange={(e) => setNote(e.target.value)} rows={3} disabled={!canEdit} placeholder="예: 보증금 문제로 날짜 유동적, 엘리베이터 사용 미리 말해야 함" className="block w-full resize-none rounded-xl bg-[#f9fafb] p-3.5 text-base outline-none placeholder:text-[#b0b8c1] focus:ring-1 focus:ring-[#23392f]" />
           {note !== lead.note && <button type="button" disabled={busy || !canEdit} onClick={() => save({ note }, "메모를 저장했어요.")} className={btn}>메모 저장</button>}
         </div>
       </section>
@@ -260,6 +265,9 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
 
       <Sheet open={sheet === "visit"} title="방문 날짜 잡기" onClose={() => setSheet(null)}>
         <p className="-mt-2 text-[14px] text-[#6b7684]">정하면 &lsquo;방문 예정&rsquo;이 되고, 일정과 그날 &lsquo;오늘&rsquo; 화면에 떠요.</p>
+        <div className="flex flex-wrap gap-2">
+          {[0, 1, 2].map((k) => { const d = seoulDayAfter(k); return <button key={k} type="button" onClick={() => setVisitDay(d)} className={`inline-flex h-10 items-center rounded-full px-4 text-[14px] font-semibold ${visitDay === d ? "bg-[#23392f] text-white" : "bg-white text-[#4e5968] ring-1 ring-[#e5e8eb]"}`}>{["오늘", "내일", "모레"][k]} {Number(d.slice(5, 7))}/{Number(d.slice(8, 10))}</button>; })}
+        </div>
         <div className="grid grid-cols-[1fr_120px] gap-2">
           <label className={label}>날짜<input type="date" className={input} value={visitDay} onChange={(e) => setVisitDay(e.target.value)} /></label>
           <label className={label}>시각<input type="time" step={1800} className={input} value={visitTime} onChange={(e) => setVisitTime(e.target.value)} /></label>

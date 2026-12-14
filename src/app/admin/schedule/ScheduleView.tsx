@@ -45,7 +45,7 @@ export default function ScheduleView({ logs, today, failed, crew, visits = [] }:
 
   return (
     <Page wide>
-      <PageHead section="schedule" title="일정" sub={`오늘부터 2주 · 현장 있는 날 ${busyDays}일`} />
+      <PageHead section="schedule" title="일정" sub={`오늘부터 2주 · 일정 있는 날 ${busyDays}일`} />
       {failed && <Notice tone="danger">현장 목록을 불러오지 못했어요. 잠시 후 새로고침해 주세요.</Notice>}
 
       <ListLayout side={<>
@@ -59,13 +59,13 @@ export default function ScheduleView({ logs, today, failed, crew, visits = [] }:
               <span className={`flex h-14 flex-col items-center justify-center rounded-xl ${d.day === today ? "ring-2 ring-[#191f28]" : ""} ${myN ? "bg-[#23392f] text-white" : n ? "bg-[#dfe7ff]" : ""}`}>
                 <span className={`text-[11px] font-semibold ${myN ? "text-white/80" : ["토", "일"].includes(weekday(d.day)) ? "text-[#d22030]" : "text-[#8b95a1]"}`}>{weekday(d.day)}</span>
                 <span className={`text-[14px] font-bold tabular-nums ${myN ? "text-white" : "text-[#191f28]"}`}>{Number(d.day.slice(8, 10))}</span>
-                <span className={`text-[11px] font-semibold tabular-nums ${myN ? "text-white" : n ? "text-[#3a5bd9]" : "text-transparent"}`}>{n ? `${n}곳` : "·"}</span>
+                <span className={`text-[11px] font-semibold tabular-nums ${myN ? "text-white" : n ? "text-[#3a5bd9]" : "text-transparent"}`}>{n ? `${n}건` : "·"}</span>
               </span>
             );
-            return <li key={d.day}>{n || d.day === today ? <a href={`#d-${d.day}`} aria-label={`${shortDate(d.day)} 현장 ${n}곳`} className="block active:opacity-70">{cell}</a> : cell}</li>;
+            return <li key={d.day}>{n || d.day === today ? <a href={`#d-${d.day}`} aria-label={`${shortDate(d.day)} ${[d.rows.length ? `현장 ${d.rows.length}곳` : "", d.vs.length ? `방문 ${d.vs.length}건` : ""].filter(Boolean).join(", ")}`} className="block active:opacity-70">{cell}</a> : cell}</li>;
           })}
         </ol>
-        <p className="px-1 text-[12px] text-[#8b95a1]">{crew ? "진한 초록 칸은 내 현장이 있는 날(숫자는 그날 전체 현장), 파란 칸은 다른 현장만 있는 날이에요. " : "파란 칸은 현장이 있는 날이에요. "}칸을 누르면 그날로 가요.</p>
+        <p className="px-1 text-[12px] text-[#8b95a1]">{crew ? "진한 초록 칸은 내 현장이 있는 날(숫자는 그날 현장·방문 건수), 파란 칸은 다른 일정만 있는 날이에요. " : "파란 칸은 현장이나 상담 방문이 있는 날이에요(숫자는 건수). "}칸을 누르면 그날로 가요.</p>
       </section>
 
       {(overdue.length > 0 || noCrew.length > 0) && (
@@ -80,7 +80,7 @@ export default function ScheduleView({ logs, today, failed, crew, visits = [] }:
         ? <p key={`g-${b.from}`} className="-my-3 px-1 text-[13px] text-[#b0b8c1]">{b.from === b.to ? shortDate(b.from) : `${shortDate(b.from)} ~ ${shortDate(b.to)}`} · 일정 없음</p>
         : (
           <Group key={b.day} id={`d-${b.day}`} title={<span className={b.day === today ? "text-[#23392f]" : undefined}>{shortDate(b.day)}{b.day === today ? " · 오늘" : ""}</span>}
-            aside={<span className="text-[13px] font-medium text-[#8b95a1]">{[b.rows.length ? `현장 ${b.rows.length}곳` : "", b.vs.length ? `방문 ${b.vs.length}` : ""].filter(Boolean).join(" · ") || "일정 없음"}</span>}>
+            aside={<span className="text-[13px] font-medium text-[#8b95a1]">{[b.rows.length ? `현장 ${b.rows.length}곳` : "", b.vs.length ? `방문 ${b.vs.length}건` : ""].filter(Boolean).join(" · ") || "일정 없음"}</span>}>
             {b.vs.map((v) => <Row key={`v-${v.id}`} title={`${v.area} 방문`} sub={[hm(v.visitAt), v.name].filter(Boolean).join(" · ")} href={`/admin/leads/${v.id}`} right={<Chip tone="info">방문</Chip>} />)}
             {b.rows.length === 0 && b.vs.length === 0 ? <Row title={<span className="font-medium text-[#8b95a1]">오늘은 잡힌 현장이 없어요</span>} />
               : b.rows.map(({ log, text }) => {

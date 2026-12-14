@@ -135,20 +135,26 @@ export function Page({ children, narrow, wide }: { children: React.ReactNode; na
 }
 
 /** 화면 머리: (뒤로) · 구역 표시 · 큰 제목 · 회색 한 줄 · 오른쪽 작은 버튼.
- *  화면마다 색을 바꾸지 않는다(강조색은 진녹 하나). badge를 주면 큰 제목 옆에 구역 아이콘 타일. */
+ *  버튼 강조색은 진녹 하나. 어느 메뉴인지는 구역 색·아이콘으로: 목록 화면은 큰 제목 옆 아이콘 타일, 상세 화면은 '‹ 구역' 색 칩. */
 export function PageHead({ title, sub, back, right, eyebrow, section, badge }: { title: React.ReactNode; sub?: React.ReactNode; back?: { href: string; label: string }; right?: React.ReactNode; eyebrow?: React.ReactNode; section?: SectionKey; badge?: boolean }) {
   const sc = section ? SECTIONS[section] : null;
+  // 목록 화면(뒤로 없음)과 badge 준 화면은 큰 제목 옆에 구역 아이콘 타일, 상세 화면은 위 '‹ 구역' 색 칩
+  const showBadge = badge ?? !back;
   return (
     <header className="grid gap-1">
       {back && (
-        <Link href={back.href} className="-ml-2 inline-flex min-h-11 items-center gap-0.5 justify-self-start rounded-lg px-1.5 text-[15px] font-semibold text-[#4e5968] active:bg-white" >
-          <Icon name="back" size={20} />{back.label}
+        <Link href={back.href} className={sc && !showBadge
+          // 상세 화면: '‹ 상담'을 그 구역 색 칩으로(어느 메뉴 안에 있는지)
+          ? "inline-flex min-h-9 items-center gap-1 justify-self-start rounded-full py-1 pl-2 pr-3 text-[14px] font-bold active:opacity-80"
+          : "-ml-2 inline-flex min-h-11 items-center gap-0.5 justify-self-start rounded-lg px-1.5 text-[15px] font-semibold text-[#4e5968] active:bg-white"}
+          style={sc && !showBadge ? { background: sc.tint, color: sc.color } : undefined} >
+          <Icon name="back" size={sc && !showBadge ? 16 : 20} />{sc && !showBadge && <Icon name={sc.icon} size={16} />}{back.label}
         </Link>
       )}
       {eyebrow && <div className="text-[13px] font-semibold text-[#8b95a1]">{eyebrow}</div>}
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          {sc && badge && <SectionBadge section={section!} size={44} />}
+          {sc && showBadge && <SectionBadge section={section!} size={44} />}
           <h1 className="min-w-0 break-keep text-[26px] font-bold leading-[34px] tracking-[-0.02em]">{title}</h1>
         </div>
         {right && <div className="flex shrink-0 items-center gap-2">{right}</div>}

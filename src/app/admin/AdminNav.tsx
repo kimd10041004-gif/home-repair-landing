@@ -8,19 +8,15 @@ import { DialogHost, Icon, SECTIONS, sectionOf, type IconName } from "./ds";
 import GlobalSearch, { type MenuEntry } from "./GlobalSearch";
 
 /** 관리자 메뉴. 휴대폰은 아래 탭, PC는 위 메뉴. 위 막대는 지금 있는 구역의 색·이름과 '찾기' 버튼. */
+const TAB_SECTION: Record<string, keyof typeof SECTIONS> = {
+  "/admin": "today", "/admin/leads": "leads", "/admin/sales": "sales", "/admin/sites": "sites", "/admin/schedule": "schedule", "/admin/more": "more",
+};
+
 export default function AdminNav({ path: pathProp, tabs, staffName, menus }: { path?: string; tabs?: string[]; staffName?: string; menus?: MenuEntry[] }) {
   const routePath = usePathname() ?? "";
   const path = pathProp ?? routePath;
   const [searching, setSearching] = useState(false);
   // 전체 화면의 찾기 칸 등 다른 곳에서도 찾기를 연다
-  // 큰 제목이 위로 지나가면 위 막대에 구역 이름이 나타난다(아이폰 설정처럼). 처음엔 아이콘만
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 56);
-    on();
-    window.addEventListener("scroll", on, { passive: true });
-    return () => window.removeEventListener("scroll", on);
-  }, [path]);
   useEffect(() => {
     const open = () => setSearching(true);
     window.addEventListener("admin:search", open);
@@ -45,11 +41,14 @@ export default function AdminNav({ path: pathProp, tabs, staffName, menus }: { p
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#23392f] text-[11px] font-black text-white">DA</span>
           </Link>
           {/* 목록 화면에서 큰 제목이 위로 지나가면 구역 이름. 상세 화면은 '‹ 뒤로'가 있어 비워 둔다 */}
-          {topLevel && scrolled && <span className="ds-fade min-w-0 truncate text-[16px] font-bold text-[#191f28]">{here.label}</span>}
-          <span className="truncate rounded-md bg-white px-2 py-0.5 text-[12px] font-semibold text-[#4e5968] ring-1 ring-[#e5e8eb]">{staffName ?? "사장님"}</span>
+          {/* 지금 있는 메뉴: 그 구역 색 칩(아이콘 + 이름). 늘 보인다 */}
+          <span className="inline-flex min-w-0 items-center gap-1 rounded-full py-1 pl-2 pr-2.5 text-[14px] font-bold" style={{ background: here.tint, color: here.color }}>
+            <Icon name={here.icon} size={16} /><span className="truncate">{here.label}</span>
+          </span>
+          <span className="hidden truncate rounded-md bg-white px-2 py-0.5 text-[12px] font-semibold text-[#4e5968] ring-1 ring-[#e5e8eb] min-[400px]:inline">{staffName ?? "사장님"}</span>
           <nav aria-label="관리자 메뉴" className="ml-auto hidden gap-1 md:flex">
             {shown.map((t) => (
-              <Link key={t.href} href={t.href} aria-current={on === t.href ? "page" : undefined} className={`flex min-h-11 items-center gap-1.5 rounded-lg px-3.5 text-sm font-semibold ${on === t.href ? "bg-white text-[#191f28] shadow-[0_1px_2px_rgba(0,0,0,0.06)]" : "text-[#4e5968] hover:bg-white/60"}`}><Icon name={t.icon as IconName} size={17} />{t.label}</Link>
+              <Link key={t.href} href={t.href} aria-current={on === t.href ? "page" : undefined} className={`flex min-h-11 items-center gap-1.5 rounded-lg px-3.5 text-sm font-semibold ${on === t.href ? "bg-white text-[#191f28] shadow-[0_1px_2px_rgba(0,0,0,0.06)]" : "text-[#4e5968] hover:bg-white/60"}`}><span style={{ color: SECTIONS[TAB_SECTION[t.href] ?? "more"].color }}><Icon name={t.icon as IconName} size={17} /></span>{t.label}</Link>
             ))}
           </nav>
           <button type="button" onClick={() => setSearching(true)} aria-label="찾기: 메뉴·손님·현장·업체" className="ml-auto inline-flex h-11 items-center gap-1.5 rounded-full bg-white px-3.5 text-[14px] font-semibold text-[#4e5968] shadow-[0_1px_2px_rgba(0,0,0,0.06)] md:ml-2">
@@ -63,10 +62,11 @@ export default function AdminNav({ path: pathProp, tabs, staffName, menus }: { p
         <ul className="mx-auto grid max-w-2xl" style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}>
           {shown.map((t) => {
             const active = on === t.href;
+            const sc = SECTIONS[TAB_SECTION[t.href] ?? "more"];
             return (
               <li key={t.href}>
-                <Link href={t.href} aria-current={active ? "page" : undefined} className={`flex min-h-[58px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${active ? "text-[#23392f]" : "text-[#8b95a1]"}`}>
-                  <span className={`grid h-7 w-12 place-items-center rounded-full ${active ? "bg-[#eaf1ec]" : ""}`}>
+                <Link href={t.href} aria-current={active ? "page" : undefined} className="flex min-h-[58px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold" style={{ color: active ? sc.color : "#8b95a1" }}>
+                  <span className="grid h-7 w-12 place-items-center rounded-full" style={{ background: active ? sc.tint : "transparent" }}>
                     <Icon name={t.icon as IconName} size={22} />
                   </span>
                   {t.label}

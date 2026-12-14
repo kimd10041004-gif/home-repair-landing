@@ -61,7 +61,7 @@ export default function AdminToday() {
   if (!data)
     return (
       <Page wide>
-        <PageHead eyebrow={dayTitle(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date()))} title="할 일" />
+        <PageHead section="today" eyebrow={dayTitle(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date()))} title="할 일" />
         {error ? <Notice tone="danger">{error}</Notice> : <Skeleton rows={4} />}
       </Page>
     );
@@ -217,7 +217,7 @@ export default function AdminToday() {
 
   return (
     <Page wide>
-      <PageHead
+      <PageHead section="today"
         eyebrow={dayTitle(data.today)}
         title={total ? `할 일 ${total}건` : "급한 일 없어요"}
         sub={total ? (urgentCount ? <><b className="font-semibold text-[#d22030]">{urgentCount === total ? "모두" : `${urgentCount}건은`} 오늘 꼭</b> 봐야 해요</> : "급한 건 없어요. 위에서부터 처리하면 돼요") : "새 문의·밀린 현장·승인 요청이 모두 비어 있어요"}

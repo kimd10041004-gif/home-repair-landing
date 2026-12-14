@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ACCOUNT_LINK, MORE_GROUPS, type MoreGroup, type MoreLink } from "../adminLinks";
-import { Group, Icon, Page, Row, SECTIONS, ask, ghostOnWhite, sectionOf, type IconName, type SectionKey } from "../ds";
+import { Group, Icon, Page, Row, SECTIONS, SectionBadge, ask, ghostOnWhite, sectionOf, type IconName, type SectionKey } from "../ds";
 import type { TodayData } from "@/lib/todayShared";
 
 type Counts = Partial<Record<NonNullable<MoreLink["count"]>, number>>;
@@ -56,7 +56,7 @@ export default function AdminMore({ groups = MORE_GROUPS, root = true, name = "�
   return (
     <Page>
       <header className="grid gap-1">
-        <h1 className="text-[26px] font-bold leading-[34px] tracking-[-0.02em]">전체</h1>
+        <div className="flex items-center gap-3"><SectionBadge section="more" size={44} /><h1 className="text-[26px] font-bold leading-[34px] tracking-[-0.02em]">전체</h1></div>
         <p className="text-[15px] text-[#6b7684]">모든 메뉴가 일 순서대로 있어요. 찾을 때는 위 &lsquo;찾기&rsquo;를 눌러요.</p>
       </header>
       {groups.map((g) => (

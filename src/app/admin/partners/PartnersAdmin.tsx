@@ -282,7 +282,7 @@ export default function PartnersAdmin({ base = "/admin" }: { base?: string }) {
 
   return (
     <Page>
-      <PageHead section="partners" back={{ href: `${base}/more`, label: "전체" }} title="업체·소개처" sub={list ? `할 일 ${todoCount}건 · 업체 ${real.length}곳` : undefined}
+      <PageHead section="partners" badge back={{ href: `${base}/more`, label: "전체" }} title="업체·소개처" sub={list ? `할 일 ${todoCount}건 · 업체 ${real.length}곳` : undefined}
         right={list ? <AddButton label="새 업체" onClick={() => setSheet({ kind: "add" })} /> : undefined} />
       {err && <p className="rounded-2xl bg-[#fff4e0] p-4 text-[15px] text-[#a35c00]">{err}</p>}
       {needConnect && <ConnectCard onDone={reload} />}

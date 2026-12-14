@@ -60,7 +60,7 @@ export default function AdminToday() {
 
   if (!data)
     return (
-      <Page>
+      <Page wide>
         <PageHead eyebrow={dayTitle(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date()))} title="할 일" />
         {error ? <Notice tone="danger">{error}</Notice> : <Skeleton rows={4} />}
       </Page>

@@ -13,6 +13,8 @@ import SitesList from "../admin/sites/SitesList";
 import FieldLogEditor from "../admin/sites/[id]/FieldLogEditor";
 import ScheduleView from "../admin/schedule/ScheduleView";
 import AdminMore from "../admin/more/AdminMore";
+import Account from "../admin/account/Account";
+import { Empty } from "../admin/ds";
 import AdminDashboard from "../admin/AdminDashboard";
 import type { SiteData } from "@/lib/siteData";
 import PartnersAdmin from "../admin/partners/PartnersAdmin";
@@ -92,6 +94,15 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
       me: { root: ac.root, name: ac.name, can },
     });
   }
+  if (parts[0] === "me" && method === "GET") {
+    const ac = demoActor();
+    if (ac.root) return json({ root: true, name: ac.name });
+    const org = demoOrg();
+    const w = demoAs();
+    const r = org.roles.find((x) => x.id === w.role)!;
+    return json({ root: false, person: { name: ac.name, login: w.key || "demo", members: [{ company: "dada", branch: "dada-main", team: w.team, role: r.id }] }, roles: { [r.id]: { name: r.name, perms: r.perms } }, companies: [{ id: "dada", name: "다다철거" }] });
+  }
+  if (parts[0] === "me" && method === "PUT") return json({ error: "예시 화면에서는 비밀번호를 바꿀 수 없어요." }, 400);
   if (parts[0] === "leads") {
     if (!parts[1] && method === "GET") return json(d.leads);
     if (!parts[1] && method === "POST") {
@@ -311,7 +322,8 @@ export default function DemoShell({ path, siteData }: { path: string[]; siteData
     else if (a === "staff") screen = <StaffAdmin base={BASE} />;
     else if (a === "partners") screen = <PartnersAdmin base={BASE} />;
     else if (a === "site" && siteData) screen = <AdminDashboard initialData={siteData} />;
-    else screen = <p className="mx-auto max-w-2xl px-4 py-6 text-slate-600">홈페이지 내용 편집 화면은 예시에 없어요. 지금과 같아요.</p>;
+    else if (a === "account") screen = <Account base={BASE} />;
+    else screen = <div className="mx-auto max-w-2xl px-4 pt-5"><Empty title="예시에 없는 화면이에요" text="실제 관리 화면에서는 그대로 열려요." /></div>;
   }
   return (
     <div className="admin-page min-h-screen bg-[#f2f4f6]">

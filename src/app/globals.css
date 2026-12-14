@@ -85,3 +85,7 @@ body:has(.admin-page) .dada-mobile-contact,body:has(.admin-page) .dada-floating-
 /* 관리자·팀장 화면은 앱처럼: 손님용 사이트 머리글·바닥글 숨김 */
 body:has(.admin-page) .dada-header,body:has(.admin-page) footer{display:none!important}
 body:has(.admin-page) #main-content{padding-bottom:0}
+
+/* 관리 화면 글꼴·숫자 */
+.admin-page{font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;letter-spacing:-0.01em;word-break:keep-all;-webkit-tap-highlight-color:transparent}
+.admin-page input,.admin-page button,.admin-page textarea,.admin-page select{font-family:inherit;letter-spacing:inherit}

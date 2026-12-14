@@ -21,6 +21,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const menus = menuEntries([...tabs, ...(allowed(who, routePerm("/admin/sales")) ? ["/admin/sales"] : [])], groups);
   return (
     <div className="admin-page min-h-screen bg-[#f2f4f6]">
+      {/* 관리 화면 글꼴: Pretendard(자체 호스팅, 쓰는 글자 조각만 내려받음) */}
+      <link rel="stylesheet" href="/fonts/pretendard/pretendardvariable-dynamic-subset.css" precedence="default" />
       <AdminNav tabs={a ? tabs : undefined} staffName={a && !a.root ? a.name : undefined} menus={menus} />
       {children}
     </div>

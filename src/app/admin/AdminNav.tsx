@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { activeTab, MAIN_TABS } from "./adminLinks";
 import { DialogHost, Icon, SECTIONS, sectionOf, type IconName } from "./ds";
 import GlobalSearch, { type MenuEntry } from "./GlobalSearch";
+import SidePane, { useEmbedded } from "./SidePane";
 
 /** 관리자 메뉴. 휴대폰은 아래 탭, PC는 위 메뉴. 위 막대는 지금 있는 구역의 색·이름과 '찾기' 버튼. */
 const TAB_SECTION: Record<string, keyof typeof SECTIONS> = {
@@ -16,13 +17,18 @@ export default function AdminNav({ path: pathProp, tabs, staffName, menus }: { p
   const routePath = usePathname() ?? "";
   const path = pathProp ?? routePath;
   const [searching, setSearching] = useState(false);
-  // 전체 화면의 찾기 칸 등 다른 곳에서도 찾기를 연다
+  const embedded = useEmbedded();
+  // 전체 화면의 찾기 칸 등 다른 곳에서도 찾기를 연다. PC는 Ctrl+K(맥 ⌘K)로도
   useEffect(() => {
     const open = () => setSearching(true);
+    const onKey = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setSearching(true); } };
     window.addEventListener("admin:search", open);
-    return () => window.removeEventListener("admin:search", open);
+    window.addEventListener("keydown", onKey);
+    return () => { window.removeEventListener("admin:search", open); window.removeEventListener("keydown", onKey); };
   }, []);
   if (path.startsWith("/admin/login") || path.startsWith("/admin/setup")) return null;
+  // 옆 칸 안에 띄운 화면은 메뉴 없이(찾기는 Ctrl+K로 그대로)
+  if (embedded) return <><GlobalSearch open={searching} onClose={() => setSearching(false)} menus={menus ?? MAIN_TABS.map((t) => ({ label: t.label, href: t.href }))} /><DialogHost /></>;
   // 탭 목록이 없으면(예시 화면) 사장님처럼: 영업은 '전체'에
   const shown = MAIN_TABS.filter((t) => (tabs ? tabs.includes(t.href) : t.href !== "/admin/sales"));
   const at = activeTab(path);
@@ -68,6 +74,7 @@ export default function AdminNav({ path: pathProp, tabs, staffName, menus }: { p
         </div>
       </header>
       <GlobalSearch open={searching} onClose={() => setSearching(false)} menus={menuList} />
+      <SidePane menus={menuList} />
       <DialogHost />
       <nav aria-label="관리자 메뉴" className="fixed inset-x-0 bottom-0 z-40 rounded-t-[20px] bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_0_#e5e8eb,0_-6px_20px_rgba(0,0,0,0.04)] backdrop-blur md:hidden">
         <ul className="mx-auto grid max-w-2xl" style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}>

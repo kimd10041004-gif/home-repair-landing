@@ -1,5 +1,6 @@
 "use client";
 
+import { SideButton } from "../../SidePane";
 import { particle } from "@/lib/josa";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -313,8 +314,8 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
           right={<span className={`text-[15px] font-medium ${dueNext ? "text-[#d22030]" : lead.nextAt ? "text-[#191f28]" : "text-[#8b95a1]"}`}>{lead.nextAt ? visitText(lead.nextAt) : "안 정함"}</span>} />}
         {(lead.visitAt || lead.status === "visit") && <Row title="방문 약속" onClick={canEdit ? () => setSheet("visit") : undefined}
           right={<span className={`text-[15px] font-medium ${lead.visitAt ? "text-[#191f28]" : "text-[#8b95a1]"}`}>{lead.visitAt ? visitText(lead.visitAt) : "날짜 안 정함"}</span>} />}
-        {docs.quote ? <Row title="견적서" sub={`${docs.quote.no}${docs.quote.total ? ` · ${won(docs.quote.total)}` : ""}`} href={quoteHref} right={<Chip tone="accent">보기</Chip>} />
-          : canQuote && lead.status !== "won" && lead.status !== "lost" ? <Row title="견적서" sub="손님 정보를 채워 바로 써요" href={quoteNew} right={<Chip>쓰기</Chip>} /> : null}
+        {docs.quote ? <Row title="견적서" sub={`${docs.quote.no}${docs.quote.total ? ` · ${won(docs.quote.total)}` : ""}`} href={quoteHref} right={<span className="flex items-center gap-2"><SideButton href={quoteHref} /><Chip tone="accent">보기</Chip></span>} />
+          : canQuote && lead.status !== "won" && lead.status !== "lost" ? <Row title="견적서" sub="손님 정보를 채워 바로 써요" href={quoteNew} right={<span className="flex items-center gap-2"><SideButton href={quoteNew} label="옆에 쓰기" /><Chip>쓰기</Chip></span>} /> : null}
         {docs.contract ? <Row title="계약서" sub={docs.contract.no} href={contractHref} right={<Chip tone="accent">보기</Chip>} /> : null}
         {lead.quoteAmount ? <Row title="보낸 견적" onClick={canEdit ? openQuoteSheet : undefined} right={<span className="text-[15px] font-medium text-[#191f28]">{lead.quoteAmount.toLocaleString("ko-KR")}원</span>} /> : null}
         <Row title="담당" onClick={canAssign && people && people.length > 0 ? () => setSheet("assign") : undefined}

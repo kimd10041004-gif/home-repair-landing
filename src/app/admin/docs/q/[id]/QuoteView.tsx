@@ -1,11 +1,12 @@
 "use client";
 
-// 견적서 한 장. 고치기·대표 승인·계약서 만들기는 새 화면에서, 손님께 보내는 모양(PDF)은 견적서 도구에서.
+// 견적서 한 장. 고치기·대표 승인·계약서 만들기, 손님께 보내는 견적서 그림(견적서 도구와 같은 그림)까지 여기서.
 import { useEffect, useState } from "react";
 import { CONTRACT_APP } from "../../../adminLinks";
 import { CLIENT_KIND, PROOF, PROOF_WHEN, SITE_TYPE, VAT_LABEL, dayShort, msText, num, quoteSum, won, type DocMeta, type QuoteDetail } from "@/lib/docsShared";
 import { ask, btn, Chip, ContactBar, DetailLayout, Group, Icon, MoreMenu, NextCard, Notice, Page, PageHead, Row, Skeleton, Slot, ghostOnWhite, smallGhost, toast, useNotice, NoticeLine } from "../../../ds";
 import { useLeadParam, withAs } from "../../form";
+import QuotePaper from "./QuotePaper";
 
 function KV({ k, v, sub }: { k: string; v?: React.ReactNode; sub?: React.ReactNode }) {
   if (v === undefined || v === null || v === "") return null;
@@ -32,6 +33,7 @@ export default function QuoteView({ id }: { id: string }) {
   const [err, setErr] = useState<string | null>(null);
   const [meta, setMeta] = useState<DocMeta | null>(null);
   const [busy, setBusy] = useState(false);
+  const [paper, setPaper] = useState(false);
   const [tick, setTick] = useState(0);
   const lead = useLeadParam();
   const back = lead ? { href: `/admin/leads/${lead}`, label: "상담" } : { href: "/admin/docs?tab=q", label: "계약·견적" };
@@ -88,7 +90,8 @@ export default function QuoteView({ id }: { id: string }) {
         right={<span className="flex items-center gap-2">{meta?.canEditQuote && <a href={editHref} className={smallGhost}>고치기</a>}<MoreMenu items={[
           meta?.canEditContract && { label: "이 견적으로 계약서 만들기", sub: "손님·현장·항목·대금 비율을 채워 둬요", onClick: () => { window.location.href = toContract; } },
           meta?.canApprove && approved && { label: "대표 승인 풀기", onClick: () => void approve(false), danger: true },
-          { label: "견적서 도구에서 열기", sub: "손님께 보내는 견적서 모양·PDF", onClick: () => window.open(CONTRACT_APP.quote, "_blank", "noopener") },
+          { label: "손님께 보내는 견적서", sub: "견적서 도구와 같은 그림, 카톡 보내기·저장", onClick: () => setPaper(true) },
+          { label: "견적서 도구에서 열기", sub: "예전 화면", onClick: () => window.open(CONTRACT_APP.quote, "_blank", "noopener") },
           { label: "견적 요약 복사", sub: "손님·현장·금액", onClick: () => void copySummary() },
         ]} /></span>}
       />
@@ -114,7 +117,7 @@ export default function QuoteView({ id }: { id: string }) {
                   ? <button type="button" className={`${btn} w-full`} disabled={busy} onClick={() => void approve(true)}>대표 승인</button>
                   : <p className="text-[13px] text-[#a35c00]">사장님 서명이 아직 없어 승인할 수 없어요. 계약서 앱 설정에서 서명을 한 번 그려 두세요.</p>)}
                 {meta?.canEditContract && approved && <a href={toContract} className={`${btn} w-full`}>이 견적으로 계약서 만들기</a>}
-                <a href={CONTRACT_APP.quote} target="_blank" rel="noopener noreferrer" className={`${ghostOnWhite} w-full`}>견적서 도구에서 손님용 보기·PDF<Icon name="ext" size={16} /></a>
+                <button type="button" onClick={() => setPaper(true)} className={`${ghostOnWhite} w-full`}><Icon name="doc" size={18} />손님께 보내는 견적서 보기·보내기</button>
                 {lead && <a href={withAs(`/admin/leads/${lead}`)} className={`${ghostOnWhite} w-full`}>상담으로 돌아가기</a>}
               </div>} />
             {lead && <p className="-mt-1 px-1 text-[13px] text-[#8b95a1]">손님께 보냈다면 상담 화면에서 &lsquo;견적 보냈어요&rsquo;를 눌러 주세요. 금액이 미리 채워져 있어요.</p>}
@@ -167,6 +170,7 @@ export default function QuoteView({ id }: { id: string }) {
           </Slot>
         </>}
       />
+      <QuotePaper id={id} open={paper} onClose={() => setPaper(false)} name={customer || q.site || "견적"} />
     </Page>
   );
 }

@@ -160,6 +160,13 @@ begin
   end if;
   nq := (oq - 'approval') || p_quote || jsonb_build_object('id', qid, 'no', vno);
   if coalesce(nq->>'date', '') = '' then nq := nq || jsonb_build_object('date', to_char(today, 'YYYY-MM-DD')); end if;
+  -- 새 견적서 입금 계좌가 비면 사장님 설정 계좌(견적서 도구 acctOf와 같은 모양: 은행 계좌 (예금주))
+  if isnew and btrim(coalesce(nq->>'account', '')) = '' then
+    nq := nq || jsonb_build_object('account', btrim(concat_ws(' ',
+      nullif(btrim(coalesce((select settings->>'bank' from public.owner where id = 1), '')), ''),
+      nullif(btrim(coalesce((select settings->>'acct' from public.owner where id = 1), '')), ''),
+      case when btrim(coalesce((select settings->>'holder' from public.owner where id = 1), '')) <> '' then '(' || (select settings->>'holder' from public.owner where id = 1) || ')' end)));
+  end if;
   -- 대표 승인: 내용이 그대로면 남기고 바뀌면 지움(op_quote_save와 같음)
   if jsonb_typeof(oq->'approval') = 'object' and (oq - 'approval' - 'contractAt') = (nq - 'approval' - 'contractAt') then
     nq := nq || jsonb_build_object('approval', oq->'approval'); kept := true;
@@ -369,8 +376,111 @@ begin
   return jsonb_build_object('ok', true, 'link', link, 'hash', p_hash);
 end $$;
 
+-- 계약서 본문 보기용 자료(계약서 앱 blocks()에 그대로 넣는다). 사장님·실장만(금액이 다 들어가는 문서라 팀장은 안 봄).
+-- 서명 그림 대신 '서명함' 표시만, 작성 중이면 지금 사장님 설정(공급자 정보), 손님 연락처 권한이 없으면 연락처·생년월일·사업자번호 빼기
+create or replace function public.oa_doc_contract_body(p_key text, p_actor text, p_id text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare a text := coalesce(p_actor, (select id from public.org_people where is_root)); w jsonb := public._doc_who(a); cur public.contracts; d jsonb; mark jsonb;
+begin
+  if not public._pa_ok(p_key) then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  if w is null or w->>'role' not in ('owner', 'manager') then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  select * into cur from public.contracts where id = p_id;
+  if not found or not public._mine(w, cur.data) then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  d := cur.data - 'costs' - 'crewWage';
+  mark := jsonb_build_object('client', case when jsonb_typeof(d#>'{sigs,client}') = 'array' and jsonb_array_length(d#>'{sigs,client}') > 0 then '["signed"]'::jsonb else null end,
+    'supplier', case when jsonb_typeof(d#>'{sigs,supplier}') = 'array' and jsonb_array_length(d#>'{sigs,supplier}') > 0 then '["signed"]'::jsonb else null end);
+  d := jsonb_set(d, '{sigs}', mark);
+  if jsonb_typeof(d->'done') = 'object' then
+    d := jsonb_set(d, '{done}', (d->'done') || jsonb_build_object('sig', case when jsonb_typeof(d#>'{done,sig}') = 'array' then '["signed"]'::jsonb else null end,
+      'ssig', case when jsonb_typeof(d#>'{done,ssig}') = 'array' then '["signed"]'::jsonb else null end));
+  end if;
+  if not coalesce((w->>'pii')::boolean, false) then
+    d := jsonb_set(d, '{client}', coalesce(d->'client', '{}'::jsonb) - 'phone' - 'birth' - 'bizno');
+    if jsonb_typeof(d->'fill') = 'object' then d := jsonb_set(d, '{fill}', (d->'fill') - 'phone' - 'birth' - 'bizno'); end if;
+    if jsonb_typeof(d->'idv') = 'object' then d := jsonb_set(d, '{idv}', (d->'idv') - 'phone' - 'birth'); end if;
+  end if;
+  return jsonb_build_object('ok', true, 'data', d, 'settings', public._doc_supsnap());
+end $$;
+
+-- 추가 공사(변경 계약): 계약서 앱 op_co_save와 같은 규칙·같은 표(change_orders). 확인서 내용(snap)은 계약서 앱 coDialog와 같게 서버(API)가 만든다.
+-- p_mode: 'link'(손님 서명 링크) / 'agreed'(문자·카톡으로 이미 합의, 기록만). 사장님·실장만.
+create or replace function public.oa_doc_co_save(p_key text, p_actor text, p_cid text, p_id text, p_snap jsonb, p_mode text) returns jsonb
+language plpgsql volatile security definer set search_path = public, extensions as $$
+declare a text := coalesce(p_actor, (select id from public.org_people where is_root)); w jsonb := public._doc_who(a); c public.contracts; tok text; n int; it jsonb; sup numeric := 0; vat numeric; tot numeric; vm text;
+begin
+  if not public._pa_ok(p_key) then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  if w is null or w->>'role' not in ('owner', 'manager') then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  if p_id !~ '^[A-Za-z0-9_-]{4,40}$' or p_mode not in ('link','agreed') or jsonb_typeof(p_snap) <> 'object' or pg_column_size(p_snap) > 60000 then return jsonb_build_object('error', 'BAD_INPUT'); end if;
+  select * into c from public.contracts where id = p_cid;
+  if not found or not public._mine(w, c.data) then return jsonb_build_object('error', 'NO_CONTRACT'); end if;
+  if coalesce(c.data->>'status', '') not in ('signed','request') then return jsonb_build_object('error', 'NOT_SIGNED'); end if;
+  if exists(select 1 from public.change_orders where id = p_id and contract_id = p_cid and status = 'signed') then return jsonb_build_object('error', 'ALREADY_SIGNED'); end if;
+  if jsonb_typeof(p_snap->'items') <> 'array' or jsonb_array_length(p_snap->'items') < 1 or jsonb_array_length(p_snap->'items') > 30 then return jsonb_build_object('error', 'BAD_INPUT'); end if;
+  for it in select * from jsonb_array_elements(p_snap->'items') loop
+    if btrim(coalesce(it->>'t', '')) = '' or char_length(it->>'t') > 200 or coalesce(it->>'amt', '') !~ '^-?[0-9]{1,10}$' then return jsonb_build_object('error', 'BAD_INPUT'); end if;
+    sup := sup + (it->>'amt')::numeric;
+  end loop;
+  vm := coalesce(p_snap->>'vm', 'excl'); if vm not in ('excl','incl','none') then return jsonb_build_object('error', 'BAD_INPUT'); end if;
+  if vm = 'excl' then vat := round(sup * 0.1); tot := sup + vat; elsif vm = 'incl' then tot := sup; vat := tot - round(sup / 1.1); sup := tot - vat; else vat := 0; tot := sup; end if;
+  if coalesce((p_snap->>'total')::numeric, -1) <> tot then return jsonb_build_object('error', 'BAD_TOTAL', 'total', tot); end if;
+  select coalesce(max(no), 0) into n from public.change_orders where contract_id = p_cid and id = p_id;
+  if n = 0 then select coalesce(max(no), 0) + 1 into n from public.change_orders where contract_id = p_cid; end if;
+  update public.change_orders set status = 'void' where contract_id = p_cid and id = p_id and status in ('pending','agreed');
+  tok := translate(encode(extensions.gen_random_bytes(18), 'base64'), '+/', '-_');
+  insert into public.change_orders(token, id, contract_id, no, snapshot, status, signed_at, by)
+    values (tok, p_id, p_cid, n, p_snap || jsonb_build_object('no', n, 'supply', sup, 'vat', vat, 'total', tot), case when p_mode = 'agreed' then 'agreed' else 'pending' end,
+      case when p_mode = 'agreed' then now() else null end, coalesce(w->>'name', '사장님'));
+  perform public._org_log(a, 'dada', 'contract.change', 'contract', p_cid, jsonb_build_object('no', n, 'total', tot, 'mode', p_mode));
+  return jsonb_build_object('ok', true, 'token', tok, 'no', n, 'total', tot);
+end $$;
+
+-- 추가 공사 취소: 계약서 앱 op_co_void와 같음(손님이 서명한 것은 못 지움). 추가 공사 id로(서명 링크 토큰은 화면에 안 내보냄)
+create or replace function public.oa_doc_co_void(p_key text, p_actor text, p_cid text, p_id text) returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare a text := coalesce(p_actor, (select id from public.org_people where is_root)); w jsonb := public._doc_who(a); c public.contracts; n int;
+begin
+  if not public._pa_ok(p_key) then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  if w is null or w->>'role' not in ('owner', 'manager') then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  select * into c from public.contracts where id = p_cid;
+  if not found or not public._mine(w, c.data) then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  if exists(select 1 from public.change_orders where contract_id = p_cid and id = p_id and status = 'signed') then return jsonb_build_object('error', 'ALREADY_SIGNED'); end if;
+  update public.change_orders set status = 'void' where contract_id = p_cid and id = p_id and status in ('pending', 'agreed');
+  get diagnostics n = row_count;
+  if n = 0 then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  perform public._org_log(a, 'dada', 'contract.change_void', 'contract', p_cid, jsonb_build_object('id', p_id));
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- 추가 공사 서명 링크 다시 보내기: 기다리는 링크만
+create or replace function public.oa_doc_co_link(p_key text, p_actor text, p_cid text, p_id text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare a text := coalesce(p_actor, (select id from public.org_people where is_root)); w jsonb := public._doc_who(a); c public.contracts; t text;
+begin
+  if not public._pa_ok(p_key) then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  if w is null or w->>'role' not in ('owner', 'manager') then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  select * into c from public.contracts where id = p_cid;
+  if not found or not public._mine(w, c.data) then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  select token into t from public.change_orders where contract_id = p_cid and id = p_id and status = 'pending' and expires_at > now() order by created_at desc limit 1;
+  if t is null then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  return jsonb_build_object('ok', true, 'token', t);
+end $$;
+
+-- 손님께 보내는 견적서 그림(계약서 앱 견적서 도구 paint와 같은 모양)을 그릴 자료: 견적 내용 + 대표 승인 서명 + 공급자 정보·도장.
+-- 볼 수 있는 사람·빼는 칸은 oa_doc_quote와 같다(승인 서명만 더 나감)
+create or replace function public.oa_doc_quote_paper(p_key text, p_actor text, p_id text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare r jsonb := public.oa_doc_quote(p_key, p_actor, p_id); q jsonb; s jsonb := coalesce((select settings from public.owner where id = 1), '{}'::jsonb);
+begin
+  if r ? 'error' then return r; end if;
+  q := r->'data'->'quote';
+  if jsonb_typeof(q) <> 'object' then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  q := q || jsonb_build_object('approval', (select data->'quote'->'approval' from public.quotes where id = p_id));
+  return jsonb_build_object('ok', true, 'quote', q,
+    'biz', jsonb_build_object('name', s->'name', 'rep', s->'rep', 'bizno', s->'bizno', 'phone', s->'phone', 'addr', s->'addr', 'kakao', s->'kakao', 'stamp', s->'stamp'));
+end $$;
+
 revoke execute on function public._doc_num(text), public._doc_int(text), public._doc_qty(text), public._doc_quote_calc(jsonb), public._doc_quote_total(jsonb), public._doc_rand(int, boolean), public._doc_b36(bigint), public._doc_supsnap(), public._doc_req_fill(jsonb, bigint), public._doc_req_missing(jsonb), public._doc_qedit(text), public._doc_qown(text) from public, anon, authenticated;
 revoke execute on function public.oa_doc_meta(text, text), public.oa_doc_quote_save(text, text, text, jsonb), public.oa_doc_quote_approve(text, text, text, boolean),
-  public.oa_doc_contract_save(text, text, text, jsonb), public.oa_doc_contract_reqprep(text, text, text), public.oa_doc_contract_request(text, text, text, bigint, jsonb, text) from public;
+  public.oa_doc_contract_save(text, text, text, jsonb), public.oa_doc_contract_reqprep(text, text, text), public.oa_doc_contract_request(text, text, text, bigint, jsonb, text), public.oa_doc_contract_body(text, text, text), public.oa_doc_co_save(text, text, text, text, jsonb, text), public.oa_doc_co_void(text, text, text, text), public.oa_doc_co_link(text, text, text, text), public.oa_doc_quote_paper(text, text, text) from public;
 grant execute on function public.oa_doc_meta(text, text), public.oa_doc_quote_save(text, text, text, jsonb), public.oa_doc_quote_approve(text, text, text, boolean),
-  public.oa_doc_contract_save(text, text, text, jsonb), public.oa_doc_contract_reqprep(text, text, text), public.oa_doc_contract_request(text, text, text, bigint, jsonb, text) to anon, authenticated;
+  public.oa_doc_contract_save(text, text, text, jsonb), public.oa_doc_contract_reqprep(text, text, text), public.oa_doc_contract_request(text, text, text, bigint, jsonb, text), public.oa_doc_contract_body(text, text, text), public.oa_doc_co_save(text, text, text, text, jsonb, text), public.oa_doc_co_void(text, text, text, text), public.oa_doc_co_link(text, text, text, text), public.oa_doc_quote_paper(text, text, text) to anon, authenticated;

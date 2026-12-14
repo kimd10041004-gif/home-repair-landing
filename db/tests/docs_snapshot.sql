@@ -5,8 +5,8 @@ create table if not exists public.quotes (id text primary key, data jsonb not nu
 -- 운영 정의(원본 01_tables.sql)와 같은 기본값: 상태 pending, 링크 14일
 create table if not exists public.sign_requests (token text primary key, contract_id text, snapshot jsonb, hash text, status text not null default 'pending', client_sig jsonb, consents jsonb, signer text,
   signed_at timestamptz, viewed_at timestamptz, created_at timestamptz default now(), expires_at timestamptz not null default (now() + interval '14 days'), fill jsonb, idv jsonb);
-create table if not exists public.change_orders (token text primary key, id text, contract_id text, no integer, snapshot jsonb, status text, client_sig jsonb, signer text, consents jsonb,
-  signed_at timestamptz, viewed_at timestamptz, created_at timestamptz default now(), expires_at timestamptz, by text);
+create table if not exists public.change_orders (token text primary key, id text not null, contract_id text not null, no integer not null default 1, snapshot jsonb not null, status text not null default 'pending', client_sig jsonb, signer text, consents jsonb,
+  signed_at timestamptz, viewed_at timestamptz, created_at timestamptz not null default now(), expires_at timestamptz not null default (now() + interval '14 days'), by text);
 create table if not exists public.done_signs (token text primary key, contract_id text, snapshot jsonb, hash text, status text, sig jsonb, signer text, consents jsonb,
   signed_at timestamptz, viewed_at timestamptz, created_at timestamptz default now(), expires_at timestamptz, by text);
 create table if not exists public.papers (token text primary key, kind text, ref text, cid text, snapshot jsonb, hash text, status text, data jsonb, sig jsonb, consents jsonb, signer text,

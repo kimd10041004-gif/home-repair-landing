@@ -200,3 +200,51 @@ do $$ declare r jsonb; p jsonb; d jsonb; c text; sr record; begin
   assert (select data ->> 'quoteNo' from public.contracts where id = r ->> 'id') = 'Q-1', 'quoteNo kept like fromQuote';
   raise notice 'PASS 7 서명 요청';
 end $$;
+
+-- 8. 계약서 본문 자료·추가 공사(계약서 앱 op_co_save·op_co_void와 같은 규칙)·견적서 그림 자료·새 견적서 계좌
+do $$ declare r jsonb; c text; q text; tok text; begin
+  r := public.oa_doc_contract_save(pg_temp.k(), null, '', '{"client":{"name":"추가손님","phone":"010-0000-5555"},"site":{"addr":"시험구 8"},"items":[{"name":"철거","qty":"1","price":1000000}],"work":{"start":"2026-12-20","end":"2026-12-21"}}');
+  c := r ->> 'id';
+  -- 본문: 사장님·실장만, 서명 그림 대신 표시만, 원가 칸 없음
+  update public.contracts set data = data || '{"sigs":{"client":null,"supplier":[[1,2]]},"costs":[{"amount":5}]}' where id = c;
+  r := public.oa_doc_contract_body(pg_temp.k(), null, c);
+  assert r ->> 'ok' = 'true' and r #> '{data,sigs,supplier}' = '["signed"]'::jsonb and r #> '{data,sigs,client}' = 'null'::jsonb and not (r -> 'data' ? 'costs') and r #>> '{settings,name}' = '다다철거', 'body ' || r::text;
+  assert position('[[1,2]]' in r::text) = 0, 'no strokes in body';
+  assert public.oa_doc_contract_body(pg_temp.k(), pg_temp.id('lee2'), c) ->> 'error' = 'FORBIDDEN', 'leader no body';
+  assert public.oa_doc_contract_body(pg_temp.k(), pg_temp.id('kim2'), c) ->> 'ok' = 'true', 'manager body';
+  -- 추가 공사: 작성 중 계약에는 안 됨
+  r := public.oa_doc_co_save(pg_temp.k(), null, c, 'xTEST0001', '{"items":[{"t":"베란다 타일","amt":100000}],"vm":"excl","total":110000}', 'link');
+  assert r ->> 'error' = 'NOT_SIGNED', 'draft no co ' || r::text;
+  update public.contracts set status = 'signed', data = data || '{"status":"signed"}' where id = c;
+  assert public.oa_doc_co_save(pg_temp.k(), null, c, 'xTEST0001', '{"items":[{"t":"베란다 타일","amt":100000}],"vm":"excl","total":100000}', 'link') ->> 'error' = 'BAD_TOTAL', 'bad total';
+  assert public.oa_doc_co_save(pg_temp.k(), pg_temp.id('lee2'), c, 'xTEST0001', '{"items":[{"t":"a","amt":1}],"vm":"none","total":1}', 'link') ->> 'error' = 'FORBIDDEN', 'leader no co';
+  r := public.oa_doc_co_save(pg_temp.k(), pg_temp.id('kim2'), c, 'xTEST0001', '{"items":[{"t":"베란다 타일","amt":100000}],"vm":"excl","total":110000}', 'link');
+  assert r ->> 'ok' = 'true' and (r ->> 'no')::int = 1 and (r ->> 'total')::int = 110000, 'co saved ' || r::text;
+  tok := r ->> 'token';
+  assert (select status from public.change_orders where token = tok) = 'pending' and (select snapshot ->> 'vat' from public.change_orders where token = tok) = '10000'
+     and (select by from public.change_orders where token = tok) = '김실장2', 'co row';
+  -- 고치면 같은 번호로 새로, 이전 것은 취소
+  r := public.oa_doc_co_save(pg_temp.k(), null, c, 'xTEST0001', '{"items":[{"t":"베란다 타일","amt":110000}],"vm":"incl","total":110000}', 'agreed');
+  assert (r ->> 'no')::int = 1 and (select status from public.change_orders where token = tok) = 'void' and (select status from public.change_orders where token = r ->> 'token') = 'agreed', 'co edit';
+  assert (select snapshot ->> 'supply' from public.change_orders where token = r ->> 'token') = '100000', 'incl split';
+  -- 계약서 화면 목록에 나옴(번호·상태·토큰)
+  assert (public.oa_doc_contract(pg_temp.k(), null, c) -> 'changes' -> 0 ->> 'status') = 'agreed', 'listed';
+  assert not ((public.oa_doc_contract(pg_temp.k(), null, c) -> 'changes' -> 0) ? 'token'), 'no token listed';
+  assert public.oa_doc_co_link(pg_temp.k(), null, c, 'xTEST0001') ->> 'error' = 'NOT_FOUND', 'agreed has no link';
+  r := public.oa_doc_co_save(pg_temp.k(), null, c, 'xTEST0002', '{"items":[{"t":"문틀","amt":50000}],"vm":"none","total":50000}', 'link');
+  assert (r ->> 'no')::int = 2 and public.oa_doc_co_link(pg_temp.k(), null, c, 'xTEST0002') ->> 'token' = r ->> 'token', 'resend link';
+  r := public.oa_doc_co_void(pg_temp.k(), null, c, 'xTEST0001');
+  assert r ->> 'ok' = 'true' and (select count(*) from public.change_orders where contract_id = c and id = 'xTEST0001' and status <> 'void') = 0, 'co void ' || r::text;
+  update public.change_orders set status = 'signed' where contract_id = c and id = 'xTEST0002';
+  assert public.oa_doc_co_void(pg_temp.k(), null, c, 'xTEST0002') ->> 'error' = 'ALREADY_SIGNED', 'signed co kept';
+  -- 새 견적서 계좌: 비우면 사장님 설정(은행 계좌 (예금주))
+  r := public.oa_doc_quote_save(pg_temp.k(), null, '', '{"customer":"계좌손님","items":[{"name":"a","price":"1000","qty":"1"}]}');
+  q := r ->> 'id';
+  assert (select data #>> '{quote,account}' from public.quotes where id = q) = '은행 111 (다다)', 'account default ' || (select data #>> '{quote,account}' from public.quotes where id = q);
+  -- 견적서 그림 자료: 승인 서명 포함, 공급자 정보
+  update public.quotes set data = jsonb_set(data, '{quote,approval}', '{"at":1,"sig":["1,2,3,4"]}') where id = q;
+  r := public.oa_doc_quote_paper(pg_temp.k(), null, q);
+  assert r #> '{quote,approval,sig}' = '["1,2,3,4"]'::jsonb and r #>> '{biz,rep}' = '대표' and r #>> '{quote,customer}' = '계좌손님', 'paper ' || r::text;
+  assert public.oa_doc_quote_paper(pg_temp.k(), pg_temp.id('lee2'), q) ->> 'error' = 'NOT_FOUND', 'leader no quote paper';
+  raise notice 'PASS 8 본문·추가 공사·견적서 그림';
+end $$;

@@ -121,7 +121,7 @@ begin
     'idvLog', case when lead then '[]'::jsonb else coalesce((select jsonb_agg(jsonb_build_object('at', public._ms(x.at), 'result', x.result, 'src', x.src, 'test', x.test,
         'party', x.party, 'seen', x.seen_at is not null, 'cur', coalesce(s.status, '') <> 'void') order by x.at desc, x.id desc)
       from (select * from public.idv_attempts where contract_id = c.id order by at desc, id desc limit 100) x left join public.sign_requests s on s.token = x.token), '[]'::jsonb) end,
-    'changes', case when lead then '[]'::jsonb else coalesce((select jsonb_agg(jsonb_build_object('no', x.no, 'status', x.status, 'signer', x.signer,
+    'changes', case when lead then '[]'::jsonb else coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'no', x.no, 'status', x.status, 'signer', x.signer, 'by', x.by,
         'signed', public._ms(x.signed_at), 'viewed', public._ms(x.viewed_at), 'created', public._ms(x.created_at), 'expires', public._ms(x.expires_at),
         'snap', coalesce(x.snapshot, '{}'::jsonb) - 'sig' - 'sigs' - 'client_sig') order by x.no)
       from public.change_orders x where x.contract_id = c.id and x.status <> 'void'), '[]'::jsonb) end,

@@ -49,7 +49,7 @@ export type ContractDetail = {
   ok: boolean; role: "owner" | "manager" | "leader"; status: string; updated?: number; data: ContractData;
   requests: DocReq[];
   idvLog: { at: number; result: string; src?: string; test?: boolean; party?: string; seen?: boolean; cur?: boolean }[];
-  changes: { no: number; status: string; signer?: string; signed?: number; viewed?: number; created?: number; expires?: number; snap?: Record<string, unknown> }[];
+  changes: { id?: string; by?: string; no: number; status: string; signer?: string; signed?: number; viewed?: number; created?: number; expires?: number; snap?: Record<string, unknown> }[];
   doneSigns: DocReq[];
   papers: { kind: string; status: string; signer?: string; signed?: number; viewed?: number; created?: number; applied?: boolean }[];
   access?: { status: string; created?: number; filled?: number; purge?: number; deleted?: number; reason?: string } | null;

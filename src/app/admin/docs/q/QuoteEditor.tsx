@@ -318,7 +318,7 @@ export default function QuoteEditor({ id }: { id?: string }) {
             <Field k="증빙 끊는 때" wide>
               <Pick labelText="증빙 끊는 때" value={q.proofWhen ?? ""} onChange={(k) => set({ proofWhen: k })} items={[...Object.entries(PROOF_WHEN).map(([key, l]) => ({ key, label: l })), ...(q.proofWhen && !PROOF_WHEN[q.proofWhen] ? [{ key: q.proofWhen, label: q.proofWhen }] : [])]} />
             </Field>
-            <Field k="입금 계좌" wide hint="비우면 견적서 도구 설정을 따라요"><Text value={q.account} onChange={(v) => set({ account: v })} placeholder="예: ○○은행 000-0000-0000 다다철거" max={80} /></Field>
+            <Field k="입금 계좌" wide hint="새 견적서는 비워 두면 사장님 설정 계좌가 들어가요"><Text value={q.account} onChange={(v) => set({ account: v })} placeholder="예: ○○은행 000-0000-0000 다다철거" max={80} /></Field>
           </Card>
         </Slot>
       </>} />

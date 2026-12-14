@@ -1,7 +1,7 @@
 "use client";
 
 // 계약서 한 장: 계약서 앱의 계약 내용과 서명 진행(서명 요청·본인인증 기록·변경 계약·완료 확인·서류)을 한 화면에.
-// 작성 중 계약서는 '고치기'(새 화면)로, 서명 요청·변경 계약·완료 확인은 계약서 앱 버튼으로.
+// 고치기·서명 요청·추가 공사(변경 계약)·본문 보기는 여기서. 손님 서명·본인인증 화면과 '이 휴대폰으로 바로 서명받기'는 계약서 앱 그대로.
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CONTRACT_APP } from "../../../adminLinks";
@@ -10,6 +10,10 @@ import {
   consentKeys, contractCalc, dayShort, msText, num, reqText, won, type ContractDetail, type ContractData, type DocMeta,
 } from "@/lib/docsShared";
 import { useBase, useLeadParam, withAs } from "../../form";
+import { DocOverlay, DocPaper } from "../../DocPaper";
+import { SideButton } from "../../../SidePane";
+import ChangeOrders from "./ChangeOrders";
+import { contractBlocks, type BodyBlock } from "@/lib/contractBody";
 import { ask, Chip, ContactBar, DetailLayout, Empty, Group, Icon, MoreMenu, NextCard, Notice, Page, PageHead, Row, Sheet, Skeleton, Slot, btn, btnBlock, ghostOnWhite, smallGhost, useNotice, NoticeLine, type ChipTone } from "../../../ds";
 
 /** 이름: 값 한 줄(값이 없으면 안 그림) */
@@ -33,6 +37,17 @@ export default function ContractView({ id }: { id: string }) {
   const [tick, setTick] = useState(0);
   // 방금 만든 서명 링크(카톡으로 보낼 글과 함께)
   const [sent, setSent] = useState<{ link: string; text: string; hash: string } | null>(null);
+  // 계약서 본문(계약서 앱과 같은 조항·별지) / 완료확인서
+  const [doc, setDoc] = useState<{ kind: "body" | "done"; blocks: BodyBlock[] | null; err?: string } | null>(null);
+  async function openDoc(kind: "body" | "done") {
+    setDoc({ kind, blocks: null });
+    try {
+      const x = await fetch(`/api/admin/docs/c/${id}/body`, { cache: "no-store" });
+      const d = await x.json().catch(() => ({}));
+      if (!x.ok) { setDoc({ kind, blocks: null, err: d.error ?? "본문을 불러오지 못했어요." }); return; }
+      setDoc({ kind, blocks: contractBlocks(d.data, d.settings, kind === "done" ? { only: "done" } : undefined) });
+    } catch { setDoc({ kind, blocks: null, err: "본문을 불러오지 못했어요. 인터넷 연결을 확인해 주세요." }); }
+  }
   const say = useNotice();
   const router = useRouter();
   const base = useBase();
@@ -119,7 +134,9 @@ export default function ContractView({ id }: { id: string }) {
         title={c.title || c.site?.addr || "계약서"}
         sub={[shownName, period ? `공사 ${period}` : "", c.date ? `계약일 ${dayShort(c.date)}` : ""].filter(Boolean).join(" · ")}
         right={<span className="flex items-center gap-2">{canEdit && <a href={editHref} className={smallGhost}>고치기</a>}<MoreMenu items={[
-          { label: "계약서 앱에서 열기", sub: "고치기·서명 요청·변경 계약·완료 확인", onClick: () => window.open(CONTRACT_APP.home, "_blank", "noopener") },
+          !lim && { label: "계약서 본문 보기", sub: "조항·별지 전체, 인쇄·PDF 저장", onClick: () => void openDoc("body") },
+          !lim && !!c.done && { label: "완료확인서 보기", sub: "확인 항목·보수할 곳·잔금", onClick: () => void openDoc("done") },
+          { label: "계약서 앱에서 열기", sub: "바로 서명받기·서명 그림 있는 PDF", onClick: () => window.open(CONTRACT_APP.home, "_blank", "noopener") },
           !lim && !!c.reqLink && { label: "서명 링크 복사", sub: "손님께 다시 보낼 때", onClick: () => void copyLink() },
         ]} /></span>}
       />
@@ -133,9 +150,10 @@ export default function ContractView({ id }: { id: string }) {
               <div className="grid gap-2">
                 {canEdit && r.status === "draft" && c.kind !== "plumb" && <button type="button" disabled={making} onClick={() => void makeRequest()} className={`${btn} w-full`}>{making ? "링크 만드는 중…" : "서명 요청 링크 만들기"}</button>}
                 {!lim && r.status === "request" && c.reqLink && <button type="button" onClick={() => void shareReq(c.reqLink as string, reqMsg(c))} className={`${btn} w-full`}>카톡으로 서명 링크 보내기</button>}
-                {r.status === "signed" && r.site && <a href={withAs(`${base}/sites/${r.site.id}`)} className={`${btn} w-full`}>현장 일지 열기</a>}
+                {r.status === "signed" && r.site && <span className="flex gap-2"><a href={withAs(`${base}/sites/${r.site.id}`)} className={`${btn} min-w-0 flex-1`}>현장 일지 열기</a><SideButton href={`/admin/sites/${r.site.id}`} className="h-12" /></span>}
                 {r.status === "signed" && !r.site && r.canMakeSite && <button type="button" disabled={making} onClick={() => void makeSite()} className={`${btn} w-full`}>{making ? "만드는 중…" : "현장 일지 만들기"}</button>}
                 {canEdit && r.status === "draft" && <a href={editHref} className={`${ghostOnWhite} w-full`}>계약서 고치기</a>}
+                {!lim && <button type="button" onClick={() => void openDoc("body")} className={`${ghostOnWhite} w-full`}><Icon name="doc" size={18} />계약서 본문 보기</button>}
                 <a href={CONTRACT_APP.home} target="_blank" rel="noopener noreferrer" className={`${ghostOnWhite} w-full`}>{r.status === "draft" ? "계약서 앱에서 열기(이 휴대폰으로 바로 서명받기)" : "계약서 앱에서 열기"}<Icon name="ext" size={16} /></a>
               </div>} />
           </Slot>
@@ -216,16 +234,15 @@ export default function ContractView({ id }: { id: string }) {
                   sub={[x.created ? `보냄 ${msText(x.created)}` : "", x.viewed ? `열어봄 ${msText(x.viewed)}` : "", x.signed ? `서명 ${msText(x.signed)}` : ""].filter(Boolean).join(" · ") || undefined}
                   meta={[x.signer ? `서명한 분 ${x.signer}` : "", x.status !== "signed" && x.expires ? `링크 기한 ${msText(x.expires)}` : ""].filter(Boolean).join(" · ") || undefined} />
               )) : <li className="px-4 py-4 text-[14px] text-[#8b95a1]">서명 요청을 아직 보내지 않았어요.</li>}
-              {r.changes.map((x) => (
-                <Row key={`co-${x.no}`} title={`변경 계약 ${x.no}`} chip={{ text: REQ_STATUS[x.status] ?? x.status, tone: x.status === "signed" ? "success" : "warn" }}
-                  sub={[x.created ? `보냄 ${msText(x.created)}` : "", x.signed ? `서명 ${msText(x.signed)}` : ""].filter(Boolean).join(" · ") || undefined} />
-              ))}
               {r.doneSigns.map((x, i) => (
                 <Row key={`d-${i}`} title="공사 완료 확인" chip={{ text: REQ_STATUS[x.status] ?? x.status, tone: x.status === "signed" ? "success" : "warn" }}
                   sub={[x.created ? `보냄 ${msText(x.created)}` : "", x.signed ? `서명 ${msText(x.signed)}` : ""].filter(Boolean).join(" · ") || undefined} />
               ))}
               {c.done && <Row title="완료 확인" chip={{ text: "끝남", tone: "success" }} sub={[c.done.date ? dayShort(c.done.date) : "", c.done.signer, c.done.via, c.done.memo].filter(Boolean).join(" · ") || undefined} />}
             </Group>
+
+            <ChangeOrders cid={id} list={r.changes} canEdit={Boolean(meta?.canEditContract)} status={r.status} origTotal={contractCalc(c).total} contractVat={c.vat}
+              workStart={c.work?.start} workEnd={c.work?.end} title={c.title || c.site?.addr || "현장"} onChanged={() => setTick((n) => n + 1)} lim={lim} />
 
             {!lim && (r.idvLog.length > 0 || c.idv) && (
               <Group title={<>본인인증 기록{alerts ? <Chip tone="danger">확인 필요 {alerts}</Chip> : null}</>} footer="'확인했어요' 표시는 계약서 앱에서 해요. 이름·생년월일은 여기서 보이지 않아요.">
@@ -289,6 +306,10 @@ export default function ContractView({ id }: { id: string }) {
           <button type="button" className={`${ghostOnWhite} w-full`} onClick={() => { void navigator.clipboard?.writeText(sent.link).then(() => say.ok("링크를 복사했어요."), () => say.info(sent.link)); }}>링크만 복사</button>
         </>}
       </Sheet>
+      <DocOverlay open={!!doc} title={doc?.kind === "done" ? "완료확인서" : "계약서 본문"} onClose={() => setDoc(null)}>
+        {doc?.err ? <Notice tone="danger">{doc.err}</Notice> : doc?.blocks ? <DocPaper blocks={doc.blocks}
+          note={<p className="text-[13px] text-[#6b7684]">계약서 앱과 같은 글이에요. 서명 그림이 들어간 PDF는 계약서 앱에서 받아요.</p>} /> : <Skeleton rows={8} />}
+      </DocOverlay>
     </Page>
   );
 }

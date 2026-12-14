@@ -340,6 +340,41 @@ function docs(parts: string[], method: string, b: Record<string, unknown>): Resp
     q.updated = Date.now();
     return json({ ok: true });
   }
+  // 추가 공사(실제: oa_doc_co_save·oa_doc_co_void, 계약서 앱 op_co_save와 같은 계산)
+  if (parts[1] === "c" && parts[2] && parts[3] === "change" && method === "POST") {
+    if (!w || w.role === "leader") return json({ error: "추가 공사는 사장님·실장만 만들 수 있어요." }, 403);
+    const c = d.contracts.find((x) => x.id === parts[2]);
+    if (!c || !mine(c)) return json({ error: "계약서를 찾을 수 없어요." }, 404);
+    type Ch = DemoContract["extra"]["changes"][number] & { id?: string; by?: string };
+    const list = c.extra.changes as Ch[];
+    if (b.action === "link") {
+      const x = list.find((z) => z.id === b.coId && z.status === "pending");
+      return x ? json({ ok: true, link: `https://sign.bandeutjipsuri.co.kr/x/?t=DEMO${x.no}` }) : json({ error: "기다리는 서명 링크가 없어요." }, 404);
+    }
+    if (b.action === "void") {
+      const x = list.find((z) => z.id === b.coId && z.status !== "void");
+      if (!x) return json({ error: "추가 공사를 찾을 수 없어요." }, 404);
+      if (x.status === "signed") return json({ error: "손님이 이미 서명한 추가 공사는 고치거나 지울 수 없어요." }, 409);
+      c.extra.changes = list.filter((z) => z !== x) as typeof c.extra.changes;
+      return json({ ok: true });
+    }
+    if (c.status !== "signed" && c.status !== "request") return json({ error: "서명 요청을 보냈거나 서명이 끝난 계약에만 추가 공사를 붙일 수 있어요." }, 409);
+    const items = (Array.isArray(b.items) ? b.items : []).map((it: Record<string, unknown>) => ({ t: String(it.t ?? "").trim(), amt: Math.round(Number(String(it.amt ?? "").replace(/[^0-9-]/g, "")) || 0) })).filter((it: { t: string; amt: number }) => it.t && it.amt);
+    if (!items.length) return json({ error: "추가하는 일과 금액을 확인해 주세요." }, 400);
+    const vm = b.vm === "incl" || b.vm === "none" ? String(b.vm) : "excl";
+    let sp = items.reduce((a: number, it: { amt: number }) => a + it.amt, 0), vat: number, total: number;
+    if (vm === "excl") { vat = Math.round(sp * 0.1); total = sp + vat; } else if (vm === "incl") { total = sp; vat = total - Math.round(sp / 1.1); sp = total - vat; } else { vat = 0; total = sp; }
+    const old = typeof b.coId === "string" ? list.find((z) => z.id === b.coId) : undefined;
+    if (old?.status === "signed") return json({ error: "손님이 이미 서명한 추가 공사는 고치거나 지울 수 없어요." }, 409);
+    const no = old?.no ?? list.reduce((m, z) => Math.max(m, z.no), 0) + 1;
+    const token = `DEMO${Date.now().toString(36)}`;
+    const pw = String(b.pw ?? "bal");
+    const row: Ch = { id: old?.id ?? `xDemo${Date.now().toString(36)}`, no, status: b.mode === "agreed" ? "agreed" : "pending", by: ac.root ? "사장님" : ac.name, created: Date.now(), expires: Date.now() + 14 * 864e5,
+      ...(b.mode === "agreed" ? { signed: Date.now() } : {}), snap: { items, vm, supply: sp, vat, total, pw, pwTxt: pw === "bal" ? "잔금과 함께" : pw === "now" ? "추가 작업을 마친 뒤 바로" : "", due: String(b.due ?? ""), end: String(b.end ?? ""), note: String(b.note ?? "") } };
+    c.extra.changes = [...list.filter((z) => z !== old), row].sort((p, q) => p.no - q.no) as typeof c.extra.changes;
+    const link = `https://sign.bandeutjipsuri.co.kr/x/?t=${token}`;
+    return json({ ok: true, no, total, token, link, text: `[다다철거] 추가공사 확인서\n${c.data.client?.name || c.data.client?.bizname || "고객"}님, ${c.data.title || c.data.site?.addr || ""} 현장에 추가로 진행할 작업과 금액입니다.\n아래 링크에서 확인하시고 서명해 주세요.` });
+  }
   // 서명 요청 링크 만들기(실제: 계약서 앱 sendRequest와 같은 순서·확인코드). 예시는 가짜 링크
   if (parts[1] === "c" && parts[2] && parts[3] === "request" && method === "POST") {
     if (!w || w.role === "leader") return json({ error: "서명 요청은 사장님·실장만 보낼 수 있어요." }, 403);
@@ -402,6 +437,20 @@ function docs(parts: string[], method: string, b: Record<string, unknown>): Resp
     });
     return json({ ok: true, role: w?.role ?? null, canContract: Boolean(w), canQuote: canQ || qOwnView, quoteOwn: qOwnView, contracts,
       quotes: d.quotes.filter(seeQ).map((q) => ({ id: q.id, no: q.data.no, title: q.data.title, customer: q.data.customer, site: q.data.site, siteType: q.data.siteType, total: q.data.total, vatLabel: q.data.vatLabel, date: q.data.date, updated: q.updated, approved: Boolean(q.data.quote?.approval), sample: q.data.quote?.sample })) });
+  }
+  if (parts[1] === "q" && parts[3] === "paper") {
+    const q = d.quotes.find((x) => x.id === parts[2]);
+    if (!q?.data.quote || !seeQ(q)) return json({ error: "견적서를 찾을 수 없어요." }, 404);
+    return json({ ok: true, quote: q.data.quote, biz: { name: "다다철거", rep: "예시대표", bizno: "000-00-00000", phone: "010-0000-0000", addr: "예시시 예시로 1", kakao: "예시카톡" } });
+  }
+  if (parts[1] === "c" && parts[3] === "body") {
+    if (!w || w.role === "leader") return json({ error: "계약서 본문은 사장님·실장만 볼 수 있어요." }, 403);
+    const c = d.contracts.find((x) => x.id === parts[2]);
+    if (!c || !mine(c)) return json({ error: "계약서를 찾을 수 없어요." }, 404);
+    const on = (v: unknown) => (Array.isArray(v) && v.length ? ["signed"] : null);
+    const sg = (c.data as Record<string, unknown>).sigs as { client?: unknown; supplier?: unknown } | undefined;
+    const data = { ...c.data, sigs: { client: on(sg?.client) ?? (c.status === "signed" ? ["signed"] : null), supplier: on(sg?.supplier) ?? (c.status !== "draft" ? ["signed"] : null) } };
+    return json({ ok: true, data, settings: { name: "다다워크", brand: "다다철거", rep: "예시대표", bizno: "000-00-00000", addr: "예시시 예시로 1", phone: "010-0000-0000", bank: "예시은행", acct: "000-0000-0000", holder: "다다워크", ins: "no" } });
   }
   if (parts[1] === "c") {
     const c = d.contracts.find((x) => x.id === parts[2]);
@@ -541,6 +590,8 @@ export default function DemoShell({ path, siteData }: { path: string[]; siteData
     install();
     // 화면 부품의 '/admin/...' 링크를 예시 주소로 돌린다(진짜 관리자 화면으로 나가지 않게).
     const onClick = (e: MouseEvent) => {
+      // '옆에 열기' 단추는 그 단추가 처리
+      if ((e.target as HTMLElement | null)?.closest?.("[data-side]")) return;
       const a = (e.target as HTMLElement | null)?.closest?.("a");
       const href = a?.getAttribute("href") ?? "";
       if (!href.startsWith("/admin") || href.startsWith(BASE)) return;

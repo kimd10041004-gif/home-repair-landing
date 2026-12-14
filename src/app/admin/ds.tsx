@@ -148,7 +148,7 @@ export function PageHead({ title, sub, back, right, eyebrow, section, badge }: {
           ? "inline-flex min-h-9 items-center gap-1 justify-self-start rounded-full py-1 pl-2 pr-3 text-[14px] font-bold active:opacity-80"
           : "-ml-2 inline-flex min-h-11 items-center gap-0.5 justify-self-start rounded-lg px-1.5 text-[15px] font-semibold text-[#4e5968] active:bg-white"}
           style={sc && !showBadge ? { background: sc.tint, color: sc.color } : undefined} >
-          <Icon name="back" size={sc && !showBadge ? 16 : 20} />{sc && !showBadge && <Icon name={sc.icon} size={16} />}{back.label}
+          <Icon name="back" size={sc && !showBadge ? 16 : 20} />{back.label}
         </Link>
       )}
       {eyebrow && <div className="text-[13px] font-semibold text-[#8b95a1]">{eyebrow}</div>}

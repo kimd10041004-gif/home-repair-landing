@@ -6,7 +6,7 @@
 import { useMemo, useState } from "react";
 import { particle } from "@/lib/josa";
 import { COMPANY_KIND_LABEL, type Company, type OrgData, type Person, type Role } from "@/lib/orgShared";
-import { ask, Chip, Group, Icon, Notice, Row, Sheet, smallGhost, toast } from "../ds";
+import { ask, Group, Icon, Notice, Row, Sheet, smallGhost, toast } from "../ds";
 import { call, errText, personTone } from "./shared";
 import { UnitEditor, type UnitSheet } from "./UnitEditor";
 
@@ -227,7 +227,7 @@ function Members({ d, s, live, roles, reload, unitName }: { d: OrgData; s: Spot;
           return (
             <li key={p.id} className="grid gap-2 px-4 py-3">
               <button type="button" className="flex items-center justify-between gap-3 text-left" onClick={() => setOpen(isOpen ? null : p.id)} aria-expanded={isOpen}>
-                <span className="min-w-0"><span className="block text-[15px] font-semibold text-[#191f28]">{p.name}{isLeader(r) ? <span className="ml-1.5"><Chip tone="success">팀장</Chip></span> : null}</span><span className="block text-[13px] text-[#6b7684]">{r?.name ?? "역할 없음"}</span></span>
+                <span className="min-w-0"><span className="block text-[15px] font-semibold text-[#191f28]">{p.name}</span><span className={`block text-[13px] ${isLeader(r) ? "font-semibold text-[#23392f]" : "text-[#6b7684]"}`}>{r?.name ?? "역할 없음"}</span></span>
                 <span className="text-[13px] font-semibold text-[#23392f]">{isOpen ? "접기" : "바꾸기"}</span>
               </button>
               {isOpen && (

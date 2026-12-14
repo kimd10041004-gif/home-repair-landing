@@ -30,6 +30,12 @@ import { MAIN_TABS, MORE_GROUPS, menuEntries } from "../admin/adminLinks";
 import { KIND_LABEL, PARTNER_SITE, ptnTodoHref, ptnTodos, type PtnKind, type PtnList } from "@/lib/ptnShared";
 
 const BASE = "/admin-demo";
+// 예시 계약서 앱 인원표(팀장 이름). 직원 계정과 묶는 화면을 보여 주려고 둔다
+const demoRoster: { name: string; role: string; linked: { id: string; name: string } | null }[] = [
+  { name: "예시팀장", role: "leader", linked: null },
+  { name: "박기사", role: "leader", linked: null },
+  { name: "김반장", role: "", linked: null },
+];
 type Db = { leads: Lead[]; sites: FieldLog[]; ptn: PtnList; log: Record<string, { at: string; ev: string }[]>; org: OrgData; sales: SalesTarget[] };
 let db: Db | null = null;
 
@@ -114,6 +120,20 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
   if (parts[0] === "partners") return partners(parts, method, b, u);
   if (parts[0] === "staff") {
     if (parts[1] === "log") return json({ ok: true, items: demoOrgLog().filter((x) => !u.searchParams.get("person") || x.actor === u.searchParams.get("person") || x.target === u.searchParams.get("person")) });
+    if (parts[1] === "app" && method === "GET") return json({ ok: true, roster: demoRoster });
+    if (parts[1] === "app" && method === "POST") {
+      let n = 0;
+      for (const r of demoRoster) if (!r.linked) { const p = d.org.people.find((x) => x.name === r.name && x.status === "active" && !x.root); if (p && !demoRoster.some((y) => y.linked?.id === p.id)) { r.linked = { id: p.id, name: p.name }; n++; } }
+      return json({ ok: true, linked: n });
+    }
+    if (parts[1] && method === "POST" && b.action === "app_link") {
+      const nm = String(b.name ?? "");
+      const p = d.org.people.find((x) => x.id === parts[1]);
+      for (const r of demoRoster) if (r.linked?.id === parts[1]) r.linked = null;
+      const r = demoRoster.find((x) => x.name === nm);
+      if (r && p) r.linked = { id: p.id, name: p.name };
+      return json({ ok: true, name: nm || null });
+    }
     if (parts[1] === "people") return json({ me: "p-root", people: d.org.people.filter((p) => p.status === "active").map((p) => ({ id: p.id, name: p.name })), teams: d.org.teams.map((t) => ({ id: t.id, name: t.name })) });
     if (!parts[1] && method === "GET") return json(d.org);
     if (!parts[1] && method === "POST") return json({ ok: true, id: "pDemoAdded", setupUrl: `${window.location.origin}/admin/setup?t=S예시링크-실제로는-한-번만-보여요` }, 201);

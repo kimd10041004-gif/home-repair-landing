@@ -30,8 +30,8 @@ export const day = (s: string | null | undefined) => (s ? new Date(s).toLocaleSt
 export const date = (s: string | null | undefined) => (s ? new Date(s).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" }) : "");
 
 export const STATUS_TONE: Record<PtnStatus, string> = {
-  invited: "bg-amber-100 text-amber-900", applied: "bg-amber-100 text-amber-900", review: "bg-red-100 text-red-800",
-  active: "bg-emerald-100 text-emerald-900", stopped: "bg-slate-200 text-slate-700",
+  invited: "bg-[#fff4e0] text-[#a35c00]", applied: "bg-[#fff4e0] text-[#a35c00]", review: "bg-[#ffeeee] text-[#d22030]",
+  active: "bg-[#e5f6ec] text-[#0b6332]", stopped: "bg-[#e5e8eb] text-[#333d4b]",
 };
 
 export async function call<T = Record<string, unknown>>(url: string, method: string, body?: unknown): Promise<T> {
@@ -73,14 +73,14 @@ export function usePartners() {
 export function Badge({ p }: { p: PtnPartner }) {
   return (
     <>
-      {p.test && <span className="rounded bg-amber-100 px-1.5 text-xs text-amber-800">시험</span>}
+      {p.test && <span className="rounded bg-[#fff4e0] px-1.5 text-xs text-[#a35c00]">시험</span>}
       <span className={`rounded px-1.5 text-xs font-semibold ${STATUS_TONE[p.status]}`}>{STATUS_LABEL[p.status]}</span>
     </>
   );
 }
 
 function Row({ k, children }: { k: string; children: React.ReactNode }) {
-  return <tr className="border-t border-slate-200 align-top"><th className="w-28 py-1.5 pr-2 text-left font-semibold text-slate-600">{k}</th><td className="break-all py-1.5">{children}</td></tr>;
+  return <tr className="border-t border-[#e5e8eb] align-top"><th className="w-28 py-1.5 pr-2 text-left font-semibold text-[#4e5968]">{k}</th><td className="break-all py-1.5">{children}</td></tr>;
 }
 
 export function Section({ title, aside, children, id }: { title: string; aside?: React.ReactNode; children: React.ReactNode; id?: string }) {
@@ -140,13 +140,13 @@ export function JobForm({ j, onSaved }: { j: Job; onSaved: () => void }) {
   }
   return (
     <div className="grid gap-4">
-      <div className="grid gap-1 rounded-xl bg-slate-50 p-3 text-[15px]">
-        <p className="text-[13px] text-slate-500">{j.org_name}{j.org_is_test ? " · 시험 업체" : ""} · {date(j.created_at)} 요청 · {JOB_STATUS_TEXT[j.status]}</p>
+      <div className="grid gap-1 rounded-xl bg-[#f9fafb] p-3 text-[15px]">
+        <p className="text-[13px] text-[#6b7684]">{j.org_name}{j.org_is_test ? " · 시험 업체" : ""} · {date(j.created_at)} 요청 · {JOB_STATUS_TEXT[j.status]}</p>
         <p className="font-semibold">{d.title}</p>
-        <p className="text-slate-600">{[d.addr, d.type ? TYPE_TEXT[d.type] ?? d.type : "", d.py ? `${d.py}평` : "", d.wish ? `희망 ${d.wish}` : ""].filter(Boolean).join(" · ")}</p>
-        {d.client && <p className="text-slate-600">업체 고객 {d.client}</p>}
-        {d.est?.total != null && <p className="text-slate-600">단가표 예상 {won(d.est.total)} (부가세 포함)</p>}
-        {d.memo && <p className="mt-1 whitespace-pre-wrap text-slate-700">{d.memo}</p>}
+        <p className="text-[#4e5968]">{[d.addr, d.type ? TYPE_TEXT[d.type] ?? d.type : "", d.py ? `${d.py}평` : "", d.wish ? `희망 ${d.wish}` : ""].filter(Boolean).join(" · ")}</p>
+        {d.client && <p className="text-[#4e5968]">업체 고객 {d.client}</p>}
+        {d.est?.total != null && <p className="text-[#4e5968]">단가표 예상 {won(d.est.total)} (부가세 포함)</p>}
+        {d.memo && <p className="mt-1 whitespace-pre-wrap text-[#333d4b]">{d.memo}</p>}
       </div>
       <label className={label}>다다 견적 (부가세 포함, 원)<input className={input} inputMode="numeric" value={total} onChange={(e) => setTotal(e.target.value.replace(/\D/g, "").slice(0, 10))} placeholder={d.est?.total != null ? `예상 ${d.est.total.toLocaleString("ko-KR")}` : "예: 1650000"} /></label>
       {pickErr ? (
@@ -174,16 +174,16 @@ export function JobForm({ j, onSaved }: { j: Job; onSaved: () => void }) {
       )}
       <label className={label}>업체에 보일 메모<input className={input} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="선택" /></label>
       <details className="text-[15px]">
-        <summary className="cursor-pointer text-slate-500">상태 직접 바꾸기 (지금: {JOB_STATUS_TEXT[st]})</summary>
+        <summary className="cursor-pointer text-[#6b7684]">상태 직접 바꾸기 (지금: {JOB_STATUS_TEXT[st]})</summary>
         <select className={`${input} mt-2`} value={st} onChange={(e) => setSt(e.target.value as JobStatus)} aria-label="상태">{(Object.keys(JOB_STATUS_TEXT) as JobStatus[]).map((x) => <option key={x} value={x}>{JOB_STATUS_TEXT[x]}</option>)}</select>
       </details>
-      <p className="text-[13px] text-slate-500">
+      <p className="text-[13px] text-[#6b7684]">
         {st === "requested" && total !== "" ? "저장하면 \"견적 보냄\"으로 바뀌고 업체 화면에 금액이 보여요. " : ""}
         {cid && cid !== (j.contract_id ?? "") ? "계약서를 고르면 \"계약 완료\"로 바뀌어요. " : ""}
         정산서에는 계약서 앱 일정에 업체 이름이 적힌 일감만 들어가요.
       </p>
       <button type="button" className={btnBlock} disabled={busy || !open} onClick={() => save()}>{busy ? "저장 중…" : "저장"}</button>
-      {msg && <p className="text-center text-[15px] text-slate-600">{msg}</p>}
+      {msg && <p className="text-center text-[15px] text-[#4e5968]">{msg}</p>}
     </div>
   );
 }
@@ -208,8 +208,8 @@ export function EditPanel({ p, kinds, onSaved }: { p: PtnPartner; kinds: PtnList
     if (status === "stopped" && p.status !== "stopped" && !window.confirm(`${p.name} 거래를 중지할까요? 업체 계정 로그인도 모두 끊겨요.`)) return;
     setBusy(true); setMsg("");
     try {
-      await call("/api/admin/partners", "POST", { id: p.id, kind, name, aliases: aliases.split(",").map((x) => x.trim()).filter(Boolean), phone, memo, status, settle: s });
-      onSaved("저장했어요.");
+      const r = await call<{ pending?: number | null }>("/api/admin/partners", "POST", { id: p.id, kind, name, aliases: aliases.split(",").map((x) => x.trim()).filter(Boolean), phone, memo, status, settle: s });
+      onSaved(r.pending ? "정산 조건은 승인 요청을 보냈어요. 승인되면 바뀌어요. 다른 내용은 저장했어요." : "저장했어요.");
     } catch (e) { setMsg(errMsg(e)); } finally { setBusy(false); }
   }
   return (
@@ -219,10 +219,10 @@ export function EditPanel({ p, kinds, onSaved }: { p: PtnPartner; kinds: PtnList
         <label className={label}>상태<select className={input} value={status} onChange={(e) => setStatus(e.target.value as PtnStatus)}>{(Object.keys(STATUS_LABEL) as PtnStatus[]).map((k) => <option key={k} value={k}>{STATUS_LABEL[k]}</option>)}</select></label>
         <label className={label}>이름<input className={input} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} /></label>
         <label className={label}>연락처<input className={input} inputMode="tel" value={phone} maxLength={14} onChange={(e) => setPhone(e.target.value.replace(/[^0-9-]/g, ""))} /></label>
-        <label className={`${label} sm:col-span-2`}>다른 이름 <span className="text-slate-500">(쉼표로. 일정에 적힌 이름과 맞출 때 씀)</span><input className={input} value={aliases} onChange={(e) => setAliases(e.target.value)} /></label>
+        <label className={`${label} sm:col-span-2`}>다른 이름 <span className="text-[#6b7684]">(쉼표로. 일정에 적힌 이름과 맞출 때 씀)</span><input className={input} value={aliases} onChange={(e) => setAliases(e.target.value)} /></label>
         <label className={`${label} sm:col-span-2`}>메모<input className={input} value={memo} maxLength={500} onChange={(e) => setMemo(e.target.value)} /></label>
       </div>
-      <p className="mt-2 text-[13px] font-semibold text-slate-500">정산 조건</p>
+      <p className="mt-2 text-[13px] font-semibold text-[#6b7684]">정산 조건</p>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {s.mode !== "unit" && <label className={label}>요율(%)<input className={input} inputMode="decimal" value={s.rate ?? 0} onChange={(e) => setK("rate", Number(e.target.value.replace(/[^0-9.]/g, "")) || 0)} /></label>}
         <label className={label}>부가세<select className={input} value={s.vat ?? "excl"} onChange={(e) => setK("vat", e.target.value as Settle["vat"])}><option value="excl">별도</option><option value="incl">포함</option></select></label>
@@ -232,9 +232,9 @@ export function EditPanel({ p, kinds, onSaved }: { p: PtnPartner; kinds: PtnList
       <label className={label}>마감<input className={input} value={s.close ?? ""} onChange={(e) => setK("close", e.target.value)} /></label>
       <label className={label}>정산서 발송<input className={input} value={s.stmt ?? ""} onChange={(e) => setK("stmt", e.target.value)} /></label>
       <label className={label}>지급일<input className={input} value={s.pay ?? ""} onChange={(e) => setK("pay", e.target.value)} /></label>
-      <p className="text-[13px] text-slate-500">정산 조건을 바꿔도 이미 서명한 가입 문서는 그대로 남아요. 바뀐 조건은 새 가입 링크로 다시 동의받아야 해요.</p>
+      <p className="text-[13px] text-[#8b95a1]">정산 조건을 바꿔도 이미 서명한 가입 문서는 그대로 남아요. 바뀐 조건은 새 가입 링크로 다시 동의받아야 해요. 업체 승인 권한이 없으면 저장할 때 승인 요청으로 가요.</p>
       <button type="button" className={btnBlock} disabled={busy} onClick={save}>{busy ? "저장 중…" : "저장"}</button>
-      {msg && <p className="text-center text-[15px] text-red-600">{msg}</p>}
+      {msg && <p className="text-center text-[15px] text-[#d22030]">{msg}</p>}
     </div>
   );
 }
@@ -256,8 +256,8 @@ export function InvitePanel({ p, idvLive, onDone }: { p: PtnPartner; idvLive: bo
   const text = url ? joinMessage(p.name, url) : "";
   return (
     <div className="grid gap-2">
-      <p className="text-[15px] text-slate-600">업체가 링크를 열어 국세청 사업자 확인, 대표자 본인인증, 약관·정산 조건 서명을 해요. 14일 동안 열려요. 보내는 일은 사장님이 직접 해 주세요.</p>
-      {locked && <p className="rounded-xl bg-amber-50 p-2 text-[15px] text-amber-900">본인인증이 아직 시험 모드라 실제 업체 가입 링크는 잠겨 있어요. KG이니시스 실제 인증이 열리면 만들 수 있어요.</p>}
+      <p className="text-[15px] text-[#4e5968]">업체가 링크를 열어 국세청 사업자 확인, 대표자 본인인증, 약관·정산 조건 서명을 해요. 14일 동안 열려요. 보내는 일은 사장님이 직접 해 주세요.</p>
+      {locked && <p className="rounded-xl bg-[#fff4e0] p-2 text-[15px] text-[#a35c00]">본인인증이 아직 시험 모드라 실제 업체 가입 링크는 잠겨 있어요. KG이니시스 실제 인증이 열리면 만들 수 있어요.</p>}
       {p.test && !url && (
         <div className="flex flex-wrap gap-4 text-[15px]">
           <label className="flex items-center gap-2"><input type="checkbox" checked={biz} onChange={(e) => setBiz(e.target.checked)} /> 사업자 조회 넣기</label>
@@ -273,7 +273,7 @@ export function InvitePanel({ p, idvLive, onDone }: { p: PtnPartner; idvLive: bo
       ) : (
         <button type="button" className={btn} disabled={busy || locked} onClick={make}>{busy ? "만드는 중…" : p.join ? "가입 링크 새로 만들기" : "가입 링크 만들기"}</button>
       )}
-      {msg && <p className="text-[15px] text-slate-600">{msg}</p>}
+      {msg && <p className="text-[15px] text-[#4e5968]">{msg}</p>}
     </div>
   );
 }
@@ -307,7 +307,7 @@ export function StatementMaker({ p, month: m0, onDone }: { p: PtnPartner; month?
     <div className="grid gap-3 rounded-2xl bg-white p-4">
       {!res ? (
         <>
-          <p className="text-[15px] text-slate-600">그 달 일정에 적힌 이 업체 일감으로 정산서를 만들어요{p.test ? " (시험 업체는 예시 현장 3건)" : ""}.</p>
+          <p className="text-[15px] text-[#4e5968]">그 달 일정에 적힌 이 업체 일감으로 정산서를 만들어요{p.test ? " (시험 업체는 예시 현장 3건)" : ""}.</p>
           <div className="flex flex-wrap items-end gap-2">
             <label className={label}>정산 월<input className={input} type="month" value={month} max={addMonth(cur, -1)} onChange={(e) => { setMonth(e.target.value); setMsg(""); }} /></label>
             <button type="button" className={btn} disabled={busy || notOver} onClick={make}>{busy ? "만드는 중…" : "정산서 만들기"}</button>
@@ -317,12 +317,12 @@ export function StatementMaker({ p, month: m0, onDone }: { p: PtnPartner; month?
         <div className="grid gap-2">
           <p className="text-[15px]">{monthLabel(month)} {res.totals.count}건 · 일정 금액 {won(res.totals.amount)}{res.totals.base != null && res.totals.base !== res.totals.amount ? ` · 정산 기준(부가세 ${p.settle?.vat === "incl" ? "포함" : "별도"}) ${won(res.totals.base)}` : ""}{p.settle?.mode !== "unit" ? <> · {lbl.label} <b>{won(res.totals.calc)}</b></> : null}</p>
           <p className="text-[15px] font-semibold">업체에 보낼 문구</p>
-          <p className="whitespace-pre-wrap break-all rounded-xl bg-slate-50 p-3 text-[15px]">{text}</p>
-          <p className="text-[13px] text-slate-500">약관상 &quot;기한 안에 답이 없으면 확인으로 본다&quot;는 안내를 정산서마다 따로 알려야 해서, 이 문구 그대로 보내 주세요.</p>
+          <p className="whitespace-pre-wrap break-all rounded-xl bg-[#f9fafb] p-3 text-[15px]">{text}</p>
+          <p className="text-[13px] text-[#6b7684]">약관상 &quot;기한 안에 답이 없으면 확인으로 본다&quot;는 안내를 정산서마다 따로 알려야 해서, 이 문구 그대로 보내 주세요.</p>
           <div className="flex flex-wrap gap-2"><button type="button" className={btn} onClick={() => copy(text, setMsg)}>문구 복사</button><a className={`${ghost} inline-flex items-center`} href={res.url} target="_blank" rel="noopener noreferrer">열어 보기 ↗</a></div>
         </div>
       )}
-      {msg && <p className="text-[15px] text-slate-600">{msg}</p>}
+      {msg && <p className="text-[15px] text-[#4e5968]">{msg}</p>}
     </div>
   );
 }
@@ -342,7 +342,7 @@ export function PaidPanel({ p, month, s, onDone }: { p: PtnPartner; month: strin
   const verb = receive ? "입금" : "지급";
   if (s.paid) {
     const diff = Number(s.paid.amount) !== expected;
-    return <p className="text-[15px] text-emerald-800">{verb} 확인 {date(`${s.paid.on}T00:00:00+09:00`)} · {won(s.paid.amount)}{diff ? ` (정산서 ${won(expected)}와 다름)` : ""}{s.paid.memo ? ` · ${s.paid.memo}` : ""}</p>;
+    return <p className="text-[15px] text-[#0e7a3e]">{verb} 확인 {date(`${s.paid.on}T00:00:00+09:00`)} · {won(s.paid.amount)}{diff ? ` (정산서 ${won(expected)}와 다름)` : ""}{s.paid.memo ? ` · ${s.paid.memo}` : ""}</p>;
   }
   const ready = s.status === "confirmed" || s.deemed;
   async function save() {
@@ -358,7 +358,7 @@ export function PaidPanel({ p, month, s, onDone }: { p: PtnPartner; month: strin
       {!receive && <PayApproval p={p} month={month} expected={expected} onApproved={(n) => setAmount(String(n))} />}
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={ready ? btn : ghost} onClick={() => setOpen(true)}>{receive ? "입금 확인 기록" : "지급 완료 기록"}</button>
-        {!ready && <span className="text-[13px] text-slate-500">업체 확인 전이에요. 확인 서명이나 이의 기간이 지난 뒤 {verb}하는 게 안전해요.</span>}
+        {!ready && <span className="text-[13px] text-[#6b7684]">업체 확인 전이에요. 확인 서명이나 이의 기간이 지난 뒤 {verb}하는 게 안전해요.</span>}
       </div>
     </div>
   );
@@ -368,10 +368,10 @@ export function PaidPanel({ p, month, s, onDone }: { p: PtnPartner; month: strin
         <label className={label}>{verb}일<input className={input} type="date" value={on} max={today} onChange={(e) => setOn(e.target.value)} /></label>
         <label className={label}>{verb} 금액(원)<input className={input} inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, "").slice(0, 11))} /></label>
       </div>
-      <label className={label}>메모 <span className="text-slate-500">(선택, 예: 국민은행 이체)</span><input className={input} value={memo} maxLength={200} onChange={(e) => setMemo(e.target.value)} /></label>
-      <p className="text-[13px] text-slate-500">정산서 금액 {won(expected)}. 계좌번호는 적지 마세요.</p>
+      <label className={label}>메모 <span className="text-[#6b7684]">(선택, 예: 국민은행 이체)</span><input className={input} value={memo} maxLength={200} onChange={(e) => setMemo(e.target.value)} /></label>
+      <p className="text-[13px] text-[#6b7684]">정산서 금액 {won(expected)}. 계좌번호는 적지 마세요.</p>
       <div className="flex gap-2"><button type="button" className={btn} disabled={busy} onClick={save}>기록하기</button><button type="button" className={ghost} onClick={() => setOpen(false)}>닫기</button></div>
-      {msg && <p className="text-[15px] text-red-700">{msg}</p>}
+      {msg && <p className="text-[15px] text-[#d22030]">{msg}</p>}
     </div>
   );
 }
@@ -409,14 +409,14 @@ function PayApproval({ p, month, expected, onApproved }: { p: PtnPartner; month:
     try { await call("/api/admin/approvals", "POST", { kind: "pay", partner: p.id, month, amount: expected, note }); await load(); }
     catch (e) { setMsg(errMsg(e)); } finally { setBusy(false); }
   }
-  if (open?.status === "approved") return <p className="rounded-xl bg-emerald-50 p-3 text-[14px] text-emerald-800">지급 승인됨 · {won(open.amount)}{open.decider ? ` · ${open.decider}` : ""}. 돈을 보낸 뒤 아래에서 지급 완료를 기록해 주세요.</p>;
-  if (open?.status === "pending") return <p className="rounded-xl bg-amber-50 p-3 text-[14px] text-amber-800">지급 승인 기다림 · {won(open.amount)}. 승인되면 알림이 가요.</p>;
+  if (open?.status === "approved") return <p className="rounded-xl bg-[#e5f6ec] p-3 text-[14px] text-[#0e7a3e]">지급 승인됨 · {won(open.amount)}{open.decider ? ` · ${open.decider}` : ""}. 돈을 보낸 뒤 아래에서 지급 완료를 기록해 주세요.</p>;
+  if (open?.status === "pending") return <p className="rounded-xl bg-[#fff4e0] p-3 text-[14px] text-[#a35c00]">지급 승인 기다림 · {won(open.amount)}. 승인되면 알림이 가요.</p>;
   return (
-    <div className="grid gap-2 rounded-xl bg-slate-50 p-3">
-      <p className="text-[14px] text-slate-700">지급은 승인을 받은 뒤 해요. 정산서 금액 {won(expected)}으로 요청해요.{last?.status === "rejected" ? ` 지난 요청은 거절됐어요${last.decisionNote ? `: ${last.decisionNote}` : ""}.` : ""}</p>
+    <div className="grid gap-2 rounded-xl bg-[#f9fafb] p-3">
+      <p className="text-[14px] text-[#333d4b]">지급은 승인을 받은 뒤 해요. 정산서 금액 {won(expected)}으로 요청해요.{last?.status === "rejected" ? ` 지난 요청은 거절됐어요${last.decisionNote ? `: ${last.decisionNote}` : ""}.` : ""}</p>
       <input className={input} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="메모 (선택)" />
       <button type="button" className={btn} disabled={busy || expected <= 0} onClick={() => void request()}>{busy ? "보내는 중" : "지급 승인 요청"}</button>
-      {msg && <p className="text-[14px] text-red-700">{msg}</p>}
+      {msg && <p className="text-[14px] text-[#d22030]">{msg}</p>}
     </div>
   );
 }
@@ -430,8 +430,8 @@ export function EvidencePanel({ p }: { p: PtnPartner }) {
     call<Evidence>(`/api/admin/partners/evidence?id=${encodeURIComponent(p.id)}`, "GET").then((r) => { if (live) setEv(r); }, (e) => { if (live) setMsg(errMsg(e)); });
     return () => { live = false; };
   }, [p.id]);
-  if (msg) return <p className="rounded-xl bg-amber-50 p-3 text-[15px] text-amber-900">{msg}</p>;
-  if (!ev) return <p className="text-[15px] text-slate-500">불러오는 중…</p>;
+  if (msg) return <p className="rounded-xl bg-[#fff4e0] p-3 text-[15px] text-[#a35c00]">{msg}</p>;
+  if (!ev) return <p className="text-[15px] text-[#6b7684]">불러오는 중…</p>;
   const j = ev.joins.find((x) => x.status === "signed");
   const c = j?.consents ?? {};
   return (
@@ -446,7 +446,7 @@ export function EvidencePanel({ p }: { p: PtnPartner }) {
             <Row k="동의">약관 {c.terms_ver ?? ""} · 정산 조건 · 개인정보 · 전자 서명</Row>
             <Row k="문서 고유값"><span className="font-mono text-xs">{j.doc_hash}</span></Row>
           </tbody></table>
-        ) : <p className="text-slate-500">아직 가입 서명이 없어요.</p>}
+        ) : <p className="text-[#6b7684]">아직 가입 서명이 없어요.</p>}
       </div>
       {j?.snapshot?.settle && <div><p className="font-bold">동의한 정산 조건</p><table className="w-full"><tbody>{settleRows(j.snapshot.settle).map(([k, v]) => <Row key={k} k={k}>{v}</Row>)}</tbody></table></div>}
       {ev.users.length > 0 && <div><p className="font-bold">업체 계정</p><table className="w-full"><tbody>{ev.users.map((u) => <Row key={u.login} k={u.login}>{u.name} · {u.active ? "사용 중" : "멈춤"} · 만든 날 {day(u.created_at)}</Row>)}</tbody></table></div>}
@@ -483,7 +483,7 @@ export function AccountsPanel({ p, onSaved }: { p: PtnPartner; onSaved: () => vo
     <div className="grid gap-2">
       {users.map((u) => (
         <div key={u.id} className="flex items-center justify-between gap-2 rounded-xl bg-white p-3 text-[15px]">
-          <span><b>{u.name}</b> · {u.login}{u.locked ? " · 잠김" : ""}{!u.active ? " · 멈춤" : ""}<br /><span className="text-slate-500">{u.last_login ? `최근 로그인 ${date(u.last_login)}` : "아직 로그인 안 함"}</span></span>
+          <span><b>{u.name}</b> · {u.login}{u.locked ? " · 잠김" : ""}{!u.active ? " · 멈춤" : ""}<br /><span className="text-[#6b7684]">{u.last_login ? `최근 로그인 ${date(u.last_login)}` : "아직 로그인 안 함"}</span></span>
           <button type="button" className={ghost} onClick={() => toggle(u)}>{u.active ? "멈추기" : "다시 열기"}</button>
         </div>
       ))}
@@ -496,14 +496,14 @@ export function AccountsPanel({ p, onSaved }: { p: PtnPartner; onSaved: () => vo
         </form>
       ) : <button type="button" className={`${ghost} justify-self-start`} onClick={() => setAdding(true)}>+ 담당자 계정 추가</button>}
       {made && (
-        <div className="grid gap-2 rounded-xl bg-emerald-50 p-3">
+        <div className="grid gap-2 rounded-xl bg-[#e5f6ec] p-3">
           <p className="text-[15px] font-semibold">계정을 만들었어요. 담당자에게 보낼 안내</p>
-          <p className="whitespace-pre-wrap break-all rounded-xl bg-slate-50 p-3 text-[15px]">{guide}</p>
-          <p className="text-xs text-slate-600">처음 비밀번호는 이 문구에 넣지 않았어요. 전화나 따로 보내는 문자로 알려 주세요.</p>
+          <p className="whitespace-pre-wrap break-all rounded-xl bg-[#f9fafb] p-3 text-[15px]">{guide}</p>
+          <p className="text-xs text-[#4e5968]">처음 비밀번호는 이 문구에 넣지 않았어요. 전화나 따로 보내는 문자로 알려 주세요.</p>
           <div className="flex flex-wrap gap-2"><button type="button" className={btn} onClick={() => copy(guide, setMsg)}>안내 복사</button><button type="button" className={ghost} onClick={() => setMade("")}>닫기</button></div>
         </div>
       )}
-      {msg && <p className="text-[15px] text-slate-600">{msg}</p>}
+      {msg && <p className="text-[15px] text-[#4e5968]">{msg}</p>}
     </div>
   );
 }
@@ -524,11 +524,11 @@ export function AddPartner({ kind, name: name0 = "", onSaved }: { kind: PtnKind;
     <form onSubmit={save} className="grid w-full gap-4">
       <label className={label}>업체 종류<select className={input} value={k} onChange={(e) => setK(e.target.value as PtnKind)}>{PTN_KINDS.map((x) => <option key={x} value={x}>{KIND_LABEL[x]}</option>)}</select></label>
       <label className={label}>이름<input className={input} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} required /></label>
-      <label className={label}>연락처 <span className="text-slate-500">(선택)</span><input className={input} inputMode="tel" value={phone} maxLength={14} onChange={(e) => setPhone(e.target.value.replace(/[^0-9-]/g, ""))} /></label>
+      <label className={label}>연락처 <span className="text-[#6b7684]">(선택)</span><input className={input} inputMode="tel" value={phone} maxLength={14} onChange={(e) => setPhone(e.target.value.replace(/[^0-9-]/g, ""))} /></label>
       <label className="flex items-center gap-2 self-end text-[15px]"><input type="checkbox" checked={test} onChange={(e) => setTest(e.target.checked)} /> 시험 업체(연습용)</label>
-      <p className="text-xs text-slate-500 sm:col-span-2">정산 조건은 종류별 기본값으로 들어가고, 등록 뒤 업체 화면에서 바꿀 수 있어요.</p>
+      <p className="text-xs text-[#6b7684] sm:col-span-2">정산 조건은 종류별 기본값으로 들어가고, 등록 뒤 업체 화면에서 바꿀 수 있어요.</p>
       <button type="submit" className={btnBlock}>등록</button>
-      {msg && <p className="text-[15px] text-red-700 sm:col-span-2">{msg}</p>}
+      {msg && <p className="text-[15px] text-[#d22030] sm:col-span-2">{msg}</p>}
     </form>
   );
 }
@@ -543,12 +543,12 @@ export function ConnectCard({ onDone }: { onDone: () => void }) {
     catch (e2) { setMsg(errMsg(e2)); } finally { setBusy(false); }
   }
   return (
-    <form onSubmit={connect} className="grid gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4">
+    <form onSubmit={connect} className="grid gap-2 rounded-xl border border-[#ffe0a3] bg-[#fff4e0] p-4">
       <p className="font-bold">업체 기능 연결</p>
-      <p className="text-[15px] text-slate-600">처음 한 번만 해요. 계약서 앱(관리자 사이트) 비밀번호를 넣으면 이 홈페이지가 계약서 DB의 업체 명부에 연결돼요. 비밀번호는 확인에만 쓰고 저장하지 않아요.</p>
+      <p className="text-[15px] text-[#4e5968]">처음 한 번만 해요. 계약서 앱(관리자 사이트) 비밀번호를 넣으면 이 홈페이지가 계약서 DB의 업체 명부에 연결돼요. 비밀번호는 확인에만 쓰고 저장하지 않아요.</p>
       <input className={input} type="password" autoComplete="current-password" placeholder="계약서 앱 비밀번호" value={pass} onChange={(e) => setPass(e.target.value)} required />
       <button type="submit" className={btn} disabled={busy}>{busy ? "연결 중…" : "업체 기능 연결"}</button>
-      {msg && <p className="text-[15px] text-amber-900">{msg}</p>}
+      {msg && <p className="text-[15px] text-[#a35c00]">{msg}</p>}
     </form>
   );
 }

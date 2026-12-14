@@ -7,7 +7,7 @@ import { handoverLeads } from "@/lib/leadAccess";
 type Ctx = { params: Promise<{ id: string }> };
 const ID_RE = /^p[A-Za-z0-9_-]{4,20}$/;
 
-// 한 직원에게 하는 일: 막기·열기·그만둠(status), 비밀번호 정하기 링크(link), 맡은 상담 넘기기(handover)
+// 한 직원에게 하는 일: 막기·열기·그만둠(status), 비밀번호 정하기 링크(link), 계약서 앱 이름 연결(app_link), 맡은 상담 넘기기(handover)
 export async function POST(req: NextRequest, { params }: Ctx) {
   const a = await needActor(req);
   if (a instanceof NextResponse) return a;
@@ -20,6 +20,10 @@ export async function POST(req: NextRequest, { params }: Ctx) {
     const r = await orgRpc("oa_person_setup_link", { p_actor: actorArg(a), p_person: id });
     if (r.error) return orgJson(r);
     return NextResponse.json({ ok: true, setupUrl: setupUrl(req, String(r.setup)) });
+  }
+  if (b.action === "app_link") {
+    const name = typeof b.name === "string" ? b.name.trim().slice(0, 40) : "";
+    return orgJson(await orgRpc("oa_app_link", { p_actor: actorArg(a), p_person: id, p_name: name }));
   }
   if (b.action === "handover") {
     const to = String(b.to ?? "");

@@ -47,7 +47,7 @@ create index sales_touches_target_idx on public.sales_touches(target_id, at desc
 create table public.org_approvals (
   id bigserial primary key,
   company_id text not null references public.org_companies(id),
-  kind text not null check (kind in ('pay', 'lead.delete')),
+  kind text not null check (kind in ('pay', 'lead.delete', 'ptn.terms')),
   target text not null default '',                          -- 무엇에 대한 요청인지(예: 업체id:2026-12, 상담 id)
   title text not null default '',
   amount numeric,
@@ -76,11 +76,11 @@ revoke all on sequence public.sales_touches_id_seq, public.org_approvals_id_seq 
 -- 승인 종류 → 승인에 필요한 권한
 create function public._org_approve_perm(p_kind text) returns text
 language sql immutable as $$
-  select case p_kind when 'pay' then 'pay.approve' when 'lead.delete' then 'inq.approve' end;
+  select case p_kind when 'pay' then 'pay.approve' when 'lead.delete' then 'inq.approve' when 'ptn.terms' then 'ptn.approve' end;
 $$;
 create function public._org_request_perm(p_kind text) returns text
 language sql immutable as $$
-  select case p_kind when 'pay' then 'pay.edit' when 'lead.delete' then 'inq.edit' end;
+  select case p_kind when 'pay' then 'pay.edit' when 'lead.delete' then 'inq.edit' when 'ptn.terms' then 'ptn.edit' end;
 $$;
 
 create function public._sales_json(t public.sales_targets, p_actor text) returns jsonb

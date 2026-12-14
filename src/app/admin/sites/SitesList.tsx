@@ -76,7 +76,7 @@ export default function SitesList() {
       <PageHead section="sites"
         title="현장"
         sub={logs ? [`진행 중 ${count("open")}곳`, lateCount ? `예정일 지남 ${lateCount}` : "", noCrew ? `팀장 미정 ${noCrew}` : ""].filter(Boolean).join(" · ") : "계약한 현장마다 일지를 만들고 고객님께 소식을 보내요"}
-        right={<button type="button" onClick={() => setAdding(true)} className="inline-flex h-10 items-center gap-1 rounded-full bg-[#23392f] pl-3 pr-4 text-[14px] font-semibold text-white"><Icon name="plus" size={18} />만들기</button>}
+        right={<button type="button" onClick={() => setAdding(true)} className="inline-flex h-11 items-center gap-1 rounded-full bg-[#23392f] pl-3 pr-4 text-[14px] font-semibold text-white"><Icon name="plus" size={18} />만들기</button>}
       />
 
       <Sheet open={adding} title="현장 일지 만들기" onClose={() => setAdding(false)}>

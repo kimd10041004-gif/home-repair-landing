@@ -39,8 +39,8 @@ export const btn = "inline-flex h-12 items-center justify-center gap-1.5 rounded
 export const btnBlock = `${btn} w-full h-[52px] text-[16px]`;
 export const ghost = "inline-flex h-12 items-center justify-center gap-1.5 rounded-xl bg-[#f2f4f6] px-4 text-[15px] font-semibold text-[#191f28] active:bg-[#e5e8eb] disabled:opacity-40";
 export const ghostOnWhite = "inline-flex h-12 items-center justify-center gap-1.5 rounded-xl bg-white px-4 text-[15px] font-semibold text-[#191f28] ring-1 ring-[#e5e8eb] active:bg-[#f2f4f6] disabled:opacity-40";
-export const smallBtn = "inline-flex h-9 items-center justify-center gap-1 rounded-lg bg-[#23392f] px-3.5 text-[14px] font-semibold text-white active:opacity-80 disabled:opacity-40";
-export const smallGhost = "inline-flex h-9 items-center justify-center gap-1 rounded-lg bg-white px-3 text-[14px] font-semibold text-[#191f28] ring-1 ring-[#e5e8eb] active:bg-[#f2f4f6] disabled:opacity-40";
+export const smallBtn = "inline-flex h-10 items-center justify-center gap-1 rounded-lg bg-[#23392f] px-3.5 text-[14px] font-semibold text-white active:opacity-80 disabled:opacity-40";
+export const smallGhost = "inline-flex h-10 items-center justify-center gap-1 rounded-lg bg-white px-3 text-[14px] font-semibold text-[#191f28] ring-1 ring-[#e5e8eb] active:bg-[#f2f4f6] disabled:opacity-40";
 export const dangerText = "inline-flex h-12 items-center justify-center rounded-xl px-4 text-[15px] font-semibold text-[#d22030] active:bg-[#ffeeee]";
 export const input = "mt-1.5 block h-12 w-full rounded-xl border border-[#e5e8eb] bg-white px-3.5 text-base text-[#191f28] outline-none placeholder:text-[#b0b8c1] focus:border-[#23392f] disabled:bg-[#f9fafb]";
 export const textarea = "mt-1.5 block w-full rounded-xl border border-[#e5e8eb] bg-white p-3.5 text-base text-[#191f28] outline-none placeholder:text-[#b0b8c1] focus:border-[#23392f]";
@@ -230,7 +230,7 @@ export function FilterChips<T extends string>({ items, value, onChange, label }:
         const on = value === t.key;
         return (
           <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => onChange(t.key)}
-            className={`inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-3.5 text-[14px] font-semibold ${on ? "bg-[#23392f] text-white" : "bg-white text-[#4e5968] ring-1 ring-[#e5e8eb]"}`}>
+            className={`inline-flex h-10 shrink-0 items-center gap-1 rounded-full px-4 text-[14px] font-semibold ${on ? "bg-[#23392f] text-white" : "bg-white text-[#4e5968] ring-1 ring-[#e5e8eb]"}`}>
             {t.label}
             {t.count ? <span className={`tabular-nums ${on ? "text-white/80" : t.hot ? "text-[#f04452]" : "text-[#8b95a1]"}`}>{t.count}</span> : null}
           </button>
@@ -354,7 +354,7 @@ export function Sheet({ open, title, onClose, children }: { open: boolean; title
         <div aria-hidden className="mx-auto mt-2 h-1 w-10 rounded-full bg-[#d1d6db] md:hidden" />
         <div className="flex items-center justify-between gap-2 px-5 pb-2 pt-3">
           <h2 id={id} className="text-[19px] font-bold text-[#191f28]">{title}</h2>
-          <button type="button" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-[#e5e8eb] text-[#4e5968]" aria-label="닫기">✕</button>
+          <button type="button" onClick={onClose} className="grid h-11 w-11 place-items-center rounded-full bg-[#e5e8eb] text-[#4e5968]" aria-label="닫기">✕</button>
         </div>
         <div className="grid gap-4 overflow-y-auto px-5 pb-[calc(env(safe-area-inset-bottom)+24px)] pt-2">{children}</div>
       </div>
@@ -369,7 +369,7 @@ export function MoreMenu({ title = "더 하기", items }: { title?: string; item
   if (!shown.length) return null;
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label={title} className="grid h-10 w-10 place-items-center rounded-full bg-white text-[#4e5968] ring-1 ring-[#e5e8eb] active:bg-[#f2f4f6]">
+      <button type="button" onClick={() => setOpen(true)} aria-label={title} className="grid h-11 w-11 place-items-center rounded-full bg-white text-[#4e5968] ring-1 ring-[#e5e8eb] active:bg-[#f2f4f6]">
         <Icon name="more" size={20} />
       </button>
       <Sheet open={open} title={title} onClose={() => setOpen(false)}>

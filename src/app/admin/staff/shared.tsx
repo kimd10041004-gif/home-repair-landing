@@ -78,28 +78,28 @@ export function PermMatrix({ perms, onChange, readOnly, allowAll }: { perms: Per
     <div className="grid gap-3">
     {PERM_GROUPS.map((g) => (
     <div key={g.title} className="grid gap-1.5">
-    <h3 className="px-1 text-[13px] font-semibold text-slate-500">{g.title}</h3>
-    <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white">
+    <h3 className="px-1 text-[13px] font-semibold text-[#6b7684]">{g.title}</h3>
+    <ul className="divide-y divide-[#f2f4f6] overflow-hidden rounded-2xl bg-white">
       {AREAS.filter((a) => (g.areas as readonly string[]).includes(a.id)).map((area) => {
         const on = area.actions.some((x) => perms[`${area.id}.${x}`]);
         return (
           <li key={area.id} className="px-4 py-3">
             <div className="flex items-baseline justify-between gap-2">
-              <b className={`text-[15px] ${on ? "text-slate-900" : "text-slate-400"}`}>{area.label}</b>
-              <span className="truncate text-[12px] text-slate-400">{area.desc}</span>
+              <b className={`text-[15px] ${on ? "text-[#191f28]" : "text-[#8b95a1]"}`}>{area.label}</b>
+              <span className="truncate text-[12px] text-[#8b95a1]">{area.desc}</span>
             </div>
             <div className="mt-2 grid grid-cols-3 gap-2">
               {area.actions.map((x) => {
                 const key = `${area.id}.${x}`;
                 const v = perms[key] ?? "";
                 return readOnly ? (
-                  <span key={key} className={`rounded-lg px-2 py-1.5 text-center text-[13px] ${v ? "bg-[#e8ede4] text-[#23392f]" : "bg-slate-50 text-slate-300"}`}>
+                  <span key={key} className={`rounded-lg px-2 py-1.5 text-center text-[13px] ${v ? "bg-[#e8ede4] text-[#23392f]" : "bg-[#f9fafb] text-[#c9ced4]"}`}>
                     {actLabel(x)} {v ? SCOPE_LABEL[v] : "없음"}
                   </span>
                 ) : (
-                  <label key={key} className="grid gap-0.5 text-[12px] text-slate-500">
+                  <label key={key} className="grid gap-0.5 text-[12px] text-[#6b7684]">
                     {actLabel(x)}
-                    <select value={v} onChange={(e) => set(key, e.target.value)} className={`h-10 rounded-lg border px-1.5 text-[14px] ${v ? "border-[#23392f] bg-[#f3f6f1] text-slate-900" : "border-slate-200 bg-white text-slate-400"}`}>
+                    <select value={v} onChange={(e) => set(key, e.target.value)} className={`h-10 rounded-lg border px-1.5 text-[14px] ${v ? "border-[#23392f] bg-[#f3f6f1] text-[#191f28]" : "border-[#e5e8eb] bg-white text-[#8b95a1]"}`}>
                       <option value="">없음</option>
                       {scopes.map((s) => <option key={s} value={s}>{SCOPE_LABEL[s]}</option>)}
                     </select>
@@ -160,10 +160,10 @@ export function PersonForm({ d, draft, onSaved, submitLabel }: { d: OrgData; dra
   return (
     <div className="grid gap-4">
       <label className={label}>이름<input className={input} value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="예: 김지은" autoComplete="off" /></label>
-      <label className={label}>로그인 아이디 <span className="text-slate-400">(영어 소문자·숫자 3자 이상)</span>
+      <label className={label}>로그인 아이디 <span className="text-[#8b95a1]">(영어 소문자·숫자 3자 이상)</span>
         <input className={input} value={f.login} onChange={(e) => set("login", e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, ""))} placeholder="예: jieun" autoCapitalize="none" autoComplete="off" inputMode="email" />
       </label>
-      <label className={label}>전화번호 <span className="text-slate-400">(선택)</span><input className={input} value={f.phone} onChange={(e) => set("phone", e.target.value)} inputMode="tel" placeholder="010-0000-0000" /></label>
+      <label className={label}>전화번호 <span className="text-[#8b95a1]">(선택)</span><input className={input} value={f.phone} onChange={(e) => set("phone", e.target.value)} inputMode="tel" placeholder="010-0000-0000" /></label>
       {companies.length > 1 && (
         <label className={label}>회사
           <select className={input} value={f.company} onChange={(e) => setF((x) => ({ ...x, company: e.target.value, branch: "", team: "", role: "" }))}>
@@ -188,16 +188,16 @@ export function PersonForm({ d, draft, onSaved, submitLabel }: { d: OrgData; dra
       <fieldset className="grid gap-2">
         <legend className={label}>역할</legend>
         {roles.map((r) => (
-          <label key={r.id} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${f.role === r.id ? "border-[#23392f] bg-[#f3f6f1]" : "border-slate-200 bg-white"}`}>
+          <label key={r.id} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${f.role === r.id ? "border-[#23392f] bg-[#f3f6f1]" : "border-[#e5e8eb] bg-white"}`}>
             <input type="radio" name="role" className="mt-1 h-4 w-4 accent-[#23392f]" checked={f.role === r.id} onChange={() => set("role", r.id)} />
             <span className="min-w-0">
               <b className="block text-[15px]">{r.name}</b>
-              <span className="block text-[13px] leading-snug text-slate-500">{r.about || roleSummary(r)}</span>
+              <span className="block text-[13px] leading-snug text-[#6b7684]">{r.about || roleSummary(r)}</span>
             </span>
           </label>
         ))}
       </fieldset>
-      {err && <p className="rounded-xl bg-red-50 p-3 text-[14px] text-red-700" role="alert">{err}</p>}
+      {err && <p className="rounded-xl bg-[#ffeeee] p-3 text-[14px] text-[#d22030]" role="alert">{err}</p>}
       <button type="button" className={btnBlock} disabled={busy || !f.name.trim() || f.login.length < 3 || !f.role} onClick={() => void submit()}>{busy ? "저장하는 중" : submitLabel}</button>
     </div>
   );
@@ -209,16 +209,16 @@ export function SetupLinkView({ name, login, url, onDone }: { name: string; logi
   const text = `[다다 관리] ${name}님, 직원 계정을 만들었어요.\n아래 링크에서 72시간 안에 비밀번호를 정해 주세요. 링크는 한 번만 쓸 수 있어요.\n아이디: ${login}\n${url}`;
   return (
     <div className="grid gap-4">
-      <p className="text-[15px] leading-relaxed text-slate-700">
+      <p className="text-[15px] leading-relaxed text-[#333d4b]">
         <b>{name}</b>님에게 이 안내를 카톡이나 문자로 보내 주세요. 비밀번호는 본인이 정하고, 사장님도 볼 수 없어요.
       </p>
-      <pre className="whitespace-pre-wrap break-all rounded-xl bg-slate-50 p-3 font-sans text-[14px] leading-relaxed text-slate-800">{text}</pre>
-      {msg && <p className="text-[14px] text-emerald-700" role="status">{msg}</p>}
+      <pre className="whitespace-pre-wrap break-all rounded-xl bg-[#f9fafb] p-3 font-sans text-[14px] leading-relaxed text-[#333d4b]">{text}</pre>
+      {msg && <p className="text-[14px] text-[#0e7a3e]" role="status">{msg}</p>}
       <div className="grid grid-cols-2 gap-2">
         <button type="button" className={ghost} onClick={() => copy(text, setMsg)}>안내 복사</button>
         <button type="button" className={btnBlock} onClick={onDone}>다 했어요</button>
       </div>
-      <p className="text-[13px] text-slate-500">링크는 이 화면에서만 보여요. 잃어버리면 직원 화면에서 새 링크를 만들면 돼요(예전 링크는 바로 못 써요).</p>
+      <p className="text-[13px] text-[#6b7684]">링크는 이 화면에서만 보여요. 잃어버리면 직원 화면에서 새 링크를 만들면 돼요(예전 링크는 바로 못 써요).</p>
     </div>
   );
 }

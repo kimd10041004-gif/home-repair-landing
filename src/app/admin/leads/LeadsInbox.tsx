@@ -171,8 +171,8 @@ export default function LeadsInbox({ base = "/admin" }: { base?: string }) {
         title="상담"
         sub={leads ? (newCount ? <>진행 중 {openCount}건 · <b className="font-semibold text-[#d22030]">새 문의 {newCount}건</b></> : `진행 중 ${openCount}건 · 새 문의 없음`) : "홈페이지 신청과 직접 넣은 문의가 함께 모여요"}
         right={<>
-          <button type="button" onClick={() => void load()} aria-label="새로고침" className="grid h-10 w-10 place-items-center rounded-full bg-white text-[#4e5968] ring-1 ring-[#e5e8eb]"><Icon name="refresh" size={19} /></button>
-          <button type="button" onClick={() => setAdding(true)} className="inline-flex h-10 items-center gap-1 rounded-full bg-[#23392f] pl-3 pr-4 text-[14px] font-semibold text-white"><Icon name="plus" size={18} />넣기</button>
+          <button type="button" onClick={() => void load()} aria-label="새로고침" className="grid h-11 w-11 place-items-center rounded-full bg-white text-[#4e5968] ring-1 ring-[#e5e8eb]"><Icon name="refresh" size={19} /></button>
+          <button type="button" onClick={() => setAdding(true)} className="inline-flex h-11 items-center gap-1 rounded-full bg-[#23392f] pl-3 pr-4 text-[14px] font-semibold text-white"><Icon name="plus" size={18} />넣기</button>
         </>}
       />
 

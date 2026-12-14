@@ -63,14 +63,14 @@ export default function ApprovalsInbox({ base = "/admin" }: { base?: string }) {
   const mine = (items ?? []).filter((x) => x.mine && (x.status === "pending" || x.status === "approved"));
   const done = (items ?? []).filter((x) => !x.canDecide && !(x.mine && (x.status === "pending" || x.status === "approved")));
   const list = tab === "todo" ? todo : tab === "mine" ? mine : done;
-  const what = (x: Approval) => (x.kind === "pay" ? "지급" : "상담 지우기");
+  const what = (x: Approval) => (x.kind === "pay" ? "지급" : x.kind === "ptn.terms" ? "정산 조건" : "상담 지우기");
 
   return (
-    <div className="mx-auto grid max-w-2xl gap-4 px-4 py-6 pb-32 text-slate-900">
+    <div className="mx-auto grid max-w-2xl gap-4 px-4 py-6 pb-32 text-[#191f28]">
       <PageHead section="approvals" badge title="승인함" back={{ href: `${base}/more`, label: "더보기" }} sub="돈이 나가거나 되돌릴 수 없는 일은 요청 → 승인 뒤에 해요. 누가 요청하고 승인했는지 남아요." />
       <Segmented label="승인함 칸" value={tab} onChange={setTab} items={[{ key: "todo", label: "승인할 것", count: todo.length }, { key: "mine", label: "내 요청", count: mine.length, quiet: true }, { key: "done", label: "끝난 것" }]} />
-      {err && <p className="rounded-2xl bg-red-50 p-4 text-[15px] text-red-700">{err}</p>}
-      {!items && !err && <p className="text-[15px] text-slate-500">불러오는 중…</p>}
+      {err && <p className="rounded-2xl bg-[#ffeeee] p-4 text-[15px] text-[#d22030]">{err}</p>}
+      {!items && !err && <p className="text-[15px] text-[#6b7684]">불러오는 중…</p>}
       {items && (
         <Group>
           {list.length ? list.map((x) => (
@@ -93,9 +93,9 @@ export default function ApprovalsInbox({ base = "/admin" }: { base?: string }) {
             </Group>
             {open.canDecide && (
               <>
-                <p className="text-[14px] leading-relaxed text-slate-600">{open.kind === "pay" ? "승인하면 요청한 사람이 이 금액으로 돈을 보내고 지급 기록을 남길 수 있어요. 돈은 시스템이 보내지 않아요." : "승인하면 이 상담과 손님 연락처·사진이 바로 지워져요. 되돌릴 수 없어요."}</p>
-                <label className={label}>메모 <span className="text-slate-400">(거절할 때는 이유)</span><input className={input} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} /></label>
-                {msg && <p className="rounded-xl bg-red-50 p-3 text-[14px] text-red-700" role="alert">{msg}</p>}
+                <p className="text-[14px] leading-relaxed text-[#4e5968]">{open.kind === "pay" ? "승인하면 요청한 사람이 이 금액으로 돈을 보내고 지급 기록을 남길 수 있어요. 돈은 시스템이 보내지 않아요." : open.kind === "ptn.terms" ? "승인하면 이 업체의 정산 조건이 바로 바뀌어요. 이미 서명한 가입 문서는 그대로라, 바뀐 조건은 새 가입 링크로 업체 동의를 다시 받아야 해요." : "승인하면 이 상담과 손님 연락처·사진이 바로 지워져요. 되돌릴 수 없어요."}</p>
+                <label className={label}>메모 <span className="text-[#8b95a1]">(거절할 때는 이유)</span><input className={input} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} /></label>
+                {msg && <p className="rounded-xl bg-[#ffeeee] p-3 text-[14px] text-[#d22030]" role="alert">{msg}</p>}
                 <div className="grid grid-cols-2 gap-2">
                   <button type="button" className={ghost} disabled={busy} onClick={() => void decide("reject")}>거절</button>
                   <button type="button" className={btnBlock} disabled={busy} onClick={() => void decide("approve")}>승인</button>
@@ -104,11 +104,11 @@ export default function ApprovalsInbox({ base = "/admin" }: { base?: string }) {
             )}
             {open.mine && open.status === "pending" && (
               <>
-                {msg && <p className="rounded-xl bg-red-50 p-3 text-[14px] text-red-700" role="alert">{msg}</p>}
+                {msg && <p className="rounded-xl bg-[#ffeeee] p-3 text-[14px] text-[#d22030]" role="alert">{msg}</p>}
                 <button type="button" className={ghost} disabled={busy} onClick={() => void decide("cancel")}>요청 취소</button>
               </>
             )}
-            {open.mine && open.status === "approved" && open.kind === "pay" && <p className="rounded-xl bg-emerald-50 p-3 text-[14px] text-emerald-800">승인됐어요. 돈을 보낸 뒤 업체 화면의 월 정산에서 지급 완료를 기록해 주세요.</p>}
+            {open.mine && open.status === "approved" && open.kind === "pay" && <p className="rounded-xl bg-[#e5f6ec] p-3 text-[14px] text-[#0e7a3e]">승인됐어요. 돈을 보낸 뒤 업체 화면의 월 정산에서 지급 완료를 기록해 주세요.</p>}
           </div>
         )}
       </Sheet>

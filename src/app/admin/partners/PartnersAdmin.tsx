@@ -49,18 +49,18 @@ function FoundForm({ co, jobs, amount, partners, onSaved }: { co: string; jobs: 
   }
   return (
     <div className="grid gap-4">
-      <p className="text-[15px] text-slate-600">계약서 앱 일정에 <b className="text-slate-900">{co}</b> 일감이 {jobs}건({wonText(amount)}) 있는데 업체 명부에 없어요.</p>
+      <p className="text-[15px] text-[#4e5968]">계약서 앱 일정에 <b className="text-[#191f28]">{co}</b> 일감이 {jobs}건({wonText(amount)}) 있는데 업체 명부에 없어요.</p>
       <Segmented label="처리 방법" value={mode} onChange={setMode} items={[{ key: "new", label: "새 업체로 등록" }, { key: "alias", label: "있는 업체의 다른 이름" }]} />
       {mode === "new" ? (
-        <label className="block text-[13px] font-medium text-slate-500">업체 종류<select className={input} value={k} onChange={(e) => setK(e.target.value as PtnKind)}>{PTN_KINDS.map((x) => <option key={x} value={x}>{KIND_LABEL[x]}</option>)}</select></label>
+        <label className="block text-[13px] font-medium text-[#6b7684]">업체 종류<select className={input} value={k} onChange={(e) => setK(e.target.value as PtnKind)}>{PTN_KINDS.map((x) => <option key={x} value={x}>{KIND_LABEL[x]}</option>)}</select></label>
       ) : (
-        <label className="block text-[13px] font-medium text-slate-500">어느 업체인가요<select className={input} value={to} onChange={(e) => setTo(e.target.value)}>
+        <label className="block text-[13px] font-medium text-[#6b7684]">어느 업체인가요<select className={input} value={to} onChange={(e) => setTo(e.target.value)}>
           <option value="">업체 고르기</option>
           {partners.map((x) => <option key={x.id} value={x.id}>{x.name} ({KIND_LABEL[x.kind]})</option>)}
         </select></label>
       )}
       <button type="button" className={btnBlock} disabled={busy} onClick={reg}>{mode === "new" ? "등록하기" : "다른 이름으로 넣기"}</button>
-      {msg && <p className="text-center text-[15px] text-red-600">{msg}</p>}
+      {msg && <p className="text-center text-[15px] text-[#d22030]">{msg}</p>}
     </div>
   );
 }
@@ -73,7 +73,7 @@ function TodoTab({ list, jobs, base, open }: { list: PtnList; jobs: Job[]; base:
   const partnerTodos = todos.filter((t) => t.partnerId);
   const locked = list.data.filter((p) => { const k = nextAction(p, !!list.idv_live); return !p.test && (k.kind === "invite" || k.kind === "reinvite") && k.locked; }).length;
   const lockNote = locked > 0 ? `실제 업체 ${locked}곳은 본인인증이 열리면 가입 링크를 보낼 수 있어요. 명부 정리·업체 계정·현장 요청은 지금도 돼요.` : undefined;
-  if (!todos.length) return <div className="grid gap-2"><Empty title="지금 처리할 업체 일이 없어요" text="견적 요청, 가입 승인, 정산서, 지급이 생기면 여기에 떠요." />{lockNote && <p className="px-1 text-[13px] text-slate-500">{lockNote}</p>}</div>;
+  if (!todos.length) return <div className="grid gap-2"><Empty title="지금 처리할 업체 일이 없어요" text="견적 요청, 가입 승인, 정산서, 지급이 생기면 여기에 떠요." />{lockNote && <p className="px-1 text-[13px] text-[#6b7684]">{lockNote}</p>}</div>;
   return (
     <div className="grid gap-6">
       {reqJobs.length > 0 && (
@@ -92,7 +92,7 @@ function TodoTab({ list, jobs, base, open }: { list: PtnList; jobs: Job[]; base:
           })}
         </Group>
       )}
-      {!partnerTodos.length && lockNote && <p className="-mt-4 px-1 text-[13px] text-slate-500">{lockNote}</p>}
+      {!partnerTodos.length && lockNote && <p className="-mt-4 px-1 text-[13px] text-[#6b7684]">{lockNote}</p>}
       {list.found.length > 0 && (
         <Group title={`명부에 없는 이름 ${list.found.length}`} footer="계약서 앱 일정에 적혔는데 업체 명부에 없는 이름이에요. 눌러서 등록하거나 있는 업체에 묶어 주세요.">
           {list.found.map((f) => <Row key={f.co} tone="wait" title={f.co} sub={`일감 ${f.jobs}건`} right={wonText(f.amount)} onClick={() => open({ kind: "found", co: f.co })} />)}
@@ -120,7 +120,7 @@ function ListTab({ list, base, open }: { list: PtnList; base: string; open: (s: 
         <div className="flex gap-2">
           {(["all", ...PTN_KINDS] as const).map((k) => (
             <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}
-              className={`h-9 shrink-0 rounded-full px-3.5 text-[14px] font-medium ${kind === k ? "bg-[#23392f] text-white" : "bg-white text-slate-700"}`}>
+              className={`h-11 shrink-0 rounded-full px-4 text-[14px] font-medium ${kind === k ? "bg-[#23392f] text-white" : "bg-white text-[#333d4b]"}`}>
               {k === "all" ? "전체" : KIND_LABEL[k]} <span className="tabular-nums opacity-70">{count(k)}</span>
             </button>
           ))}
@@ -131,7 +131,7 @@ function ListTab({ list, base, open }: { list: PtnList; base: string; open: (s: 
           {shown.map((p) => {
             const a = nextAction(p, !!list.idv_live);
             const act = !["none", "wait_sign", "wait_stmt", "stopped"].includes(a.kind) && !("locked" in a && a.locked);
-            return <Row key={p.id} href={`${base}/partners/${p.id}`} tone={act ? "urgent" : statusTone(p)} title={<>{p.name}{p.test && <span className="ml-1.5 text-[12px] font-medium text-amber-700">시험</span>}</>}
+            return <Row key={p.id} href={`${base}/partners/${p.id}`} tone={act ? "urgent" : statusTone(p)} title={<>{p.name}{p.test && <span className="ml-1.5 text-[12px] font-medium text-[#a35c00]">시험</span>}</>}
               sub={act ? a.text : `${KIND_LABEL[p.kind]} · ${settleLine(p.settle)}`} rightSub={STATUS_LABEL[p.status]} />;
           })}
         </Group>
@@ -141,7 +141,7 @@ function ListTab({ list, base, open }: { list: PtnList; base: string; open: (s: 
         <Row title="업체가 직접 가입 신청하는 주소" sub="고객사·소개처용, 신청하면 할 일에 떠요" onClick={() => open({ kind: "selfjoin" })} />
       </Group>
       {testCount > 0 && (
-        <label className="flex items-center gap-2 px-1 text-[13px] text-slate-500"><input type="checkbox" checked={showTest} onChange={(e) => setShowTest(e.target.checked)} /> 시험 업체 {testCount}곳도 보기</label>
+        <label className="flex items-center gap-2 px-1 text-[13px] text-[#6b7684]"><input type="checkbox" checked={showTest} onChange={(e) => setShowTest(e.target.checked)} /> 시험 업체 {testCount}곳도 보기</label>
       )}
     </div>
   );
@@ -192,14 +192,14 @@ function MonthTab({ list, open }: { list: PtnList; open: (s: SheetState) => void
   return (
     <div className="grid gap-5">
       <div className="flex items-center justify-between rounded-2xl bg-white p-1.5">
-        <button type="button" className="grid h-10 w-10 place-items-center rounded-xl text-xl text-slate-600 disabled:opacity-30" disabled={month <= minMonth} onClick={() => setMonth(addMonth(month, -1))} aria-label="이전 달">‹</button>
+        <button type="button" className="grid h-10 w-10 place-items-center rounded-xl text-xl text-[#4e5968] disabled:opacity-30" disabled={month <= minMonth} onClick={() => setMonth(addMonth(month, -1))} aria-label="이전 달">‹</button>
         <p className="text-[17px] font-bold">{month.slice(0, 4)}년 {monthLabel(month)}{month === cur ? " (진행 중)" : ""}</p>
-        <button type="button" className="grid h-10 w-10 place-items-center rounded-xl text-xl text-slate-600 disabled:opacity-30" disabled={month >= cur} onClick={() => setMonth(addMonth(month, 1))} aria-label="다음 달">›</button>
+        <button type="button" className="grid h-10 w-10 place-items-center rounded-xl text-xl text-[#4e5968] disabled:opacity-30" disabled={month >= cur} onClick={() => setMonth(addMonth(month, 1))} aria-label="다음 달">›</button>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <div className="rounded-2xl bg-white p-4"><p className="text-[13px] text-slate-500">다다가 줄 돈</p><p className="mt-1 text-xl font-bold tabular-nums">{wonText(pay)}</p></div>
-        <div className="rounded-2xl bg-white p-4"><p className="text-[13px] text-slate-500">고객사에서 받을 돈</p><p className="mt-1 text-xl font-bold tabular-nums">{wonText(receive)}</p></div>
-        <p className="col-span-2 px-1 text-[13px] text-slate-500">
+        <div className="rounded-2xl bg-white p-4"><p className="text-[13px] text-[#6b7684]">다다가 줄 돈</p><p className="mt-1 text-xl font-bold tabular-nums">{wonText(pay)}</p></div>
+        <div className="rounded-2xl bg-white p-4"><p className="text-[13px] text-[#6b7684]">고객사에서 받을 돈</p><p className="mt-1 text-xl font-bold tabular-nums">{wonText(receive)}</p></div>
+        <p className="col-span-2 px-1 text-[13px] text-[#6b7684]">
           {signed.length ? `정산서 ${sent}/${signed.length}곳 보냄 · 지급·입금 기록 ${paid}곳` : "가입 서명한 업체가 아직 없어요"}
           {rows.length > signed.length ? ` · 가입 전 ${rows.length - signed.length}곳` : ""}
         </p>
@@ -208,13 +208,13 @@ function MonthTab({ list, open }: { list: PtnList; open: (s: SheetState) => void
         <Group footer="계약서 앱 일정에 적힌 업체 일감 기준이에요. 정산서는 보통 다음 달 5일까지 보내고, 지급은 다음 달 20일(소개처 25일)이에요.">
           {rows.map((r) => {
             const st = monthState(r.p, month);
-            return <Row key={r.p.id} tone={st.tone} title={<>{r.p.name}{r.p.test && <span className="ml-1.5 text-[12px] font-medium text-amber-700">시험</span>}</>} sub={st.text}
+            return <Row key={r.p.id} tone={st.tone} title={<>{r.p.name}{r.p.test && <span className="ml-1.5 text-[12px] font-medium text-[#a35c00]">시험</span>}</>} sub={st.text}
               right={r.calc != null && r.p.settle?.mode !== "unit" ? wonText(r.calc) : undefined} rightSub={r.m ? `${r.m.count}건 · ${calcLabel(r.p.settle).label}` : undefined}
               onClick={() => open({ kind: "month", p: r.p, month })} />;
           })}
         </Group>
       ) : <Empty title={`${monthLabel(month)}에는 업체 일감이 없어요`} text="계약서 앱 일정에 업체 이름이 적힌 일감이 여기 모여요." />}
-      <label className="flex items-center gap-2 px-1 text-[13px] text-slate-500"><input type="checkbox" checked={showTest} onChange={(e) => setShowTest(e.target.checked)} /> 시험 업체도 보기</label>
+      <label className="flex items-center gap-2 px-1 text-[13px] text-[#6b7684]"><input type="checkbox" checked={showTest} onChange={(e) => setShowTest(e.target.checked)} /> 시험 업체도 보기</label>
     </div>
   );
 }
@@ -255,7 +255,7 @@ export default function PartnersAdmin({ base = "/admin" }: { base?: string }) {
         </Group>
         <button type="button" className={btnBlock} onClick={() => approve(p)}>승인하기</button>
         <button type="button" className={`${ghost} w-full`} onClick={() => router.push(`${base}/partners/${p.id}`)}>업체 자세히 보기</button>
-        {msg && <p className="text-center text-[15px] text-red-600">{msg}</p>}
+        {msg && <p className="text-center text-[15px] text-[#d22030]">{msg}</p>}
       </div>
     );
   } else if (sheet?.kind === "month") { const p = live(sheet.p); sheetTitle = `${p.name} · ${monthLabel(sheet.month)} 정산`; sheetBody = <MonthSheetBody p={p} month={sheet.month} onDone={reload} />; }
@@ -264,12 +264,12 @@ export default function PartnersAdmin({ base = "/admin" }: { base?: string }) {
     sheetTitle = "직접 가입 신청 주소";
     sheetBody = (
       <div className="grid gap-4">
-        <p className="text-[15px] text-slate-600">홈페이지나 문자로 알려 주면 업체가 직접 신청해요. 신청한 업체는 &quot;승인 대기&quot;로 들어오고 할 일에 떠요.</p>
+        <p className="text-[15px] text-[#4e5968]">홈페이지나 문자로 알려 주면 업체가 직접 신청해요. 신청한 업체는 &quot;승인 대기&quot;로 들어오고 할 일에 떠요.</p>
         <Group>
           <Row title="고객사" sub={<span className="break-all">{SELF_JOIN.client}</span>} onClick={() => copy(SELF_JOIN.client, setMsg)} />
           <Row title="소개처" sub={<span className="break-all">{SELF_JOIN.referrer}</span>} onClick={() => copy(SELF_JOIN.referrer, setMsg)} />
         </Group>
-        <p className="px-1 text-[13px] text-slate-500">{msg || "줄을 누르면 주소가 복사돼요."}</p>
+        <p className="px-1 text-[13px] text-[#6b7684]">{msg || "줄을 누르면 주소가 복사돼요."}</p>
       </div>
     );
   }
@@ -277,7 +277,7 @@ export default function PartnersAdmin({ base = "/admin" }: { base?: string }) {
   return (
     <main className="mx-auto grid max-w-2xl gap-5 px-4 pb-32 pt-5">
       <PageHead section="partners" title="업체" sub={list ? `할 일 ${todoCount}건 · 업체 ${real.length}곳` : undefined} />
-      {err && <p className="rounded-2xl bg-amber-50 p-4 text-[15px] text-amber-900">{err}</p>}
+      {err && <p className="rounded-2xl bg-[#fff4e0] p-4 text-[15px] text-[#a35c00]">{err}</p>}
       {needConnect && <ConnectCard onDone={reload} />}
       <div className="sticky top-[57px] z-10 -mx-4 bg-[#f2f4f6]/95 px-4 py-2 backdrop-blur">
         <Segmented label="업체 화면" value={tab} onChange={setTab} items={[
@@ -287,7 +287,7 @@ export default function PartnersAdmin({ base = "/admin" }: { base?: string }) {
           { key: "month", label: "정산" },
         ]} />
       </div>
-      {!list ? <p className="px-1 text-[15px] text-slate-500">불러오는 중…</p> : (
+      {!list ? <p className="px-1 text-[15px] text-[#6b7684]">불러오는 중…</p> : (
         <>
           {tab === "todo" && <TodoTab list={list} jobs={jobs} base={base} open={open} />}
           {tab === "list" && <ListTab list={list} base={base} open={open} />}

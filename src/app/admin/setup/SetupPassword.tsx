@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
-const input = "mt-1.5 block h-12 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-base text-slate-900 outline-none focus:border-[#23392f]";
+const input = "mt-1.5 block h-12 w-full rounded-xl border border-[#e5e8eb] bg-white px-3.5 text-base text-[#191f28] outline-none focus:border-[#23392f]";
 
 export default function SetupPassword() {
   const t = useSearchParams().get("t") ?? "";
@@ -43,13 +43,13 @@ export default function SetupPassword() {
   }
 
   return (
-    <div className="mx-auto flex min-h-[80vh] max-w-sm flex-col justify-center gap-6 px-4 py-10 text-slate-900">
+    <div className="mx-auto flex min-h-[80vh] max-w-sm flex-col justify-center gap-6 px-4 py-10 text-[#191f28]">
       <div className="grid gap-1 text-center">
         <span className="mx-auto grid h-10 w-10 place-items-center rounded-lg bg-[#23392f] text-xs font-black text-white">DA</span>
         <h1 className="mt-2 text-2xl font-bold">다다 관리 비밀번호 정하기</h1>
       </div>
-      {bad && <p className="rounded-xl bg-red-50 p-4 text-[15px] text-red-700">{bad}</p>}
-      {!bad && !who && !done && <p className="text-center text-[15px] text-slate-500">확인하는 중…</p>}
+      {bad && <p className="rounded-xl bg-[#ffeeee] p-4 text-[15px] text-[#d22030]">{bad}</p>}
+      {!bad && !who && !done && <p className="text-center text-[15px] text-[#6b7684]">확인하는 중…</p>}
       {done !== null ? (
         <div className="grid gap-4 text-center">
           <p className="text-[15px]">비밀번호를 정했어요. 아이디 <b className="font-mono">{done}</b>로 로그인해 주세요. 계약서 앱도 같은 아이디·비밀번호예요.</p>
@@ -57,15 +57,15 @@ export default function SetupPassword() {
         </div>
       ) : who ? (
         <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-          <p className="text-[15px] leading-relaxed text-slate-700"><b>{who.name}</b>님, 아이디는 <b className="font-mono">{who.login}</b>예요. 다른 사람이 모르는 비밀번호를 정해 주세요. 관리자도 볼 수 없어요. 이 비밀번호 하나로 관리 화면과 계약서 앱에 들어가요.</p>
+          <p className="text-[15px] leading-relaxed text-[#333d4b]"><b>{who.name}</b>님, 아이디는 <b className="font-mono">{who.login}</b>예요. 다른 사람이 모르는 비밀번호를 정해 주세요. 관리자도 볼 수 없어요. 이 비밀번호 하나로 관리 화면과 계약서 앱에 들어가요.</p>
           <input type="text" autoComplete="username" value={who.login} readOnly hidden />
-          <label className="text-[13px] font-medium text-slate-500">새 비밀번호 (10자 이상)
+          <label className="text-[13px] font-medium text-[#6b7684]">새 비밀번호 (10자 이상)
             <input className={input} type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
           </label>
-          <label className="text-[13px] font-medium text-slate-500">한 번 더
+          <label className="text-[13px] font-medium text-[#6b7684]">한 번 더
             <input className={input} type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
           </label>
-          {err && <p className="rounded-xl bg-red-50 p-3 text-[14px] text-red-700" role="alert">{err}</p>}
+          {err && <p className="rounded-xl bg-[#ffeeee] p-3 text-[14px] text-[#d22030]" role="alert">{err}</p>}
           <button type="submit" disabled={busy || pw.length < 10} className="h-12 rounded-xl bg-[#23392f] font-semibold text-white disabled:opacity-40">{busy ? "정하는 중" : "비밀번호 정하기"}</button>
         </form>
       ) : null}

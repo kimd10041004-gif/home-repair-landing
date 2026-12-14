@@ -23,7 +23,7 @@ function Steps({ p }: { p: PtnPartner }) {
   return (
     <ol className="flex flex-wrap gap-x-3 gap-y-1 text-[13px]" aria-label="진행 단계">
       {steps.map((s, i) => (
-        <li key={s.key} className={s.done ? "text-emerald-700" : i === cur ? "font-semibold text-slate-900" : "text-slate-400"}>{s.done ? "✓ " : `${i + 1}. `}{s.label}</li>
+        <li key={s.key} className={s.done ? "text-[#0e7a3e]" : i === cur ? "font-semibold text-[#191f28]" : "text-[#8b95a1]"}>{s.done ? "✓ " : `${i + 1}. `}{s.label}</li>
       ))}
     </ol>
   );
@@ -57,12 +57,12 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
     if (next) setSheet(next);
   }, [p, sp, myJobs]);
 
-  if (!list) return <main className="mx-auto max-w-2xl px-4 pt-5 text-[15px] text-slate-500">불러오는 중…</main>;
+  if (!list) return <main className="mx-auto max-w-2xl px-4 pt-5 text-[15px] text-[#6b7684]">불러오는 중…</main>;
   if (!p) return (
     <main className="mx-auto grid max-w-2xl gap-4 px-4 pb-32 pt-5">
       <PageHead section="partners" title="업체" back={{ href: `${base}/partners?tab=list`, label: "업체" }} />
-      {err && <p className="rounded-2xl bg-amber-50 p-4 text-[15px] text-amber-900">{err}</p>}
-      {needConnect ? <ConnectCard onDone={reload} /> : !err && <p className="text-[15px] text-slate-600">업체를 찾을 수 없어요. 지워졌거나 주소가 잘못됐어요.</p>}
+      {err && <p className="rounded-2xl bg-[#fff4e0] p-4 text-[15px] text-[#a35c00]">{err}</p>}
+      {needConnect ? <ConnectCard onDone={reload} /> : !err && <p className="text-[15px] text-[#4e5968]">업체를 찾을 수 없어요. 지워졌거나 주소가 잘못됐어요.</p>}
     </main>
   );
 
@@ -110,22 +110,22 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
           {signed && <Row title="대표자 본인인증" right={p.join?.idv ? "완료" : "건너뜀"} />}
         </Group>
         <Steps p={p} />
-        {signed && <p className="px-1 text-[13px] text-slate-500">정산 조건이나 약관을 바꿨을 때만 다시 서명을 받아요. 먼저 서명한 문서는 그대로 남아요.</p>}
+        {signed && <p className="px-1 text-[13px] text-[#6b7684]">정산 조건이나 약관을 바꿨을 때만 다시 서명을 받아요. 먼저 서명한 문서는 그대로 남아요.</p>}
         <InvitePanel p={p} idvLive={!!list.idv_live} onDone={reload} />
       </div>
     );
-  } else if (sheet?.k === "accounts") { title = "담당자 계정"; body = <div className="grid gap-3"><p className="text-[15px] text-slate-600">담당자가 홈페이지 &quot;업체 전용&quot;에서 로그인해 현장을 맡기고 진행 상황을 봐요.</p><AccountsPanel p={p} onSaved={reload} /></div>; }
+  } else if (sheet?.k === "accounts") { title = "담당자 계정"; body = <div className="grid gap-3"><p className="text-[15px] text-[#4e5968]">담당자가 홈페이지 &quot;업체 전용&quot;에서 로그인해 현장을 맡기고 진행 상황을 봐요.</p><AccountsPanel p={p} onSaved={reload} /></div>; }
   else if (sheet?.k === "settle") {
     title = "정산 조건";
     body = (
       <div className="grid gap-4">
-        <p className="text-[15px] text-slate-600">{KIND_DESC[p.kind]}</p>
+        <p className="text-[15px] text-[#4e5968]">{KIND_DESC[p.kind]}</p>
         <Group>{settleRows(p.settle).map(([k, v]) => <Row key={k} title={k} sub={v} />)}</Group>
         <button type="button" className={`${ghost} w-full`} onClick={() => setSheet({ k: "edit" })}>정산 조건·업체 정보 고치기</button>
       </div>
     );
   } else if (sheet?.k === "edit") { title = "업체 정보 고치기"; body = <EditPanel p={p} kinds={list.kinds} onClose={close} onSaved={(m) => { setNote(m); close(); reload(); }} />; }
-  else if (sheet?.k === "evidence") { title = "증거 기록"; body = <div className="grid gap-3"><p className="text-[15px] text-slate-600">가입 서명, 사업자 조회, 본인인증, 정산서, 지급, 계정 발급이 지울 수 없게 남아요. 다툼이 생기면 인쇄해 쓰면 돼요.</p><EvidencePanel p={p} /></div>; }
+  else if (sheet?.k === "evidence") { title = "증거 기록"; body = <div className="grid gap-3"><p className="text-[15px] text-[#4e5968]">가입 서명, 사업자 조회, 본인인증, 정산서, 지급, 계정 발급이 지울 수 없게 남아요. 다툼이 생기면 인쇄해 쓰면 돼요.</p><EvidencePanel p={p} /></div>; }
   else if (sheet?.k === "info") {
     title = "업체 정보";
     body = (
@@ -150,13 +150,13 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
       <PageHead section="partners"
         back={{ href: `${base}/partners`, label: "업체" }}
         title={p.name}
-        sub={<>{KIND_LABEL[p.kind]} · {STATUS_LABEL[p.status]}{p.test && <span className="text-amber-700"> · 시험 업체</span>}</>}
+        sub={<>{KIND_LABEL[p.kind]} · {STATUS_LABEL[p.status]}{p.test && <span className="text-[#a35c00]"> · 시험 업체</span>}</>}
         right={p.phone ? <a href={`tel:${p.phone}`} className="inline-flex h-10 items-center rounded-full bg-white px-4 text-[14px] font-semibold text-[#23392f]">전화</a> : undefined}
       />
 
       <div className="grid gap-2">
         <NextCard tone={tone} text={a.text} action={primary} />
-        {note && <p className="px-1 text-[13px] text-slate-600">{note}</p>}
+        {note && <p className="px-1 text-[13px] text-[#4e5968]">{note}</p>}
       </div>
 
       {portal && (
@@ -168,7 +168,7 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
         </Group>
       )}
 
-      <Group id="settle-month" title="월 정산" aside={total6 ? <span className="text-[13px] text-slate-500">최근 6개월 일감 {wonText(total6)}</span> : undefined}
+      <Group id="settle-month" title="월 정산" aside={total6 ? <span className="text-[13px] text-[#6b7684]">최근 6개월 일감 {wonText(total6)}</span> : undefined}
         footer={portal && myJobs.some((x) => ["contracted", "working", "done"].includes(x.status)) ? `업체가 맡긴 현장도 계약서 앱 일정에 "${p.name}"을 적어야 정산서에 들어가요.` : undefined}>
         {shownMonths.length ? shownMonths.map((m) => {
           const mj = (p.months ?? []).find((x) => x.month === m);

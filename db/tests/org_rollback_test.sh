@@ -28,5 +28,6 @@ if $P -d orb4 -f $D/org_v1_rollback.sql >/dev/null 2>&1; then echo "FAIL R8"; el
 $P -d orb4 -f $D/org_v3_rollback.sql
 [ "$($P -d orb4 -At -c "$SUM")" = "$BEFORE" ] && echo "PASS R9 계약서 앱 로그인 함수가 원래 그대로"
 [ "$($P -d orb4 -At -c "select (op_signin2('old1','old-pass-1','x')->>'ok') || (op_signin2('dada','owner-pass-1','x')->>'ok')")" = "truetrue" ] && echo "PASS R10 예전 계정·사장님 로그인 그대로"
-[ "$($P -d orb4 -At -c "select count(*) from information_schema.columns where table_name='org_people' and column_name='app_consents'")" = 0 ] && echo "PASS R11 추가한 칸 지워짐"
+[ "$($P -d orb4 -At -c "select count(*) from information_schema.columns where table_name='org_people' and column_name in ('app_consents','app_staff_name')")" = 0 ] && echo "PASS R11 추가한 칸 지워짐"
+[ "$($P -d orb4 -At -c "select count(*) from pg_proc where proname in ('oa_app_roster','oa_app_link','oa_app_link_auto','_org_app_roster')")" = 0 ] && echo "PASS R11b 팀장 연결 함수 지워짐"
 $P -d orb4 -f $D/org_v3_apps.sql && echo "PASS R12 3단계 다시 깔 수 있음"

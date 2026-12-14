@@ -10,7 +10,7 @@ import { notifyPeople } from "./push";
 
 type Out = { ok?: boolean; id?: number; error?: string; status?: number };
 
-const APPROVE_PERM = { pay: "pay.approve", "lead.delete": "inq.approve" } as const;
+const APPROVE_PERM = { pay: "pay.approve", "lead.delete": "inq.approve", "ptn.terms": "ptn.approve" } as const;
 const won = (n: number) => `${Math.round(n).toLocaleString("ko-KR")}원`;
 
 /** 업체 하나 찾기(명부 전체에서) */
@@ -53,6 +53,27 @@ export async function requestApproval(a: Actor, b: Record<string, unknown>): Pro
   return { error: "BAD_KIND", status: 400 };
 }
 
+/** 정산 조건 바꾸기 요청(업체 승인 권한이 없는 직원). 바꿀 조건은 payload에 두고, 승인되면 그대로 저장한다. */
+export async function requestTermsChange(a: Actor, partnerId: string, next: { kind?: string; settle: Record<string, unknown> }, note = ""): Promise<Out> {
+  const r0 = await partnerAdminRpc("pa_org_list", {});
+  const p = ((r0.data as { id: string; name: string; kind: string; kindLabel?: string; settle?: Record<string, unknown> }[]) ?? []).find((x) => x.id === partnerId);
+  if (!p) return { error: "NOT_FOUND", status: 404 };
+  const before = { kind: p.kind, settle: p.settle ?? {} };
+  const rate = (v: unknown) => (v == null ? "" : `${v}%`);
+  const parts: string[] = [];
+  if (next.kind && next.kind !== p.kind) parts.push(`종류 바꿈`);
+  if (String(next.settle.rate ?? "") !== String(before.settle.rate ?? "")) parts.push(`요율 ${rate(before.settle.rate)}→${rate(next.settle.rate)}`);
+  if (String(next.settle.vat ?? "") !== String(before.settle.vat ?? "")) parts.push(`부가세 ${next.settle.vat === "incl" ? "포함" : "별도"}`);
+  if (!parts.length) parts.push("조건 문구");
+  const r = await orgRpc("oa_approval_request", {
+    p_actor: actorArg(a), p_kind: "ptn.terms", p_company: DEFAULT_COMPANY, p_target: p.id,
+    p_title: `${p.name} 정산 조건 · ${parts.join(", ")}`.slice(0, 120), p_amount: null,
+    p_payload: { partner: p.id, kind: next.kind ?? p.kind, settle: next.settle, before }, p_note: note.slice(0, 300), p_branch: null, p_owner: null,
+  });
+  if (r.ok) await notifyWho("ptn.approve", { company: DEFAULT_COMPANY, branch: null, team: null, owner: null }, { title: "정산 조건 승인 요청", body: `${p.name} · ${a.name}`, url: "/admin/approvals", tag: `appr-${r.id}` }, { except: a.id });
+  return r.ok ? { ok: true, id: Number(r.id) } : { error: String(r.error), status: 400 };
+}
+
 /** 승인·거절·취소. 승인한 '상담 지우기'는 바로 지운다. 지급은 돈을 보낸 사람이 지급 기록을 남기면 끝난다. */
 export async function decideApproval(a: Actor, id: number, decision: string, note: string): Promise<Out & { done?: boolean }> {
   const r = await orgRpc("oa_approval_decide", { p_actor: actorArg(a), p_id: id, p_decision: decision, p_note: note.slice(0, 300) });
@@ -67,9 +88,16 @@ export async function decideApproval(a: Actor, id: number, decision: string, not
     }
     done = Boolean((await orgRpc("oa_approval_done", { p_actor: actorArg(a), p_id: id })).ok);
   }
+  if (decision === "approve" && r.kind === "ptn.terms") {
+    const pl = (r.payload ?? {}) as { partner?: string; kind?: string; settle?: Record<string, unknown> };
+    if (pl.partner && pl.settle) {
+      const saved = await partnerAdminRpc("pa_org_save", { p_org: { id: pl.partner, kind: pl.kind, settle: pl.settle } });
+      if (saved.ok) done = Boolean((await orgRpc("oa_approval_done", { p_actor: actorArg(a), p_id: id })).ok);
+    }
+  }
   if (decision !== "cancel" && requester && requester !== "p-root") {
-    const what = r.kind === "pay" ? "지급" : "상담 지우기";
-    const body = decision === "approve" ? (r.kind === "pay" ? "돈을 보낸 뒤 지급 기록을 남겨 주세요." : "상담을 지웠어요.") : note || "승인함에서 이유를 확인해 주세요.";
+    const what = r.kind === "pay" ? "지급" : r.kind === "ptn.terms" ? "정산 조건 바꾸기" : "상담 지우기";
+    const body = decision === "approve" ? (r.kind === "pay" ? "돈을 보낸 뒤 지급 기록을 남겨 주세요." : r.kind === "ptn.terms" ? (done ? "정산 조건을 바꿨어요." : "승인됐지만 저장하지 못했어요. 사장님께 알려 주세요.") : "상담을 지웠어요.") : note || "승인함에서 이유를 확인해 주세요.";
     await notifyPeople([requester], { title: `${what} ${decision === "approve" ? "승인됐어요" : "거절됐어요"}`, body, url: "/admin/approvals", tag: `appr-${id}` });
   }
   return { ok: true, done };

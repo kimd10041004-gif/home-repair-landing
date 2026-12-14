@@ -10,6 +10,12 @@
 --    그 밖(상담·영업만 하는 사람)은 계약서 앱에 들어갈 수 없다.
 -- 3) 막기·그만둠·비밀번호 바꿈·역할 바꿈은 계약서 앱 로그인에도 바로 적용된다.
 -- 4) 계약서 앱의 예전 직원 계정(team_users)과 사장님 로그인은 그대로 된다. 같은 아이디는 두 곳에 못 만든다.
+-- 5) 팀장 연결: 계약서 앱 인원표(사장님 설정의 staff)의 이름 하나를 직원 계정에 묶는다(app_staff_name).
+--    계약서 앱은 이 이름으로 '내 현장'을 고른다. 묶지 않으면 직원 이름을 그대로 쓴다(예전과 같음).
+--    이름이 정확히 하나만 같은 사람은 자동 연결(oa_app_link_auto), 나머지는 직원 화면에서 고른다(oa_app_link).
+-- 6) 사장님 비밀번호 하나: 홈페이지 관리 화면의 사장님 로그인도 계약서 앱 사장님 비밀번호(owner)로 확인한다(oa_owner_login).
+--    틀린 횟수·잠금도 계약서 앱과 같은 곳(_auth_pass). 비밀번호 바꾸기는 홈페이지 '내 계정'에서(oa_owner_password).
+--    홈페이지 환경변수 비밀번호는 DB에 닿지 않을 때만 쓰는 비상용으로 남는다.
 -- 업체 사이트(dada-partner)의 /ptn/ 관리 화면은 돈이 걸린 정산 조건이라 지금처럼 사장님만. 직원의 업체 일은 홈페이지 '업체' 탭에서 권한대로.
 
 do $$ begin
@@ -26,6 +32,9 @@ do $$ begin
 end $$;
 
 alter table public.org_people add column if not exists app_consents jsonb;   -- 계약서 앱 약관·서약 동의(직원 계정용)
+alter table public.org_people add column if not exists app_staff_name text     -- 계약서 앱 인원표에서 이 사람의 이름
+  constraint org_people_app_staff_name_len check (app_staff_name is null or char_length(app_staff_name) between 1 and 40);
+create unique index if not exists org_people_app_staff_name_uq on public.org_people(app_staff_name) where app_staff_name is not null and status <> 'left';
 
 -- 다다철거(dada) 안에서 그 키를 어느 범위로든 가졌는지
 create function public._org_has_any(p_person text, p_perm text, p_company text) returns boolean
@@ -113,7 +122,7 @@ begin
       update public.owner_sessions set last_used = now(), expires_at = now() + interval '30 days' where token_hash = h; end if;
     if s.uid is null then return jsonb_build_object('role', 'owner'); end if;
     if u.id is not null then return jsonb_build_object('role', u.role, 'uid', u.id, 'name', u.name, 'login', u.login); end if;
-    return jsonb_build_object('role', r, 'uid', p.id, 'name', p.name, 'login', p.login, 'staff', true);
+    return jsonb_build_object('role', r, 'uid', p.id, 'name', coalesce(p.app_staff_name, p.name), 'login', p.login, 'staff', true);
   end if;
   a := public._auth_pass(p_pass);
   if a <> 'OK' then return jsonb_build_object('err', a); end if;
@@ -124,7 +133,7 @@ end $function$;
 CREATE OR REPLACE FUNCTION public.op_signin2(p_login text, p_pass text, p_device text)
  RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public', 'extensions'
 AS $function$
-declare u public.team_users; tok text; w jsonb; r jsonb; lg text := lower(btrim(coalesce(p_login, ''))); o public.owner; t jsonb; rl text; pc jsonb;
+declare u public.team_users; tok text; w jsonb; r jsonb; lg text := lower(btrim(coalesce(p_login, ''))); o public.owner; t jsonb; rl text; pc jsonb; an text;
 begin
   select * into o from public.owner where id = 1;
   if lg = '' or (o.login is not null and lg = o.login) then
@@ -141,8 +150,8 @@ begin
       if rl is null then return jsonb_build_object('error', 'FORBIDDEN'); end if;
       tok := public._new_session(p_device);
       update public.owner_sessions set uid = t->>'id' where token_hash = encode(extensions.digest(tok, 'sha256'), 'hex');
-      select app_consents into pc from public.org_people where id = t->>'id';
-      w := jsonb_build_object('role', rl, 'uid', t->>'id', 'name', t->>'name', 'login', t->>'login', 'staff', true);
+      select app_consents, app_staff_name into pc, an from public.org_people where id = t->>'id';
+      w := jsonb_build_object('role', rl, 'uid', t->>'id', 'name', coalesce(an, t->>'name'), 'login', t->>'login', 'staff', true);
       return jsonb_build_object('ok', true, 'session', tok, 'data', public._settings_for(w), 'me', w || jsonb_build_object('consent', coalesce(pc->>'ver', '')));
     end if;
     perform pg_sleep(0.4); return jsonb_build_object('error', 'BAD_PASS');
@@ -175,6 +184,109 @@ begin
   else update public.team_users set consents = c where id = w->>'uid'; end if;
   return jsonb_build_object('ok', true);
 end $function$;
+
+-- 계약서 앱 인원표(이름·역할)와 어느 직원 계정에 묶였는지. 직원 화면(staff.view 이상)에서 본다.
+create function public._org_app_roster() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('name', x.name, 'role', x.role,
+           'linked', (select jsonb_build_object('id', p.id, 'name', p.name) from public.org_people p where p.app_staff_name = x.name and p.status <> 'left' limit 1))
+         order by x.ord), '[]'::jsonb)
+    from (select distinct on (btrim(e->>'name')) btrim(e->>'name') as name, coalesce(e->>'role', '') as role, o as ord
+            from public.owner w, jsonb_array_elements(case when jsonb_typeof(w.settings->'staff') = 'array' then w.settings->'staff' else '[]'::jsonb end) with ordinality as t(e, o)
+           where w.id = 1 and coalesce(btrim(e->>'name'), '') <> '' order by btrim(e->>'name'), o) x;
+$$;
+
+create function public.oa_app_roster(p_key text, p_actor text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare a text := coalesce(p_actor, (select id from public.org_people where is_root));
+begin
+  if not public._pa_ok(p_key) then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  if not (public._org_has_any(a, 'staff.view', 'dada') or public._org_has_any(a, 'staff.edit', 'dada') or exists(select 1 from public.org_people where id = a and is_root)) then
+    return jsonb_build_object('error', 'NO_PERM'); end if;
+  return jsonb_build_object('ok', true, 'roster', public._org_app_roster());
+end $$;
+
+-- 한 사람을 인원표 이름 하나에 묶기(p_name 빈 값이면 풀기). 그 사람을 고칠 수 있는 사람(staff.edit 범위)만.
+create function public.oa_app_link(p_key text, p_actor text, p_person text, p_name text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare a text := coalesce(p_actor, (select id from public.org_people where is_root)); p public.org_people; c text;
+  nm text := nullif(btrim(coalesce(p_name, '')), '');
+begin
+  if not public._pa_ok(p_key) then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  select * into p from public.org_people where id = p_person for update;
+  if not found then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  if p.is_root or p.status = 'left' then return jsonb_build_object('error', 'NO_PERM'); end if;
+  if p.id <> a and not public._org_dominates(a, p.id) then return jsonb_build_object('error', 'NO_PERM'); end if;
+  select m.company_id into c from public.org_members m where m.person_id = p.id and m.status = 'active'
+     and public._org_rank_at(a, 'staff.edit', m.company_id, m.branch_id, m.team_id) >= 2 limit 1;
+  if c is null and not exists(select 1 from public.org_people where id = a and is_root) then return jsonb_build_object('error', 'NO_PERM'); end if;
+  if nm is not null then
+    if not exists(select 1 from jsonb_array_elements(public._org_app_roster()) r where r->>'name' = nm) then return jsonb_build_object('error', 'NOT_IN_ROSTER'); end if;
+    if exists(select 1 from public.org_people where app_staff_name = nm and id <> p.id and status <> 'left') then return jsonb_build_object('error', 'NAME_TAKEN'); end if;
+  end if;
+  if p.app_staff_name is not distinct from nm then return jsonb_build_object('ok', true, 'name', nm); end if;
+  update public.org_people set app_staff_name = nm, updated_at = now() where id = p.id;
+  perform public._org_log(a, coalesce(c, 'dada'), 'person.app_link', 'person', p.id, jsonb_build_object('from', p.app_staff_name, 'to', nm));
+  return jsonb_build_object('ok', true, 'name', nm);
+end $$;
+
+-- 한 번에 자동 연결: 아직 안 묶인 직원 중, 인원표에 이름이 정확히 같은 사람이 하나뿐이고 그 이름이 비어 있으면 묶는다.
+create function public.oa_app_link_auto(p_key text, p_actor text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare a text := coalesce(p_actor, (select id from public.org_people where is_root)); r record; n int := 0; done jsonb := '[]'::jsonb; ros jsonb := public._org_app_roster();
+begin
+  if not public._pa_ok(p_key) then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  if not exists(select 1 from public.org_people where id = a and is_root) and not public._org_has_any(a, 'staff.edit', 'dada') then return jsonb_build_object('error', 'NO_PERM'); end if;
+  for r in
+    select p.id, p.name from public.org_people p
+     where p.status = 'active' and not p.is_root and p.app_staff_name is null
+       and (select count(*) from jsonb_array_elements(ros) x where x->>'name' = btrim(p.name)) = 1
+       and not exists(select 1 from public.org_people q where q.app_staff_name = btrim(p.name) and q.status <> 'left')
+       and (select count(*) from public.org_people q where btrim(q.name) = btrim(p.name) and q.status = 'active' and not q.is_root) = 1
+  loop
+    if (public.oa_app_link(p_key, a, r.id, r.name)) ? 'ok' then n := n + 1; done := done || jsonb_build_object('id', r.id, 'name', r.name); end if;
+  end loop;
+  return jsonb_build_object('ok', true, 'linked', n, 'people', done);
+end $$;
+
+-- 사장님 로그인 확인(홈페이지). 계약서 앱과 같은 비밀번호·같은 잠금.
+create function public.oa_owner_login(p_key text, p_pass text, p_ip text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare r text; root text := (select id from public.org_people where is_root);
+begin
+  if not public._pa_ok(p_key) then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  r := public._auth_pass(p_pass);
+  if r = 'OK' then
+    if root is not null then perform public._org_log(root, null, 'login.ok', 'person', root, jsonb_build_object('ip', left(coalesce(p_ip, ''), 60), 'via', 'web-owner')); end if;
+    return jsonb_build_object('ok', true, 'login', (select login from public.owner where id = 1));
+  end if;
+  if root is not null and r in ('BAD_PASS', 'LOCKED') then
+    perform public._org_log(root, null, case when r = 'LOCKED' then 'login.locked' else 'login.fail' end, 'person', root, jsonb_build_object('ip', left(coalesce(p_ip, ''), 60), 'via', 'web-owner'));
+  end if;
+  return jsonb_build_object('error', r);
+end $$;
+
+-- 사장님 비밀번호 바꾸기(홈페이지 '내 계정'). 지금 비밀번호를 확인하고, 계약서 앱의 사장님 로그인은 다시 하게 한다.
+create function public.oa_owner_password(p_key text, p_old text, p_new text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare r text; root text := (select id from public.org_people where is_root);
+begin
+  if not public._pa_ok(p_key) then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  if not public._org_pass_ok(p_new) then return jsonb_build_object('error', 'WEAK_PASS'); end if;
+  r := public._auth_pass(p_old);
+  if r <> 'OK' then return jsonb_build_object('error', case when r = 'LOCKED' then 'LOCKED' when r = 'NO_OWNER' then 'NO_OWNER' else 'BAD_OLD_PASS' end); end if;
+  update public.owner set pass_hash = extensions.crypt(p_new, extensions.gen_salt('bf', 10)), fail_count = 0, locked_until = null, updated_at = now() where id = 1;
+  delete from public.owner_sessions where uid is null;
+  if root is not null then perform public._org_log(root, null, 'person.password_changed', 'person', root, jsonb_build_object('via', 'owner')); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+revoke execute on function public.oa_owner_login(text, text, text), public.oa_owner_password(text, text, text) from public;
+grant execute on function public.oa_owner_login(text, text, text), public.oa_owner_password(text, text, text) to anon;
+
+revoke execute on function public.oa_app_roster(text, text), public.oa_app_link(text, text, text, text), public.oa_app_link_auto(text, text) from public;
+grant execute on function public.oa_app_roster(text, text), public.oa_app_link(text, text, text, text), public.oa_app_link_auto(text, text) to anon;
+revoke execute on function public._org_app_roster() from public, anon, authenticated;
 
 revoke execute on function public._org_has_any(text, text, text), public._org_app_role(text), public._org_team_login_guard(),
   public._org_app_sessions_end() from public, anon, authenticated;

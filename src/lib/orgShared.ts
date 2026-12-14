@@ -183,6 +183,8 @@ export const PERSON_STATUS_LABEL: Record<Person["status"], string> = { invited: 
 export const ORG_ERROR: Record<string, string> = {
   FORBIDDEN: "서버 설정이 아직 안 됐어요.",
   NO_PERM: "이 일을 할 권한이 없어요.",
+  NOT_IN_ROSTER: "계약서 앱 인원표에 없는 이름이에요. 계약서 앱 설정에서 먼저 넣어 주세요.",
+  NAME_TAKEN: "그 이름은 이미 다른 직원에게 연결돼 있어요.",
   ROLE_TOO_HIGH: "내가 가진 권한보다 넓은 역할은 줄 수 없어요.",
   NOT_SELF: "자기 역할은 스스로 바꿀 수 없어요.",
   BAD_NAME: "이름을 확인해 주세요.",
@@ -242,8 +244,8 @@ export type SalesTarget = {
 export type SalesTouch = { id: number; at: string; by: string | null; channel: TouchChannel; result: TouchResult; memo: string; next_at: string | null };
 
 // ── 승인 ──────────────────────────────────────────────────────────────────
-export type ApprovalKind = "pay" | "lead.delete";
-export const APPROVAL_KIND_LABEL: Record<ApprovalKind, string> = { pay: "업체 지급", "lead.delete": "상담 지우기" };
+export type ApprovalKind = "pay" | "lead.delete" | "ptn.terms";
+export const APPROVAL_KIND_LABEL: Record<ApprovalKind, string> = { pay: "업체 지급", "lead.delete": "상담 지우기", "ptn.terms": "정산 조건 바꾸기" };
 export type ApprovalStatus = "pending" | "approved" | "rejected" | "cancelled" | "done";
 export const APPROVAL_STATUS_LABEL: Record<ApprovalStatus, string> = { pending: "승인 기다림", approved: "승인됨", rejected: "거절됨", cancelled: "취소함", done: "처리 끝" };
 export type Approval = {

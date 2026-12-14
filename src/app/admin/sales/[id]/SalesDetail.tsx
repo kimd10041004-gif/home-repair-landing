@@ -65,8 +65,8 @@ export default function SalesDetail({ id, base = "/admin" }: { id: string; base?
     }
   }
 
-  if (err) return <Wrap><p className="rounded-2xl bg-red-50 p-4 text-[15px] text-red-700">{err}</p><Link href={`${base}/sales`} className={ghost}>영업 연락 목록</Link></Wrap>;
-  if (!t) return <Wrap><p className="text-[15px] text-slate-500">불러오는 중…</p></Wrap>;
+  if (err) return <Wrap><p className="rounded-2xl bg-[#ffeeee] p-4 text-[15px] text-[#d22030]">{err}</p><Link href={`${base}/sales`} className={ghost}>영업 연락 목록</Link></Wrap>;
+  if (!t) return <Wrap><p className="text-[15px] text-[#6b7684]">불러오는 중…</p></Wrap>;
   const d = dueText(t.next_at, today);
   const digits = t.phone.replace(/[^0-9]/g, "");
   const canCall = !t.dnc && !t.piiHidden && digits.length >= 9;
@@ -75,7 +75,7 @@ export default function SalesDetail({ id, base = "/admin" }: { id: string; base?
     <Wrap>
       <PageHead section="sales" title={t.name} back={{ href: `${base}/sales`, label: "영업 연락" }}
         sub={[SALES_KIND_LABEL[t.kind], t.region, SALES_STATUS_LABEL[t.status], t.ownerName ? `담당 ${t.ownerName}` : "담당 없음"].filter(Boolean).join(" · ")} />
-      {msg && <p className="rounded-xl bg-emerald-50 p-3 text-[14px] text-emerald-800" role="status">{msg}</p>}
+      {msg && <p className="rounded-xl bg-[#e5f6ec] p-3 text-[14px] text-[#0e7a3e]" role="status">{msg}</p>}
 
       {t.dnc ? (
         <NextCard title="연락 거절" text="다시 연락하지 말라고 한 곳이에요. 연락 목록에서 빠져 있어요." tone="none" />
@@ -104,7 +104,7 @@ export default function SalesDetail({ id, base = "/admin" }: { id: string; base?
       <Group title={`연락 기록 ${log.length}번`}>
         {log.length ? log.map((x) => (
           <Row key={x.id} title={`${CHANNEL_LABEL[x.channel]} · ${RESULT_LABEL[x.result]}`} sub={[x.memo, x.next_at ? `다음 ${Number(x.next_at.slice(5, 7))}.${Number(x.next_at.slice(8))}` : ""].filter(Boolean).join(" · ") || undefined}
-            right={<span className="text-[13px] font-normal text-slate-500">{when(x.at)}</span>} rightSub={x.by ?? ""} tone={x.result === "refused" ? "urgent" : x.result === "interested" || x.result === "meeting" || x.result === "won" ? "done" : undefined} />
+            right={<span className="text-[13px] font-normal text-[#6b7684]">{when(x.at)}</span>} rightSub={x.by ?? ""} tone={x.result === "refused" ? "urgent" : x.result === "interested" || x.result === "meeting" || x.result === "won" ? "done" : undefined} />
         )) : <li><Empty title="아직 기록이 없어요" text="연락할 때마다 남기면, 누가 언제 무엇을 이야기했는지 이어서 볼 수 있어요." /></li>}
       </Group>
 
@@ -113,7 +113,7 @@ export default function SalesDetail({ id, base = "/admin" }: { id: string; base?
           {(["paused", "new"] as SalesStatus[]).filter((s) => s === "paused" ? t.status !== "paused" : t.status === "paused" || t.status === "refused").map((s) => (
             <Row key={s} title={s === "paused" ? "잠시 보류" : "다시 연락하기"} sub={s === "paused" ? "오늘 목록에서 빼요. 언제든 다시 열 수 있어요" : undefined} onClick={() => void patch({ status: s, next_at: s === "new" ? today : "" }, s === "paused" ? "보류했어요." : "다시 연락 목록에 넣었어요.")} />
           ))}
-          <Row title={<span className="text-red-600">연락 거절로 표시</span>} sub="다시 연락하지 말라고 한 곳. 목록에서 빠지고 다시 연락할 수 없어요" onClick={() => { if (window.confirm(`${t.name}을(를) 연락 거절로 표시할까요? 다시 연락하지 않게 돼요.`)) void patch({ dnc: true, status: "refused", next_at: "" }, "연락 거절로 표시했어요."); }} />
+          <Row title={<span className="text-[#d22030]">연락 거절로 표시</span>} sub="다시 연락하지 말라고 한 곳. 목록에서 빠지고 다시 연락할 수 없어요" onClick={() => { if (window.confirm(`${t.name}을(를) 연락 거절로 표시할까요? 다시 연락하지 않게 돼요.`)) void patch({ dnc: true, status: "refused", next_at: "" }, "연락 거절로 표시했어요."); }} />
         </Group>
       )}
 
@@ -126,7 +126,7 @@ export default function SalesDetail({ id, base = "/admin" }: { id: string; base?
       <Sheet open={sheet === "owner"} title="맡은 직원" onClose={() => setSheet(null)}>
         <div className="grid gap-2">
           {[{ id: "", name: "맡은 사람 없음" }, ...people].map((p) => (
-            <button key={p.id || "none"} type="button" className={`h-12 rounded-xl border px-4 text-left text-[15px] ${p.id === (t.owner ?? "") ? "border-[#23392f] bg-[#f3f6f1] font-semibold" : "border-slate-200 bg-white"}`}
+            <button key={p.id || "none"} type="button" className={`h-12 rounded-xl border px-4 text-left text-[15px] ${p.id === (t.owner ?? "") ? "border-[#23392f] bg-[#f3f6f1] font-semibold" : "border-[#e5e8eb] bg-white"}`}
               onClick={() => void patch({ owner: p.id }, p.id ? `${p.name}님에게 맡겼어요.` : "담당을 비웠어요.")}>{p.name}</button>
           ))}
         </div>
@@ -161,7 +161,7 @@ function TouchForm({ id, onSaved }: { id: string; onSaved: () => void }) {
       setBusy(false);
     }
   }
-  const chip = (on: boolean) => `h-11 rounded-xl border px-3 text-[14px] font-semibold ${on ? "border-[#23392f] bg-[#23392f] text-white" : "border-slate-200 bg-white text-slate-700"}`;
+  const chip = (on: boolean) => `h-11 rounded-xl border px-3 text-[14px] font-semibold ${on ? "border-[#23392f] bg-[#23392f] text-white" : "border-[#e5e8eb] bg-white text-[#333d4b]"}`;
   return (
     <div className="grid gap-4">
       <fieldset className="grid gap-1.5"><legend className={label}>어떻게</legend>
@@ -170,7 +170,7 @@ function TouchForm({ id, onSaved }: { id: string; onSaved: () => void }) {
       <fieldset className="grid gap-1.5"><legend className={label}>결과</legend>
         <div className="grid grid-cols-3 gap-2">{RESULTS.map((r) => <button key={r} type="button" className={chip(result === r)} aria-pressed={result === r} onClick={() => pick(r)}>{RESULT_LABEL[r]}</button>)}</div>
       </fieldset>
-      <label className={label}>메모 <span className="text-slate-400">(선택)</span><textarea className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white p-3 text-base" rows={3} value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="예: 다음 주 상가 철거 견적 보내 달라고 함" /></label>
+      <label className={label}>메모 <span className="text-[#8b95a1]">(선택)</span><textarea className="mt-1.5 block w-full rounded-xl border border-[#e5e8eb] bg-white p-3 text-base" rows={3} value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="예: 다음 주 상가 철거 견적 보내 달라고 함" /></label>
       {result && result !== "refused" && result !== "won" && (
         <div className="grid gap-1.5">
           <span className={label}>다음 연락일</span>
@@ -181,12 +181,12 @@ function TouchForm({ id, onSaved }: { id: string; onSaved: () => void }) {
       {result === "refused" && (
         <label className="flex min-h-11 items-center gap-2 text-[15px]"><input type="checkbox" className="h-5 w-5 accent-[#23392f]" checked={dnc} onChange={(e) => setDnc(e.target.checked)} />다시 연락하지 말라고 했어요(연락 거절)</label>
       )}
-      {err && <p className="rounded-xl bg-red-50 p-3 text-[14px] text-red-700" role="alert">{err}</p>}
+      {err && <p className="rounded-xl bg-[#ffeeee] p-3 text-[14px] text-[#d22030]" role="alert">{err}</p>}
       <button type="button" className={btnBlock} disabled={busy || !result} onClick={() => void submit()}>{busy ? "기록하는 중" : "기록하기"}</button>
     </div>
   );
 }
 
 function Wrap({ children }: { children: React.ReactNode }) {
-  return <div className="mx-auto grid max-w-2xl gap-5 px-4 py-6 pb-32 text-slate-900">{children}</div>;
+  return <div className="mx-auto grid max-w-2xl gap-5 px-4 py-6 pb-32 text-[#191f28]">{children}</div>;
 }

@@ -8,6 +8,9 @@ create or replace function public._org_login_taken(p_login text, p_except text) 
 language sql stable security definer set search_path = public as $$
   select exists(select 1 from public.org_people where login = p_login and id is distinct from p_except);
 $$;
+drop function if exists public.oa_owner_password(text, text, text), public.oa_owner_login(text, text, text), public.oa_app_link_auto(text, text), public.oa_app_link(text, text, text, text), public.oa_app_roster(text, text), public._org_app_roster();
+drop index if exists public.org_people_app_staff_name_uq;
+alter table public.org_people drop column if exists app_staff_name;
 alter table public.org_people drop column if exists app_consents;
 
 CREATE OR REPLACE FUNCTION public._who(p_pass text)

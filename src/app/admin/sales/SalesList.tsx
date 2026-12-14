@@ -65,15 +65,15 @@ export default function SalesList({ base = "/admin" }: { base?: string }) {
   };
 
   return (
-    <div className="mx-auto grid max-w-2xl gap-4 px-4 py-6 pb-32 text-slate-900">
+    <div className="mx-auto grid max-w-2xl gap-4 px-4 py-6 pb-32 text-[#191f28]">
       <PageHead section="sales" title="영업 연락" sub="먼저 연락할 업체·고객사. 연락할 때마다 기록을 남기면 다음 연락일이 정해져요." right={<button type="button" className="h-10 rounded-xl bg-[#23392f] px-4 text-[14px] font-semibold text-white" onClick={() => setAdding(true)}>추가</button>} />
       <Segmented label="영업 칸" value={tab} onChange={go} items={TABS.map((t) => ({ ...t, count: counts[t.key], quiet: t.key !== "today" }))} />
       <label className="block">
         <span className="sr-only">찾기</span>
         <input type="search" className={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름·지역·전화로 찾기" />
       </label>
-      {error && <p className="rounded-2xl bg-red-50 p-4 text-[15px] text-red-700">{error}</p>}
-      {!items && !error && <p className="text-[15px] text-slate-500">불러오는 중…</p>}
+      {error && <p className="rounded-2xl bg-[#ffeeee] p-4 text-[15px] text-[#d22030]">{error}</p>}
+      {!items && !error && <p className="text-[15px] text-[#6b7684]">불러오는 중…</p>}
       {items && (
         <Group footer={tab === "closed" ? "연락 거절한 곳은 다시 연락하지 않아요. 기록은 남아 있어요." : undefined}>
           {shown.length ? shown.map((x) => {
@@ -82,7 +82,7 @@ export default function SalesList({ base = "/admin" }: { base?: string }) {
               <Row key={x.id} href={`${base}/sales/${x.id}`} tone={x.dnc ? "none" : d.tone}
                 title={x.name}
                 sub={[SALES_KIND_LABEL[x.kind], x.region, SALES_STATUS_LABEL[x.status], x.ownerName ? `담당 ${x.ownerName}` : "담당 없음"].filter(Boolean).join(" · ")}
-                right={x.dnc ? "거절" : x.status === "won" ? "거래 중" : <span className={d.tone === "urgent" ? "text-red-600" : undefined}>{d.text}</span>} rightSub={x.touches ? `연락 ${x.touches}번` : "아직 연락 전"} />
+                right={x.dnc ? "거절" : x.status === "won" ? "거래 중" : <span className={d.tone === "urgent" ? "text-[#d22030]" : undefined}>{d.text}</span>} rightSub={x.touches ? `연락 ${x.touches}번` : "아직 연락 전"} />
             );
           }) : <li><Empty title={tab === "today" ? "오늘 연락할 곳이 없어요" : "해당하는 곳이 없어요"} text={tab === "today" ? "연락할 곳을 추가하거나 '전체'에서 다음 연락일을 정해 보세요." : undefined} /></li>}
         </Group>
@@ -130,8 +130,8 @@ export function SalesForm({ t, onSaved }: { t?: SalesTarget; onSaved: (id: strin
       </label>
       {!hidden && (
         <div className="grid grid-cols-2 gap-3">
-          <label className={label}>상대 담당자 <span className="text-slate-400">(선택)</span><input className={input} value={f.contact_name} onChange={(e) => setF({ ...f, contact_name: e.target.value })} placeholder="예: 김실장" /></label>
-          <label className={label}>전화 <span className="text-slate-400">(선택)</span><input className={input} inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder="010-…" /></label>
+          <label className={label}>상대 담당자 <span className="text-[#8b95a1]">(선택)</span><input className={input} value={f.contact_name} onChange={(e) => setF({ ...f, contact_name: e.target.value })} placeholder="예: 김실장" /></label>
+          <label className={label}>전화 <span className="text-[#8b95a1]">(선택)</span><input className={input} inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder="010-…" /></label>
         </div>
       )}
       <div className="grid grid-cols-2 gap-3">
@@ -139,8 +139,8 @@ export function SalesForm({ t, onSaved }: { t?: SalesTarget; onSaved: (id: strin
         <label className={label}>어디서 찾았나<input className={input} value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })} placeholder="예: 네이버 지도" /></label>
       </div>
       <label className={label}>다음 연락일<input type="date" className={input} value={f.next_at} onChange={(e) => setF({ ...f, next_at: e.target.value })} /></label>
-      <label className={label}>메모 <span className="text-slate-400">(선택)</span><textarea className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white p-3 text-base" rows={3} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="예: 상가 원상복구 많이 함, 대표가 오전에 통화 가능" /></label>
-      {err && <p className="rounded-xl bg-red-50 p-3 text-[14px] text-red-700" role="alert">{err}</p>}
+      <label className={label}>메모 <span className="text-[#8b95a1]">(선택)</span><textarea className="mt-1.5 block w-full rounded-xl border border-[#e5e8eb] bg-white p-3 text-base" rows={3} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="예: 상가 원상복구 많이 함, 대표가 오전에 통화 가능" /></label>
+      {err && <p className="rounded-xl bg-[#ffeeee] p-3 text-[14px] text-[#d22030]" role="alert">{err}</p>}
       <button type="button" className={btnBlock} disabled={busy || !f.name.trim()} onClick={() => void submit()}>{busy ? "저장하는 중" : t ? "저장" : "추가"}</button>
     </div>
   );

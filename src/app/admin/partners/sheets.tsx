@@ -41,7 +41,7 @@ export function MonthSheetBody({ p, month, onDone }: { p: PtnPartner; month: str
         {p.settle?.mode !== "unit" && <Row title={lbl.label} right={<b>{wonText(calc)}</b>} />}
         {p.settle?.mode === "discount" && <Row title="받을 돈" right={wonText((Number(s?.amount ?? m?.amount) || 0) - (Number(calc) || 0))} />}
       </Group>
-      {m?.rateDiff && <p className="-mt-3 px-1 text-[13px] text-amber-700">일정에 적힌 요율이 정산 조건({p.settle?.rate}%)과 다른 일감이 있어요. 정산서는 서명한 조건으로 계산해요.</p>}
+      {m?.rateDiff && <p className="-mt-3 px-1 text-[13px] text-[#a35c00]">일정에 적힌 요율이 정산 조건({p.settle?.rate}%)과 다른 일감이 있어요. 정산서는 서명한 조건으로 계산해요.</p>}
 
       {s && (
         <div className="grid gap-2">
@@ -49,17 +49,17 @@ export function MonthSheetBody({ p, month, onDone }: { p: PtnPartner; month: str
             <a className={ghost} href={stmtUrl(s.token)} target="_blank" rel="noopener noreferrer">정산서 보기</a>
             <button type="button" className={ghost} onClick={() => copy(stmtMessage(p.name, month, stmtUrl(s.token), p.settle?.objectDays ?? 7, new Date(), s.due_at), setMsg)}>보낼 문구 복사</button>
           </div>
-          {msg && <p className="px-1 text-[13px] text-slate-600">{msg}</p>}
+          {msg && <p className="px-1 text-[13px] text-[#4e5968]">{msg}</p>}
           <PaidPanel p={p} month={month} s={s} onDone={onDone} />
         </div>
       )}
 
       {signed && over && (!s || remake) && <StatementMaker key={month} p={p} month={month} onDone={() => { setRemake(false); onDone(); }} />}
       {signed && over && s && !remake && s.status !== "confirmed" && (
-        <button type="button" className="text-[13px] font-medium text-slate-500 underline" onClick={() => setRemake(true)}>정산서 다시 만들기</button>
+        <button type="button" className="text-[13px] font-medium text-[#6b7684] underline" onClick={() => setRemake(true)}>정산서 다시 만들기</button>
       )}
-      {!signed && <p className="px-1 text-[13px] text-slate-500">{KIND_LABEL[p.kind]} {p.name}은(는) 가입 서명을 받은 뒤에 정산서를 만들 수 있어요.</p>}
-      {signed && !over && <p className="px-1 text-[13px] text-slate-500">{monthLabel(month)}은 아직 끝나지 않았어요. 달이 끝난 뒤 정산서를 만들 수 있어요.</p>}
+      {!signed && <p className="px-1 text-[13px] text-[#6b7684]">{KIND_LABEL[p.kind]} {p.name}은(는) 가입 서명을 받은 뒤에 정산서를 만들 수 있어요.</p>}
+      {signed && !over && <p className="px-1 text-[13px] text-[#6b7684]">{monthLabel(month)}은 아직 끝나지 않았어요. 달이 끝난 뒤 정산서를 만들 수 있어요.</p>}
     </div>
   );
 }

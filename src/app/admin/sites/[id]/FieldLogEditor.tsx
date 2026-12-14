@@ -215,7 +215,7 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
       <section className="grid gap-2">
         <div className="flex items-center justify-between px-1">
           <h2 className="text-[15px] font-bold">올라간 소식 <span className="font-medium text-[#8b95a1]">{log.entries.length}</span></h2>
-          <button type="button" onClick={() => void refresh()} aria-label="소식 새로고침" className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#4e5968] ring-1 ring-[#e5e8eb]"><Icon name="refresh" size={17} /></button>
+          <button type="button" onClick={() => void refresh()} aria-label="소식 새로고침" className="grid h-11 w-11 place-items-center rounded-full bg-white text-[#4e5968] ring-1 ring-[#e5e8eb]"><Icon name="refresh" size={17} /></button>
         </div>
         {log.entries.length === 0 ? <p className="rounded-2xl bg-white p-4 text-[14px] text-[#8b95a1]">아직 올라온 소식이 없어요.</p> : (
           <ul className="divide-y divide-[#f2f4f6] overflow-hidden rounded-2xl bg-white">
@@ -233,7 +233,7 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
                     </div>
                   )}
                 </div>
-                <button type="button" disabled={busy} onClick={() => removeEntry(e.id)} className="h-8 shrink-0 self-start rounded-lg px-2 text-[13px] text-[#8b95a1] active:bg-[#f2f4f6]">지우기</button>
+                <button type="button" disabled={busy} onClick={() => removeEntry(e.id)} className="min-h-11 shrink-0 self-start rounded-lg px-3 text-[13px] text-[#8b95a1] active:bg-[#f2f4f6]">지우기</button>
               </li>
             ))}
           </ul>

@@ -115,3 +115,42 @@ do $$ begin
   raise notice 'PASS 6 바깥 접근 막힘';
 end $$;
 reset role;
+
+-- 7. 팀장 연결: 인원표 이름을 직원 계정에 묶는다
+do $$ declare r jsonb; begin
+  update public.org_people set status = 'active', locked_until = null, fail_count = 0 where id = pg_temp.id('lee');
+  update public.owner set settings = settings || '{"staff":[{"name":"이팀장"},{"name":"박기사","role":"leader"},{"name":"김실장"}]}' where id = 1;
+  r := public.oa_app_roster(pg_temp.k(), null);
+  assert jsonb_array_length(r->'roster') = 3, 'roster ' || r::text;
+  assert (public.oa_app_roster(pg_temp.k(), pg_temp.id('park')) ->> 'error') = 'NO_PERM', 'inbound cannot see roster';
+  r := public.oa_app_link_auto(pg_temp.k(), null);
+  assert (r->>'linked')::int = 2, 'auto links lee and kim ' || r::text;
+  assert (select app_staff_name from public.org_people where id = pg_temp.id('lee')) = '이팀장', 'lee linked';
+  r := public.oa_app_link(pg_temp.k(), null, pg_temp.id('lee'), '박기사');
+  assert r->>'ok' = 'true', 'relink ' || r::text;
+  r := public.op_signin2('lee', pg_temp.pw(), 'phone');
+  assert r #>> '{me,name}' = '박기사', 'contract app name follows link ' || r::text;
+  assert public._who(r->>'session') ->> 'name' = '박기사', '_who name';
+  assert (public.oa_app_link(pg_temp.k(), null, pg_temp.id('han'), '없는이름') ->> 'error') = 'NOT_IN_ROSTER', 'not in roster';
+  assert (public.oa_app_link(pg_temp.k(), null, pg_temp.id('han'), '김실장') ->> 'error') = 'NAME_TAKEN', 'taken';
+  assert (public.oa_app_link(pg_temp.k(), pg_temp.id('park'), pg_temp.id('han'), '이팀장') ->> 'error') = 'NO_PERM', 'inbound cannot link';
+  r := public.oa_app_link(pg_temp.k(), null, pg_temp.id('lee'), '');
+  assert r->>'ok' = 'true' and (select app_staff_name from public.org_people where id = pg_temp.id('lee')) is null, 'unlink';
+  raise notice 'PASS 7 팀장 연결(이름 대신 계정)';
+end $$;
+
+-- 8. 사장님 비밀번호 하나(홈페이지도 계약서 앱 비밀번호로)
+do $$ declare r jsonb; begin
+  assert (public.oa_owner_login(pg_temp.k(), 'owner-pass-1', '1.2.3.4') ->> 'ok') = 'true', 'owner login';
+  assert (public.oa_owner_login(pg_temp.k(), 'nope-nope-1', '') ->> 'error') = 'BAD_PASS', 'owner bad';
+  assert (public.oa_owner_login('wrong', 'owner-pass-1', '') ->> 'error') = 'FORBIDDEN', 'key';
+  assert (public.oa_owner_password(pg_temp.k(), 'owner-pass-1', 'short') ->> 'error') = 'WEAK_PASS', 'weak';
+  assert (public.oa_owner_password(pg_temp.k(), 'wrong-pass-9', 'new-owner-pass-2') ->> 'error') = 'BAD_OLD_PASS', 'old';
+  r := public.op_signin2('dada', 'owner-pass-1', 'x'); assert r ->> 'ok' = 'true', 'contract owner signin';
+  assert (public.oa_owner_password(pg_temp.k(), 'owner-pass-1', 'new-owner-pass-2') ->> 'ok') = 'true', 'change';
+  assert (public.op_login(r ->> 'session') ->> 'error') = 'BAD_SESSION', 'contract owner sessions end';
+  assert (public.op_signin2('dada', 'new-owner-pass-2', 'x') ->> 'ok') = 'true', 'contract uses new';
+  assert (public.oa_owner_login(pg_temp.k(), 'new-owner-pass-2', '') ->> 'ok') = 'true', 'homepage uses new';
+  update public.owner set pass_hash = extensions.crypt('owner-pass-1', extensions.gen_salt('bf', 4)) where id = 1;
+  raise notice 'PASS 8 사장님 비밀번호 하나';
+end $$;

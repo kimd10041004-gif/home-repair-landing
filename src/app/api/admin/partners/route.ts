@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { partnerAdminRpc } from "@/lib/partnerApi";
 import { PTN_KINDS, type PtnKind } from "@/lib/ptnShared";
+import { needActor } from "@/lib/orgServer";
+import { canAt, DEFAULT_COMPANY } from "@/lib/orgShared";
+import { requestTermsChange } from "@/lib/approvals";
 
 // 인증은 middleware.ts가 처리한다(/api/admin/*). 사장님만 들어온다.
 // 업체 명부는 계약서 DB의 ptn_partners 하나다(업체용 사이트와 같은 명부).
@@ -56,7 +59,29 @@ export async function POST(req: NextRequest) {
   const st = settleOf(b.settle);
   if (st) p.settle = st;
   if (!id && b.test === true) p.test = true;
+  // 이미 있는 업체의 정산 조건·종류 바꾸기는 업체 승인 권한(ptn.approve)이 있어야 바로 된다. 없으면 승인 요청으로 돌린다.
+  let pending: number | null = null;
+  if (id && (p.settle || p.kind)) {
+    const a = await needActor(req);
+    if (a instanceof NextResponse) return a;
+    if (!canAt(a, "ptn.approve", { company: DEFAULT_COMPANY, branch: null, team: null, owner: null })) {
+      const list = await partnerAdminRpc("pa_org_list", {});
+      const cur = ((list.data as { id: string; kind: string; settle?: Record<string, unknown> }[]) ?? []).find((x) => x.id === id);
+      if (!cur) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+      const norm = (o: Record<string, unknown> | undefined) => JSON.stringify(settleOf(o ?? {}));
+      const changed = (p.kind && p.kind !== cur.kind) || (p.settle && norm(p.settle as Record<string, unknown>) !== norm(cur.settle));
+      const want = { kind: (p.kind as string | undefined) ?? cur.kind, settle: (p.settle as Record<string, unknown> | undefined) ?? cur.settle ?? {} };
+      delete p.settle;
+      delete p.kind;
+      if (changed) {
+        const rq = await requestTermsChange(a, id, want);
+        if (!rq.ok) return NextResponse.json({ error: rq.error === "ALREADY" ? "이 업체의 정산 조건 바꾸기 요청이 이미 승인을 기다려요." : rq.error }, { status: rq.status ?? 400 });
+        pending = rq.id ?? null;
+      }
+    }
+  }
+  if (Object.keys(p).length <= (id ? 1 : 0)) return NextResponse.json({ ok: true, id, pending });
   const r = await partnerAdminRpc("pa_org_save", { p_org: p });
   if (!r.ok) return NextResponse.json({ error: r.error }, { status: 400 });
-  return NextResponse.json({ ok: true, id: r.id ?? r.data });
+  return NextResponse.json({ ok: true, id: r.id ?? r.data, pending });
 }

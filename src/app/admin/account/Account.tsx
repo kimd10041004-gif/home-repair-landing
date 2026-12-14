@@ -30,14 +30,19 @@ export default function Account({ base = "/admin" }: { base?: string }) {
     if (!merged[k] || o.indexOf(v) > o.indexOf(merged[k])) merged[k] = v;
   }
   return (
-    <div className="mx-auto grid max-w-2xl gap-5 px-4 py-6 pb-32 text-slate-900">
+    <div className="mx-auto grid max-w-2xl gap-6 px-4 pb-32 pt-5 text-[#191f28]">
       <PageHead section="account" badge title="내 계정" back={{ href: `${base}/more`, label: "더보기" }} />
-      {err && <p className="rounded-2xl bg-red-50 p-4 text-[15px] text-red-700">{err}</p>}
-      {!me && !err && <p className="text-[15px] text-slate-500">불러오는 중…</p>}
+      {err && <p className="rounded-2xl bg-[#ffeeee] p-4 text-[15px] text-[#b0182a]" role="alert">{err}</p>}
+      {!me && !err && <p className="text-[15px] text-[#8b95a1]">불러오는 중…</p>}
       {me?.root && (
-        <Group footer="사장님 계정은 모든 회사·모든 권한이에요. 비밀번호는 홈페이지 설정(환경 설정)에서 바꿔요.">
-          <Row title="사장님" sub="주인 계정" tone="done" />
-        </Group>
+        <>
+          <Group footer="사장님 계정은 모든 회사·모든 권한이에요.">
+            <Row title="사장님" sub="주인 계정" tone="done" />
+          </Group>
+          <Group footer="홈페이지 관리와 계약서 앱이 같은 사장님 비밀번호를 써요. 바꾸면 계약서 앱에서는 새 비밀번호로 다시 로그인해요.">
+            <Row title="비밀번호 바꾸기" sub="홈페이지 관리·계약서 앱 함께" onClick={() => setPw(true)} />
+          </Group>
+        </>
       )}
       {me && !me.root && (
         <>
@@ -53,7 +58,7 @@ export default function Account({ base = "/admin" }: { base?: string }) {
           </Group>
         </>
       )}
-      <button type="button" onClick={() => void logout()} className="h-12 rounded-xl bg-white text-[15px] font-semibold text-slate-700">로그아웃</button>
+      <button type="button" onClick={() => void logout()} className="h-12 rounded-xl bg-white text-[15px] font-semibold text-[#6b7684]">로그아웃</button>
       <Sheet open={perms} title="내가 할 수 있는 일" onClose={() => setPerms(false)}>
         <PermMatrix perms={merged} readOnly />
       </Sheet>
@@ -88,9 +93,9 @@ function PasswordForm({ onDone }: { onDone: () => void }) {
   return (
     <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
       <label className={label}>지금 비밀번호<input className={input} type="password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} /></label>
-      <label className={label}>새 비밀번호 <span className="text-slate-400">(10자 이상)</span><input className={input} type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} /></label>
+      <label className={label}>새 비밀번호 <span className="text-[#8b95a1]">(10자 이상)</span><input className={input} type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} /></label>
       <label className={label}>새 비밀번호 한 번 더<input className={input} type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} /></label>
-      {err && <p className="rounded-xl bg-red-50 p-3 text-[14px] text-red-700" role="alert">{err}</p>}
+      {err && <p className="rounded-xl bg-[#ffeeee] p-3 text-[14px] text-[#b0182a]" role="alert">{err}</p>}
       <button type="submit" className={btnBlock} disabled={busy || !cur || next.length < 10}>{busy ? "바꾸는 중" : "바꾸기"}</button>
     </form>
   );

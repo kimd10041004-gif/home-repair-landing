@@ -3,8 +3,9 @@
 // 직원·권한 화면 공용 부품: 불러오기, 권한표, 직원 입력, 비밀번호 정하기 링크 안내
 import { dayText, fmtPhone, phoneOk } from "../ds";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AREAS, SCOPE_LABEL, scopeRank, type Action, type OrgData, type Person, type Perms, type Role, type Scope } from "@/lib/orgShared";
+import { AREAS, SCOPE_LABEL, scopeRank, type OrgData, type Person, type Perms, type Role, type Scope } from "@/lib/orgShared";
 import { btnBlock, copy, ghost, input, label } from "../partners/parts";
+import { particle } from "@/lib/josa";
 
 export async function call<T = Record<string, unknown>>(url: string, method: string, body?: unknown): Promise<T> {
   const r = await fetch(url, { method, headers: body ? { "Content-Type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined, cache: "no-store" });
@@ -65,55 +66,151 @@ export function personTone(p: Person): { tone: "urgent" | "wait" | "done" | "non
   return { tone: "done", text: p.lastLogin ? `마지막 로그인 ${dayText(p.lastLogin)}` : "아직 로그인 안 함" };
 }
 
-/** 권한표: 기능마다 보기·하기·승인 범위를 고른다. readOnly면 글로만 보여 준다. */
+/** 승인 칸: 무엇을 승인하는지 쉬운 말로. live = 지금 실제로 승인을 받는 일 */
+const APPROVE_TEXT: Record<string, { what: string; live: boolean }> = {
+  pay: { what: "업체에 돈 보내기(지급)", live: true },
+  inq: { what: "상담 지우기", live: true },
+  ptn: { what: "업체 정산 조건 바꾸기", live: true },
+  staff: { what: "역할 만들기·고치기", live: true },
+  quote: { what: "견적", live: false },
+  contract: { what: "계약", live: false },
+  settle: { what: "정산서", live: false },
+};
+// 회사 하나에 묶인 자료(맡은 것·팀으로 나눌 수 없음)는 처음 켤 때 '회사 전체'로
+const COMPANY_FIRST = new Set(["ptn", "settle", "pay", "money", "staff", "web", "org", "audit"]);
+
+/**
+ * 권한표. 기능마다 ① 얼마나(없음·보기·보기와 하기) ② 어디까지(맡은 것만·우리 팀·우리 지점·회사 전체)를 고르고,
+ * 승인은 따로 켠다. 승인은 늘 회사 전체 기준이라(DB가 회사 범위만 인정) 범위를 고르지 않는다.
+ * 보기·하기 범위가 다른 역할은 '따로 정하기'로 예전처럼 두 칸을 고를 수 있다. readOnly면 글로만 보여 준다.
+ */
 export function PermMatrix({ perms, onChange, readOnly, allowAll }: { perms: Perms; onChange?: (p: Perms) => void; readOnly?: boolean; allowAll?: boolean }) {
   const scopes: Scope[] = allowAll ? ["own", "team", "branch", "company", "all"] : ["own", "team", "branch", "company"];
-  const set = (key: string, v: string) => {
+  const [split, setSplit] = useState<Record<string, boolean>>({});
+  const upd = (patch: Record<string, Scope | "">) => {
     const next = { ...perms };
-    if (!v) delete next[key];
-    else next[key] = v as Scope;
+    for (const [k, v] of Object.entries(patch)) {
+      if (!v) delete next[k];
+      else next[k] = v;
+    }
     onChange?.(next);
   };
-  const actLabel = (a: string) => (a === "pii" ? "보기" : ({ view: "보기", edit: "하기", approve: "승인" } as Record<Action, string>)[a as Action]);
+  const chip = (on: boolean) => `inline-flex h-9 shrink-0 items-center rounded-full px-3 text-[13.5px] font-semibold ${on ? "bg-[#23392f] text-white" : "bg-white text-[#4e5968] ring-1 ring-[#e5e8eb] active:bg-[#f2f4f6]"}`;
+  const approveAreas = AREAS.filter((a) => (a.actions as readonly string[]).includes("approve"));
+  const approveOn = (id: string) => scopeRank(perms[`${id}.approve`]) >= 4;
+
+  if (readOnly) {
+    const rows = AREAS.map((a): { id: string; label: string; text: string } | null => {
+      const vk = (a.actions as readonly string[]).includes("pii") ? `${a.id}.pii` : `${a.id}.view`;
+      const v = perms[vk];
+      const e = perms[`${a.id}.edit`];
+      if (!v && !e) return null;
+      const text = e ? (v && v !== e ? `보기 ${SCOPE_LABEL[v]} · 하기 ${SCOPE_LABEL[e]}` : `보기·하기 · ${SCOPE_LABEL[e]}`) : `보기 · ${SCOPE_LABEL[v as Scope]}`;
+      return { id: a.id, label: a.label, text };
+    }).filter((x): x is { id: string; label: string; text: string } => x !== null);
+    const appr = approveAreas.filter((a) => approveOn(a.id));
+    return (
+      <div className="grid gap-3">
+        <ul className="divide-y divide-[#f2f4f6] overflow-hidden rounded-2xl bg-white">
+          {rows.length ? rows.map((r) => (
+            <li key={r.id} className="flex items-center justify-between gap-3 px-4 py-3">
+              <b className="text-[15px] text-[#191f28]">{r.label}</b>
+              <span className="text-right text-[14px] text-[#4e5968]">{r.text}</span>
+            </li>
+          )) : <li className="px-4 py-3 text-[14px] text-[#8b95a1]">할 수 있는 일이 없어요</li>}
+        </ul>
+        <div className="grid gap-1.5">
+          <h3 className="px-1 text-[13px] font-semibold text-[#6b7684]">승인할 수 있는 일</h3>
+          <p className="rounded-2xl bg-white px-4 py-3 text-[14px] text-[#4e5968]">{appr.length ? appr.map((a) => APPROVE_TEXT[a.id]?.what ?? a.label).join(" · ") : "없음 (요청만 보낼 수 있어요)"}</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-4">
     {PERM_GROUPS.map((g) => (
     <div key={g.title} className="grid gap-1.5">
     <h3 className="px-1 text-[13px] font-semibold text-[#6b7684]">{g.title}</h3>
     <ul className="divide-y divide-[#f2f4f6] overflow-hidden rounded-2xl bg-white">
       {AREAS.filter((a) => (g.areas as readonly string[]).includes(a.id)).map((area) => {
-        const on = area.actions.some((x) => perms[`${area.id}.${x}`]);
+        const acts = area.actions as readonly string[];
+        const vk = acts.includes("pii") ? `${area.id}.pii` : `${area.id}.view`;
+        const ek = acts.includes("edit") ? `${area.id}.edit` : null;
+        const v = perms[vk] ?? "";
+        const e = ek ? (perms[ek] ?? "") : "";
+        const level: "none" | "view" | "edit" = e ? "edit" : v ? "view" : "none";
+        const isSplit = split[area.id] ?? Boolean((v && e && v !== e) || (e && !v));
+        const def: Scope = COMPANY_FIRST.has(area.id) ? "company" : "own";
+        const cur = (v || e || def) as Scope;
+        const setLevel = (L: typeof level) => {
+          if (L === "none") upd({ [vk]: "", ...(ek ? { [ek]: "" } : {}) });
+          else if (L === "view") upd({ [vk]: cur, ...(ek ? { [ek]: "" } : {}) });
+          else if (ek) upd({ [vk]: v || cur, [ek]: e || v || cur });
+        };
+        const levels: { k: typeof level; t: string }[] = [{ k: "none", t: "없음" }, { k: "view", t: "보기" }, ...(ek ? [{ k: "edit" as const, t: "보기·하기" }] : [])];
         return (
-          <li key={area.id} className="px-4 py-3">
+          <li key={area.id} className="grid gap-2 px-4 py-3">
             <div className="flex items-baseline justify-between gap-2">
-              <b className={`text-[15px] ${on ? "text-[#191f28]" : "text-[#8b95a1]"}`}>{area.label}</b>
+              <b className={`text-[15px] ${level !== "none" ? "text-[#191f28]" : "text-[#8b95a1]"}`}>{area.label}</b>
               <span className="truncate text-[12px] text-[#8b95a1]">{area.desc}</span>
             </div>
-            <div className="mt-2 grid grid-cols-3 gap-2">
-              {area.actions.map((x) => {
-                const key = `${area.id}.${x}`;
-                const v = perms[key] ?? "";
-                return readOnly ? (
-                  <span key={key} className={`rounded-lg px-2 py-1.5 text-center text-[13px] ${v ? "bg-[#e8ede4] text-[#23392f]" : "bg-[#f9fafb] text-[#c9ced4]"}`}>
-                    {actLabel(x)} {v ? SCOPE_LABEL[v] : "없음"}
-                  </span>
-                ) : (
-                  <label key={key} className="grid gap-0.5 text-[12px] text-[#6b7684]">
-                    {actLabel(x)}
-                    <select value={v} onChange={(e) => set(key, e.target.value)} className={`h-10 rounded-lg border px-1.5 text-[14px] ${v ? "border-[#23392f] bg-[#f3f6f1] text-[#191f28]" : "border-[#e5e8eb] bg-white text-[#8b95a1]"}`}>
-                      <option value="">없음</option>
-                      {scopes.map((s) => <option key={s} value={s}>{SCOPE_LABEL[s]}</option>)}
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={`${area.label}: 얼마나`}>
+              {levels.map((l) => <button key={l.k} type="button" aria-pressed={level === l.k} onClick={() => setLevel(l.k)} className={chip(level === l.k)}>{l.t}</button>)}
+            </div>
+            {level !== "none" && !isSplit && (
+              <div className="grid gap-1">
+                <span className="text-[12px] text-[#6b7684]">어디까지</span>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label={`${area.label}: 어디까지`}>
+                  {scopes.map((sc) => <button key={sc} type="button" aria-pressed={cur === sc} onClick={() => upd({ [vk]: sc, ...(ek && e ? { [ek]: sc } : {}) })} className={chip(cur === sc)}>{SCOPE_LABEL[sc]}</button>)}
+                </div>
+              </div>
+            )}
+            {level === "edit" && isSplit && ek && (
+              <div className="grid grid-cols-2 gap-2">
+                {[["보기", vk, v], ["하기", ek, e]].map(([t, k, val]) => (
+                  <label key={k} className="grid gap-0.5 text-[12px] text-[#6b7684]">{t} 범위
+                    <select value={val} onChange={(ev) => upd({ [k]: ev.target.value as Scope })} className="h-10 rounded-lg border border-[#23392f] bg-[#f3f6f1] px-1.5 text-[14px] text-[#191f28]">
+                      {scopes.map((sc) => <option key={sc} value={sc}>{SCOPE_LABEL[sc]}</option>)}
                     </select>
                   </label>
-                );
-              })}
-            </div>
+                ))}
+              </div>
+            )}
+            {level === "edit" && (
+              <button type="button" className="justify-self-start text-[12.5px] text-[#6b7684] underline underline-offset-2"
+                onClick={() => { if (isSplit) upd({ [ek as string]: v || cur }); setSplit((x) => ({ ...x, [area.id]: !isSplit })); }}>
+                {isSplit ? "보기·하기 범위 같게 맞추기" : "보기·하기 범위 따로 정하기"}
+              </button>
+            )}
           </li>
         );
       })}
     </ul>
     </div>
     ))}
+    <div className="grid gap-1.5">
+      <h3 className="px-1 text-[13px] font-semibold text-[#6b7684]">승인할 수 있는 일</h3>
+      <p className="px-1 text-[12.5px] leading-5 text-[#8b95a1]">다른 직원이 보낸 요청을 승인하거나 거절해요. 승인은 늘 회사 전체 기준이고, 자기가 보낸 요청은 승인할 수 없어요. 끄면 요청만 보낼 수 있어요.</p>
+      <ul className="divide-y divide-[#f2f4f6] overflow-hidden rounded-2xl bg-white">
+        {approveAreas.map((a) => {
+          const t = APPROVE_TEXT[a.id] ?? { what: a.label, live: false };
+          const raw = perms[`${a.id}.approve`];
+          const on = approveOn(a.id);
+          return (
+            <li key={a.id}>
+              <label className="flex min-h-[56px] cursor-pointer items-center gap-3 px-4 py-3">
+                <span className="min-w-0 flex-1">
+                  <b className="block text-[15px] text-[#191f28]">{t.what} 승인</b>
+                  <span className="block text-[12.5px] text-[#8b95a1]">{!t.live ? "아직 이 승인을 받는 화면은 없어요(미리 정해 둘 수 있어요)" : raw && !on ? `지금 '${SCOPE_LABEL[raw]}'${particle(SCOPE_LABEL[raw], "로")} 되어 있어 실제로는 승인할 수 없어요. 켜면 회사 전체로 바뀌어요.` : a.desc}</span>
+                </span>
+                <input type="checkbox" role="switch" checked={on} onChange={(ev) => upd({ [`${a.id}.approve`]: ev.target.checked ? (raw === "all" ? "all" : "company") : "" })} className="h-6 w-6 shrink-0 accent-[#23392f]" />
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
     </div>
   );
 }

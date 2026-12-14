@@ -232,7 +232,7 @@ function RoleEditor({ d, role, usedBy, onCopy, onSaved }: { d: OrgData; role: Ro
         <p className="text-[15px] leading-relaxed text-[#4e5968]">{role?.about}</p>
       )}
       <div className="grid gap-1.5">
-        <p className="px-1 text-[13px] text-[#6b7684]">범위: <b>맡은 것만</b>(자기에게 맡겨진 일) · <b>우리 팀</b> · <b>우리 지점</b> · <b>회사 전체</b>. 승인은 돈이 나가거나 되돌리기 어려운 일이에요.</p>
+        <p className="px-1 text-[13px] leading-5 text-[#6b7684]">기능마다 <b>얼마나</b>(보기 / 보기·하기)와 <b>어디까지</b>(맡은 것만 · 우리 팀 · 우리 지점 · 회사 전체)를 골라요. <b>승인</b>은 맨 아래에서 따로 켜요.</p>
         <PermMatrix perms={perms} onChange={editable ? setPerms : undefined} readOnly={!editable} allowAll={d.root} />
         <p className="rounded-xl bg-white px-4 py-3 text-[14px] text-[#4e5968]">
           <b className="text-[#191f28]">계약서 앱: {APP_ROLE_TEXT[contractAppRole(perms) ?? "none"].title}</b><br />

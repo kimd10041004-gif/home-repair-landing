@@ -42,7 +42,7 @@ export default function AdminNav({ path: pathProp, tabs, staffName, menus }: { p
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-black/[0.04] backdrop-blur-md" style={{ background: `${here.tint}f2` }}>
-        <div className="mx-auto flex max-w-2xl items-center gap-2 px-4 py-1.5 md:max-w-4xl">
+        <div className="mx-auto flex max-w-2xl items-center gap-2 px-4 py-1.5">
           <Link href="/admin" aria-label="다다 관리 처음으로" className="flex min-h-11 items-center gap-2">
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#23392f] text-[11px] font-black text-white">DA</span>
           </Link>

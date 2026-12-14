@@ -58,7 +58,7 @@ export function stages(d: TodayData): Stage[] {
     { key: "quoted", label: "견적 보냄", count: c((l) => l.status === "quoted"), href: "/admin/leads?tab=quoted", hint: "답 기다림" },
     { key: "ready", label: "착수 전", count: d.sites.filter((x) => !x.schedOnly).filter((s) => s.status === "scheduled").length, href: "/admin/sites?tab=scheduled", hint: "계약·일정" },
     { key: "working", label: "공사 중", count: d.sites.filter((x) => !x.schedOnly).filter((s) => s.status === "working").length, href: "/admin/sites?tab=working", hint: "현장 진행" },
-    { key: "done", label: "이번 달 완료", count: d.sites.filter((x) => !x.schedOnly).filter((s) => s.status === "done" && (s.completedAt || s.endDate).startsWith(month)).length, href: "/admin/sites?tab=done", hint: "완료 확인" },
+    { key: "done", label: "이달 완료", count: d.sites.filter((x) => !x.schedOnly).filter((s) => s.status === "done" && (s.completedAt || s.endDate).startsWith(month)).length, href: "/admin/sites?tab=done", hint: "완료 확인" },
   ];
 }
 

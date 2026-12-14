@@ -70,7 +70,7 @@ export default function AdminDashboard({ initialData }: { initialData: SiteData 
   }
 
   return (
-    <div className="mx-auto grid max-w-2xl gap-6 px-4 pb-52 pt-5 text-[#191f28] md:max-w-4xl md:pb-32 [&>*]:min-w-0">
+    <div className="mx-auto grid max-w-2xl gap-6 px-4 pb-52 pt-5 text-[#191f28] md:pb-32 [&>*]:min-w-0">
       <PageHead section="site" badge back={{ href: "/admin/more", label: "전체" }} title="홈페이지 내용" sub="홈페이지에 보이는 사진·가격·문구·자주 묻는 질문을 고쳐요. 저장하면 곧 반영돼요." />
       <div className="sticky top-[57px] z-30 -mx-4 bg-[#f2f4f6]/95 px-4 py-2 backdrop-blur">
         <Segmented label="편집할 내용" value={tab} onChange={setTab} items={[{ key: "photos", label: "사진" }, { key: "pricing", label: "서비스·가격" }, { key: "copy", label: "문구" }, { key: "faq", label: "질문" }]} />
@@ -89,7 +89,7 @@ export default function AdminDashboard({ initialData }: { initialData: SiteData 
       </div>
 
       <div className="fixed inset-x-0 bottom-[calc(58px+env(safe-area-inset-bottom))] z-30 px-3 pb-2 md:bottom-0 md:pb-4">
-        <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 rounded-2xl bg-white p-3 pl-4 shadow-[0_4px_20px_rgba(0,0,0,0.10)] md:max-w-4xl">
+        <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 rounded-2xl bg-white p-3 pl-4 shadow-[0_4px_20px_rgba(0,0,0,0.10)]">
           <p className={`flex items-center gap-2 text-[14px] ${dirty ? "font-semibold text-[#a35c00]" : "text-[#6b7684]"}`} role="status">
             <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${dirty ? "bg-[#ffb31a]" : "bg-[#12a150]"}`} />
             {saveMessage ? saveMessage : dirty ? "저장하지 않은 변경이 있어요" : "모두 저장됐어요"}
@@ -267,7 +267,7 @@ function PhotosTab({
                     onClick={() => deleteWorkCase(c.id)}
                     className="min-h-11 rounded-xl px-3 text-[14px] font-semibold text-[#d22030] active:bg-[#ffeeee]"
                   >
-                    삭제
+                    지우기
                   </button>
                 </div>
               </div>
@@ -320,7 +320,7 @@ function PhotosTab({
                   onClick={() => deleteAboutPhoto(p.id)}
                   className="min-h-11 rounded-xl px-3 text-[14px] font-semibold text-[#d22030] active:bg-[#ffeeee]"
                 >
-                  삭제
+                  지우기
                 </button>
               </div>
             </div>
@@ -455,7 +455,7 @@ function PricingTab({
                     onClick={() => deleteCategory(c.id)}
                     className="min-h-11 rounded-xl px-3 text-[14px] font-semibold text-[#d22030] active:bg-[#ffeeee]"
                   >
-                    삭제
+                    지우기
                   </button>
                 </div>
               </div>
@@ -746,7 +746,7 @@ function FaqTab({
                         onClick={() => deleteFaq(category, f.id)}
                         className="min-h-11 rounded-xl px-3 text-[14px] font-semibold text-[#d22030] active:bg-[#ffeeee]"
                       >
-                        삭제
+                        지우기
                       </button>
                     </div>
                   </div>

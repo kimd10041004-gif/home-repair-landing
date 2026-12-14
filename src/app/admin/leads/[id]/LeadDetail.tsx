@@ -231,7 +231,7 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
         <ul className="divide-y divide-[#f2f4f6] overflow-hidden rounded-2xl bg-white">
           {FLOW.map((s) => (
             <Row key={s} title={LEAD_STATUS_LABEL[s]} onClick={() => { setSheet(null); if (s !== lead.status) void save({ status: s }, `'${LEAD_STATUS_LABEL[s]}'(으)로 바꿨어요.`); }}
-              right={lead.status === s ? <Icon name="check" className="text-[#23392f]" /> : undefined} />
+              selected={lead.status === s} />
           ))}
         </ul>
       </Sheet>
@@ -240,7 +240,7 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
         <ul className="divide-y divide-[#f2f4f6] overflow-hidden rounded-2xl bg-white">
           {[{ id: "", name: "안 맡김" }, ...(people ?? [])].map((x) => (
             <Row key={x.id || "none"} title={x.name} onClick={() => { setSheet(null); if (x.id !== (lead.assignee ?? "")) void save({ assignee: x.id }, x.id ? `${x.name}님에게 맡겼어요.` : "담당을 비웠어요."); }}
-              right={(lead.assignee ?? "") === x.id ? <Icon name="check" className="text-[#23392f]" /> : undefined} />
+              selected={(lead.assignee ?? "") === x.id} />
           ))}
         </ul>
       </Sheet>

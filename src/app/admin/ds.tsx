@@ -180,12 +180,13 @@ export function Chip({ tone = "neutral", children }: { tone?: ChipTone; children
 }
 
 /** 목록 한 줄. href나 onClick이 있으면 누를 수 있고 오른쪽에 › 가 붙는다 */
-export function Row({ title, sub, right, rightSub, tone, href, onClick, strong, lead, chip, meta, action }: {
+export function Row({ title, sub, right, rightSub, tone, href, onClick, strong, lead, chip, meta, action, selected }: {
   title: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode; rightSub?: React.ReactNode; tone?: Tone; href?: string; onClick?: () => void; strong?: boolean;
   /** 왼쪽 아이콘·동그라미 */ lead?: React.ReactNode;
   /** 제목 앞 상태칩 */ chip?: { text: string; tone: ChipTone };
   /** 회색 둘째 줄 아래 더 작은 셋째 줄 */ meta?: React.ReactNode;
   /** 오른쪽 작은 버튼(전화 등). 누르면 줄 이동은 안 한다 */ action?: React.ReactNode;
+  /** 고르는 목록에서 지금 고른 줄: › 대신 ✓ (고르지 않은 줄은 false) */ selected?: boolean;
 }) {
   const body = (
     <>
@@ -204,10 +205,12 @@ export function Row({ title, sub, right, rightSub, tone, href, onClick, strong, 
           {rightSub && <span className="block text-[13px] text-[#8b95a1]">{rightSub}</span>}
         </span>
       )}
-      {(href || onClick) && !action && <Icon name="chev" size={18} className="shrink-0 text-[#c9ced4]" />}
+      {selected !== undefined
+        ? (selected ? <Icon name="check" size={20} className="shrink-0 text-[#23392f]" /> : <span aria-hidden className="w-5 shrink-0" />)
+        : (href || onClick) && !action && <Icon name="chev" size={18} className="shrink-0 text-[#c9ced4]" />}
     </>
   );
-  const cls = "flex min-h-[60px] w-full items-center gap-3 px-4 py-3.5 text-left";
+  const cls = `flex min-h-[60px] w-full items-center gap-3 px-4 py-3.5 text-left ${selected ? "bg-[#f7faf8]" : ""}`;
   return (
     <li className={action ? "flex items-center" : undefined}>
       {href ? <Link href={href} className={`${cls} transition-colors active:bg-[#f2f4f6] ${action ? "min-w-0 flex-1 pr-2" : ""}`}>{body}</Link>

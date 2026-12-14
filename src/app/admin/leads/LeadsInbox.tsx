@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LEAD_SOURCE_LABEL, LEAD_SOURCES, LEAD_STATUS_LABEL, leadSource, type Lead, type LeadSource, type LeadStatus } from "@/lib/leadShared";
 import { manwon } from "@/lib/pricing";
-import { Empty, FilterChips, Group, Icon, Notice, Page, PageHead, Row, SearchBox, Segmented, Sheet, Skeleton, btn, ghost, input as dsInput, label as dsLabel, textarea, type ChipTone, fmtPhone, phoneOk } from "../ds";
+import { Empty, FilterChips, Group, Icon, Notice, Page, PageHead, Row, SearchBox, Segmented, Sheet, Skeleton, btn, ghost, input as dsInput, label as dsLabel, textarea, type ChipTone, fmtPhone, phoneOk, shortDate } from "../ds";
 
 /** 탭 순서 = 상담 흐름 순서. 관리자 홈 흐름 막대의 링크(?tab=)와 이름을 맞춘다. */
 const TABS: { id: string; label: string; match: (s: LeadStatus) => boolean }[] = [
@@ -81,7 +81,7 @@ function ManualForm({ onDone, onCancel }: { onDone: (id: string) => void; onCanc
         <legend className={dsLabel}>어디서 온 문의인가요?</legend>
         <div className="mt-2 flex flex-wrap gap-2">
           {LEAD_SOURCES.filter((s) => s !== "web").map((s) => (
-            <button key={s} type="button" aria-pressed={f.source === s} onClick={() => set("source", s)} className={`h-10 rounded-full px-4 text-[14px] font-semibold ${f.source === s ? "bg-[#23392f] text-white" : "bg-white text-[#4e5968] ring-1 ring-[#e5e8eb]"}`}>{LEAD_SOURCE_LABEL[s]}</button>
+            <button key={s} type="button" aria-pressed={f.source === s} onClick={() => set("source", s)} className={`h-10 rounded-full px-4 text-[14px] font-semibold ${f.source === s ? "bg-[#eaf1ec] text-[#23392f] ring-[1.5px] ring-[#23392f]" : "bg-white text-[#4e5968] ring-1 ring-[#e5e8eb]"}`}>{LEAD_SOURCE_LABEL[s]}</button>
           ))}
         </div>
       </fieldset>
@@ -203,7 +203,7 @@ export default function LeadsInbox({ base = "/admin" }: { base?: string }) {
                 chip={{ text: LEAD_STATUS_LABEL[l.status], tone: STATUS_CHIP[l.status] }}
                 title={l.area}
                 sub={[l.quote?.type, l.quote ? `예상 ${manwon(l.quote.total)}` : "", l.photos.length ? `사진 ${l.photos.length}장` : "", l.name].filter(Boolean).join(" · ") || l.memo || "내용 없음"}
-                meta={<>{LEAD_SOURCE_LABEL[src]} · {ago(l.createdAt)}{l.wantDate ? ` · 희망 ${l.wantDate}` : ""}{multi ? ` · ${l.assignee ? `담당 ${nameOf(l.assignee)}` : "안 맡김"}` : ""}{stale && <b className="font-semibold text-[#d22030]"> · {stale}</b>}</>}
+                meta={<>{LEAD_SOURCE_LABEL[src]} · {ago(l.createdAt)}{l.wantDate ? ` · 희망 ${shortDate(l.wantDate)}` : ""}{multi ? ` · ${l.assignee ? `담당 ${nameOf(l.assignee)}` : "안 맡김"}` : ""}{stale && <b className="font-semibold text-[#d22030]"> · {stale}</b>}</>}
               />
             );
           })}

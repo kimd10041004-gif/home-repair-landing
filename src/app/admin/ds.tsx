@@ -305,7 +305,7 @@ export function QuickActions({ items }: { items: { label: string; icon: IconName
   return (
     <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
       {items.map((a) => {
-        const cls = `flex h-[60px] flex-col items-center justify-center gap-1 rounded-2xl text-[13px] font-semibold transition-transform ${a.primary ? "bg-[#23392f] text-white" : "bg-white text-[#191f28] shadow-[0_1px_3px_rgba(17,24,39,0.05)]"} ${a.disabled ? "opacity-40" : "active:scale-[0.97]"}`;
+        const cls = `flex h-[60px] flex-col items-center justify-center gap-1 rounded-2xl text-[13px] font-semibold transition-transform ${a.primary ? "bg-[#e5f6ec] text-[#0e7a3e]" : "bg-white text-[#191f28] shadow-[0_1px_3px_rgba(17,24,39,0.05)]"} ${a.disabled ? "opacity-40" : "active:scale-[0.97]"}`;
         const inner = <><Icon name={a.icon} size={20} />{a.label}</>;
         return a.href && !a.disabled ? <a key={a.label} href={a.href} className={cls}>{inner}</a>
           : <button key={a.label} type="button" disabled={a.disabled} onClick={a.onClick} className={cls}>{inner}</button>;
@@ -504,4 +504,13 @@ export function useNotice(initial?: string | null) {
 export function NoticeLine({ n }: { n: { text: string; tone: "danger" | "neutral" } | null }) {
   if (!n) return null;
   return <Notice tone={n.tone}><span className="whitespace-pre-wrap break-all">{n.text}</span></Notice>;
+}
+
+/** 2026-12-23 → 12/23 (올해가 아니면 2027/1/8) */
+export function shortDate(ymd: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(ymd);
+  if (!m) return ymd;
+  const thisYear = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric" }).format(new Date());
+  const md = `${Number(m[2])}/${Number(m[3])}`;
+  return m[1] === thisYear ? md : `${m[1]}/${md}`;
 }

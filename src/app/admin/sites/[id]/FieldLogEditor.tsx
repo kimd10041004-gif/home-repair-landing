@@ -178,8 +178,8 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
           <p className="mt-2 text-[14px] text-[#6b7684]">{log.crewName ? `${log.crewName} 팀장` : <b className="font-semibold text-[#d22030]">팀장 미정</b>}{log.status !== "done" && log.endDate ? ` · 완료 예정 ${md(log.endDate)}` : ""}</p>
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" onClick={shareCustomer} className="inline-flex h-12 items-center justify-center gap-1.5 rounded-xl bg-[#23392f] text-[15px] font-semibold text-white"><Icon name="user" size={18} />고객님께 링크</button>
-          <button type="button" onClick={shareCrew} className={ghost}>팀장에게 링크</button>
+          <button type="button" onClick={shareCustomer} className={ghost}><Icon name="user" size={18} />고객님께 링크</button>
+          <button type="button" onClick={shareCrew} className={ghost}><Icon name="sites" size={18} />팀장에게 링크</button>
         </div>
         <p className="-mt-2 text-[12px] leading-5 text-[#8b95a1]">팀장용 링크로는 이 현장에 소식·사진만 올릴 수 있고, 금액·다른 현장·관리자 화면은 못 봐요.</p>
       </div>

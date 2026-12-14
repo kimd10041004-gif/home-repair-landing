@@ -80,7 +80,7 @@ export default function EntryComposer({ upload, post, allowTimeEdit = true }: Pr
     }
   }
 
-  const chip = (on: boolean) => `min-h-11 rounded-lg border px-3 text-sm ${on ? "border-[#23392f] bg-[#23392f] text-white" : "border-slate-300 bg-white"}`;
+  const chip = (on: boolean) => `min-h-11 rounded-[10px] border px-3 text-[14px] font-semibold transition-colors ${on ? "border-[1.5px] border-[#23392f] bg-[#eaf1ec] text-[#23392f]" : "border-[#e5e8eb] bg-white text-[#4e5968] active:bg-[#f2f4f6]"}`;
 
   return (
     <section className="rounded-2xl bg-white p-4">
@@ -91,28 +91,28 @@ export default function EntryComposer({ upload, post, allowTimeEdit = true }: Pr
         ))}
       </div>
       <label className="mt-4 block text-sm font-semibold" htmlFor="fl-text">내용</label>
-      <textarea id="fl-text" value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder="예: 거실 마루 철거를 마쳤습니다. 내일은 주방을 합니다." className="w-full rounded-lg border border-slate-300 p-3 text-base" />
+      <textarea id="fl-text" value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder="예: 거실 마루 철거를 마쳤습니다. 내일은 주방을 합니다." className="w-full rounded-lg border border-[#e5e8eb] p-3 text-base" />
 
       {allowTimeEdit && (
         <div className="mt-3 text-sm">
           {at === null ? (
-            <button type="button" className="text-slate-500 underline" onClick={() => setAt(nowLocal())}>시간: 지금 올리는 시각으로 · 바꾸기</button>
+            <button type="button" className="min-h-11 text-[#6b7684] underline underline-offset-2" onClick={() => setAt(nowLocal())}>시간: 지금 올리는 시각으로 · 바꾸기</button>
           ) : (
             <div className="flex items-center gap-2">
-              <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} className="min-h-11 flex-1 rounded-lg border border-slate-300 px-3" aria-label="소식 시간" />
-              <button type="button" className="min-h-11 rounded-lg border border-slate-300 px-3" onClick={() => setAt(null)}>지금으로</button>
+              <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} className="min-h-11 flex-1 rounded-lg border border-[#e5e8eb] px-3" aria-label="소식 시간" />
+              <button type="button" className="min-h-11 rounded-lg border border-[#e5e8eb] px-3" onClick={() => setAt(null)}>지금으로</button>
             </div>
           )}
         </div>
       )}
 
-      <div className="mt-4 rounded-lg bg-slate-50 p-3">
+      <div className="mt-4 rounded-xl bg-[#f7f8fa] p-3">
         <p className="text-sm font-semibold">사진 · 먼저 아래 두 줄을 고르고 찍으세요</p>
         <div className="mt-2 flex flex-wrap gap-2">{PHASES.map((p) => <button key={p.value} type="button" className={chip(phase === p.value)} onClick={() => setPhase(p.value)}>{p.label}</button>)}</div>
         <div className="mt-2 flex flex-wrap gap-2">{SPOTS.map((s) => <button key={s} type="button" className={chip(spot === s)} onClick={() => setSpot(s)}>{s}</button>)}</div>
-        <input value={spot} onChange={(e) => setSpot(e.target.value)} className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 px-3 text-base" placeholder="위치 직접 입력" aria-label="사진 위치" />
-        <p className="mt-2 text-xs leading-5 text-slate-500">같은 위치에 &lsquo;철거 전&rsquo;과 &lsquo;철거 후&rsquo; 사진이 둘 다 있으면, 고객님 화면에서 밀어서 비교할 수 있게 됩니다.</p>
-        <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading > 0} className="mt-3 min-h-14 w-full rounded-lg border-2 border-dashed border-slate-400 bg-white text-base font-semibold disabled:opacity-60">
+        <input value={spot} onChange={(e) => setSpot(e.target.value)} className="mt-2 min-h-11 w-full rounded-lg border border-[#e5e8eb] px-3 text-base" placeholder="위치 직접 입력" aria-label="사진 위치" />
+        <p className="mt-2 text-[12.5px] leading-5 text-[#8b95a1]">같은 위치에 &lsquo;철거 전&rsquo;과 &lsquo;철거 후&rsquo; 사진이 둘 다 있으면, 고객님 화면에서 밀어서 비교할 수 있게 됩니다.</p>
+        <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading > 0} className="mt-3 min-h-14 w-full rounded-lg border-2 border-dashed border-[#c9ced4] bg-white text-[#4e5968] active:bg-[#f2f4f6] text-base font-semibold disabled:opacity-60">
           {uploading > 0 ? `사진 올리는 중... ${uploading}장 남음` : `+ ${PHASES.find((p) => p.value === phase)?.label} · ${spot || "위치"} 사진 찍기/고르기`}
         </button>
         <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => onFiles(e.target.files)} />
@@ -121,15 +121,15 @@ export default function EntryComposer({ upload, post, allowTimeEdit = true }: Pr
             {photos.map((p, i) => (
               <li key={p.url} className="relative">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={p.url} alt="" className="aspect-square w-full rounded object-cover" />
+                <img src={p.url} alt="" className="aspect-square w-full rounded-lg object-cover" />
                 <span className="absolute bottom-0 left-0 bg-black/70 px-1 text-[10px] text-white">{PHASES.find((x) => x.value === p.phase)?.label} · {p.spot}</span>
-                <button type="button" onClick={() => setPhotos(photos.filter((_, j) => j !== i))} className="absolute right-0 top-0 h-8 w-8 bg-black/70 text-white" aria-label="사진 빼기">×</button>
+                <button type="button" onClick={() => setPhotos(photos.filter((_, j) => j !== i))} className="absolute right-1 top-1 grid h-8 w-8 place-items-center rounded-full bg-black/60 text-white" aria-label="사진 빼기"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg></button>
               </li>
             ))}
           </ul>
         )}
       </div>
-      {error && <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">{error}</p>}
+      {error && <p className="mt-3 rounded-xl bg-[#ffeeee] p-3 text-[14px] text-[#b0182a]" role="alert">{error}</p>}
       <button type="button" onClick={submit} disabled={posting || uploading > 0 || (!text.trim() && photos.length === 0)} className="mt-4 h-14 w-full rounded-xl bg-[#23392f] text-[17px] font-bold text-white active:opacity-80 disabled:opacity-40">
         {posting ? "올리는 중..." : uploading > 0 ? "사진 다 올라가면 눌러 주세요" : "고객님께 소식 올리기"}
       </button>

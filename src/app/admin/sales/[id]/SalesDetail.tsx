@@ -162,7 +162,7 @@ function TouchForm({ id, onSaved }: { id: string; onSaved: () => void }) {
       setBusy(false);
     }
   }
-  const chip = (on: boolean) => `h-11 rounded-xl border px-3 text-[14px] font-semibold ${on ? "border-[#23392f] bg-[#23392f] text-white" : "border-[#e5e8eb] bg-white text-[#333d4b]"}`;
+  const chip = (on: boolean) => `h-11 rounded-xl border px-3 text-[14px] font-semibold ${on ? "border-[1.5px] border-[#23392f] bg-[#eaf1ec] text-[#23392f]" : "border-[#e5e8eb] bg-white text-[#333d4b]"}`;
   return (
     <div className="grid gap-4">
       <fieldset className="grid gap-1.5"><legend className={label}>어떻게</legend>

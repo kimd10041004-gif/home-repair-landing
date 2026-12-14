@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { LEAD_SOURCE_LABEL, LEAD_STATUS_LABEL, leadSource, type Lead, type LeadStatus } from "@/lib/leadShared";
 import { manwon } from "@/lib/pricing";
 import { ago } from "../LeadsInbox";
-import { Chip, Group, Icon, MoreMenu, Notice, Page, PageHead, QuickActions, Row, Sheet, btn, btnBlock, ghost, ghostOnWhite, input, label, type ChipTone, ask, useNotice, NoticeLine } from "../../ds";
+import { Chip, Group, Icon, MoreMenu, Notice, Page, PageHead, QuickActions, Row, Sheet, btn, btnBlock, ghost, ghostOnWhite, input, label, type ChipTone, ask, useNotice, NoticeLine, shortDate } from "../../ds";
 
 const FLOW: LeadStatus[] = ["new", "contacted", "visit", "quoted", "won", "lost"];
 
@@ -146,7 +146,7 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
         back={{ href: "/admin/leads", label: "상담" }}
         eyebrow={<span className="flex items-center gap-1.5"><Chip tone={STATUS_CHIP[lead.status]}>{LEAD_STATUS_LABEL[lead.status]}</Chip><Chip>{LEAD_SOURCE_LABEL[src]}</Chip></span>}
         title={lead.area}
-        sub={<>{lead.name ? `${lead.name} · ` : ""}{ago(lead.createdAt)} 접수{lead.wantDate ? ` · 희망 ${lead.wantDate}` : ""}</>}
+        sub={<>{lead.name ? `${lead.name} · ` : ""}{ago(lead.createdAt)} 접수{lead.wantDate ? ` · 희망 ${shortDate(lead.wantDate)}` : ""}</>}
         right={<MoreMenu items={[
           !lead.piiHidden && !!digits && { label: "전화번호 복사", sub: lead.phone, onClick: () => void copyPhone() },
           { label: "견적서에 옮길 내용 복사", sub: "손님 정보와 계산 내용", onClick: () => void copyForContract() },

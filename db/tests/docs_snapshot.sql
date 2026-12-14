@@ -2,8 +2,9 @@
 -- 운영 DB에는 이미 있다(2026-12-14 운영에서 구조만 읽어 옮김, 데이터는 없음). 이 파일은 운영에 쓰지 않는다.
 alter table public.contracts add column if not exists updated_at timestamptz default now();
 create table if not exists public.quotes (id text primary key, data jsonb not null default '{}', updated_at timestamptz default now());
-create table if not exists public.sign_requests (token text primary key, contract_id text, snapshot jsonb, hash text, status text, client_sig jsonb, consents jsonb, signer text,
-  signed_at timestamptz, viewed_at timestamptz, created_at timestamptz default now(), expires_at timestamptz, fill jsonb, idv jsonb);
+-- 운영 정의(원본 01_tables.sql)와 같은 기본값: 상태 pending, 링크 14일
+create table if not exists public.sign_requests (token text primary key, contract_id text, snapshot jsonb, hash text, status text not null default 'pending', client_sig jsonb, consents jsonb, signer text,
+  signed_at timestamptz, viewed_at timestamptz, created_at timestamptz default now(), expires_at timestamptz not null default (now() + interval '14 days'), fill jsonb, idv jsonb);
 create table if not exists public.change_orders (token text primary key, id text, contract_id text, no integer, snapshot jsonb, status text, client_sig jsonb, signer text, consents jsonb,
   signed_at timestamptz, viewed_at timestamptz, created_at timestamptz default now(), expires_at timestamptz, by text);
 create table if not exists public.done_signs (token text primary key, contract_id text, snapshot jsonb, hash text, status text, sig jsonb, signer text, consents jsonb,

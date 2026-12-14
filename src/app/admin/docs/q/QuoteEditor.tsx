@@ -1,22 +1,25 @@
 "use client";
 
 // 견적서 쓰기·고치기. 계약서 앱 견적서 도구와 같은 표(quotes)에 같은 모양으로 저장한다(db/docs_v2.sql oa_doc_quote_save).
-// 합계 식도 같다: 항목 단가×수량 합 − 할인, '만 원 아래 버림'이면 만 원 아래를 버림(운영 견적서 4장으로 확인).
+// 처음 값·합계 식·부가세 4가지·공사명 추천은 견적서 도구(quote.js blankQuote·compute·setType·autoTitle)를 그대로 옮겼다.
 // 화면에 없는 칸(견적서 도구만 쓰는 칸)은 서버가 원래 값을 그대로 둔다.
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CLIENT_KIND, PROOF, PROOF_WHEN, SITE_TYPE, VAT_LABEL, num, quoteAutoTitle, quoteSum, won, type DocMeta, type QuoteBody, type QuoteDetail, type QuoteItem } from "@/lib/docsShared";
+import { CLIENT_KIND, PROOF, PROOF_WHEN, QUOTE_REMARKS, QUOTE_TYPE_DEFAULTS, QUOTE_UNITS, QUOTE_VAT, SITE_TYPE, num, quoteAutoTitle, quoteSum, won, type DocMeta, type QuoteBody, type QuoteDetail, type QuoteItem } from "@/lib/docsShared";
 import { ask, DetailLayout, ghostOnWhite, Slot, Icon, Notice, Page, PageHead, Sheet, Skeleton, smallGhost, toast, SearchBox } from "../../ds";
 import { Area, Card, Field, linkLeadDoc, Num, Pick, rid, SaveBar, Text, Toggle, useBase, useLeadParam, useLeaveGuard, withAs, Won } from "../form";
 
-const UNITS = ["식", "EA", "평", "m", "m2", "자", "set", "대", "면", "개"];
-const newItem = (p?: Partial<QuoteItem>): QuoteItem => ({ id: rid(), key: "", name: "", spec: "", qty: "1", unit: "식", price: "", areaLink: false, ...p });
-const blank = (): QuoteBody => ({
-  title: "", titleAuto: true, customerType: "person", customer: "", phone: "", custCeo: "", custRegno: "", custEmail: "", bizKind: "",
-  site: "", siteType: "apt", area: "", floor: "", elevator: "", parking: "", workTime: "", schedule: "",
-  items: [newItem()], stages: [{ id: rid(), name: "계약금", pct: "30", when: "계약 시" }, { id: rid(), name: "잔금", pct: "70", when: "작업 완료 후" }],
-  vat: "excl", discount: "", roundDown: true, validDays: "", include: "", exclude: "", remarks: "", proof: "cash", proofWhen: "final", account: "", sample: false,
-});
+// 견적서 도구 blankItem·blankQuote(type)와 같은 처음 값
+const newItem = (p?: Partial<QuoteItem>): QuoteItem => ({ id: rid(), key: "", name: "", spec: "", qty: "", unit: "식", price: "", areaLink: false, ...p });
+const blank = (type = "apt"): QuoteBody => {
+  const T = QUOTE_TYPE_DEFAULTS[type] ?? QUOTE_TYPE_DEFAULTS.apt;
+  return {
+    title: "", titleAuto: true, customerType: type === "store" ? "biz" : "person", customer: "", phone: "", custCeo: "", custRegno: "", custEmail: "", bizKind: "",
+    site: "", siteType: type, area: T.area, floor: "", elevator: T.elevator, parking: T.parking, workTime: T.workTime, schedule: "",
+    items: [newItem()], stages: [{ id: rid(), name: "계약금", pct: "30", when: "계약 시" }, { id: rid(), name: "잔금", pct: "70", when: "작업 완료 후" }],
+    vat: "excl", discount: "", roundDown: false, validDays: "14", include: T.include, exclude: T.exclude, remarks: QUOTE_REMARKS, proof: "tax", proofWhen: "final", account: "", sample: false,
+  };
+};
 
 export default function QuoteEditor({ id }: { id?: string }) {
   const router = useRouter();
@@ -40,8 +43,9 @@ export default function QuoteEditor({ id }: { id?: string }) {
       if (id) return; // 고치기는 견적서 내용 그대로
       setQ((x) => {
         if (!x) return x;
-        const pre: QuoteBody = { ...x, customer: x.customer || l.name || "", phone: x.phone || (l.piiHidden ? "" : l.phone || ""), site: x.site || l.area || "",
-          ...(l.quote?.kind === "store" ? { siteType: "store" } : {}), ...(l.quote?.pyeong && !x.area ? { area: String(l.quote.pyeong) } : {}) };
+        const b = l.quote?.kind === "store" && x.siteType !== "store" ? { ...blank("store"), account: x.account } : x;
+        const pre: QuoteBody = { ...b, customer: b.customer || l.name || "", phone: b.phone || (l.piiHidden ? "" : l.phone || ""), site: b.site || l.area || "",
+          ...(l.quote?.pyeong ? { area: String(l.quote.pyeong) } : {}) };
         setOrig(JSON.stringify(pre));
         return pre;
       });
@@ -68,7 +72,7 @@ export default function QuoteEditor({ id }: { id?: string }) {
 
   const dirty = q !== null && JSON.stringify(q) !== orig;
   useLeaveGuard(dirty);
-  const t = useMemo(() => (q ? quoteSum(q) : { sum: 0, discount: 0, total: 0 }), [q]);
+  const t = useMemo(() => quoteSum(q ?? {}), [q]);
   const back = id ? { href: withAs(`/admin/docs/q/${id}${lead ? `?lead=${lead}` : ""}`), label: "견적서" } : lead ? { href: withAs(`/admin/leads/${lead}`), label: "상담" } : { href: withAs("/admin/docs?tab=q"), label: "계약·견적" };
   const head = <PageHead section="contract" back={back} title={id ? "견적서 고치기" : "새 견적서"} />;
 
@@ -84,6 +88,25 @@ export default function QuoteEditor({ id }: { id?: string }) {
   const biz = q.customerType === "biz";
   const pii = meta ? meta.pii : true;
 
+  // 견적서 도구 setType과 같게: 처음 값 그대로인 칸만 새 유형 값으로 바꾼다(손댄 칸은 그대로)
+  function setType(type: string) {
+    setQ((x) => {
+      if (!x || x.siteType === type) return x;
+      const P = QUOTE_TYPE_DEFAULTS[x.siteType ?? ""], T = QUOTE_TYPE_DEFAULTS[type];
+      if (!T) return { ...x, siteType: type };
+      const y: QuoteBody & { tpl?: string } = { ...x, siteType: type, tpl: "" };
+      if (!P || x.include === P.include) y.include = T.include;
+      if (!P || x.exclude === P.exclude) y.exclude = T.exclude;
+      if (!String(x.area ?? "").trim() || (P && num(x.area) === num(P.area))) y.area = T.area;
+      if (!P || x.elevator === P.elevator) y.elevator = T.elevator;
+      if (!P || x.parking === P.parking) y.parking = T.parking;
+      if (!P || x.workTime === P.workTime) y.workTime = T.workTime;
+      if (type === "store" && x.customerType !== "biz" && !String(x.customer ?? "").trim()) y.customerType = "biz";
+      y.items = (x.items ?? []).map((it) => (it.areaLink ? { ...it, qty: y.area } : it));
+      if (x.titleAuto) y.title = "";
+      return y;
+    });
+  }
   function setArea(v: string) {
     // '평수 따라' 켠 항목은 수량이 면적을 따라감
     setQ((x) => (x ? { ...x, area: v, items: (x.items ?? []).map((it) => (it.areaLink ? { ...it, qty: v } : it)) } : x));
@@ -123,7 +146,7 @@ export default function QuoteEditor({ id }: { id?: string }) {
     const body: QuoteBody = {
       ...q,
       items: items.filter((it) => it.name?.trim() || num(it.price)),
-      title: q.title?.trim() ? q.title.trim() : quoteAutoTitle(q),
+      title: q.title?.trim() ?? "",
       titleAuto: !q.title?.trim(),
     };
     setSaving(true);
@@ -165,7 +188,7 @@ export default function QuoteEditor({ id }: { id?: string }) {
           <Card title="현장">
             <Field k="주소" wide><Text value={q.site} onChange={(v) => set({ site: v })} placeholder="예: 화성시 동탄 ○○아파트 101동" max={120} /></Field>
             <Field k="유형" wide>
-              <Pick labelText="현장 유형" value={q.siteType ?? ""} onChange={(k) => set({ siteType: k })}
+              <Pick labelText="현장 유형" value={q.siteType ?? ""} onChange={setType}
                 items={[...Object.entries(SITE_TYPE).map(([key, l]) => ({ key, label: l })), ...(q.siteType && !SITE_TYPE[q.siteType] ? [{ key: q.siteType, label: q.siteType }] : [])]} />
             </Field>
             <Field k="면적"><Num value={q.area} onChange={setArea} suffix="평" placeholder="0" /></Field>
@@ -204,7 +227,7 @@ export default function QuoteEditor({ id }: { id?: string }) {
                       <Field k="수량"><Num value={it.qty} onChange={(v) => setItem(i, { qty: v, areaLink: false })} placeholder="1" /></Field>
                       <Field k="단위">
                         <select className="mt-1.5 block h-12 w-full rounded-xl border border-[#e5e8eb] bg-white px-3 text-base" value={it.unit ?? ""} onChange={(e) => setItem(i, { unit: e.target.value })}>
-                          {[...UNITS, ...(it.unit && !UNITS.includes(it.unit) ? [it.unit] : [])].map((u) => <option key={u} value={u}>{u}</option>)}
+                          {[...QUOTE_UNITS, ...(it.unit && !QUOTE_UNITS.includes(it.unit) ? [it.unit] : [])].map((u) => <option key={u} value={u}>{u}</option>)}
                         </select>
                       </Field>
                       <div className="col-span-2 sm:col-span-1"><Field k="단가"><Won value={it.price} onChange={(v) => setItem(i, { price: v })} /></Field></div>
@@ -258,12 +281,26 @@ export default function QuoteEditor({ id }: { id?: string }) {
                 <button type="button" className={smallGhost} onClick={() => set({ discount: "" })}>할인 없음</button>
                 <button type="button" className={smallGhost} onClick={() => set({ discount: String(Math.round(t.sum * 0.1)) })}>10% 할인</button>
               </div>
-              <Toggle on={Boolean(q.roundDown)} onChange={(v) => set({ roundDown: v })} text="만 원 아래 버림" sub={q.roundDown ? `예: 1,234,500원 → 1,230,000원` : undefined} />
-              <Field k="부가세"><Pick labelText="부가세" value={q.vat === "incl" ? "incl" : "excl"} onChange={(k) => set({ vat: k })} items={[{ key: "excl", label: VAT_LABEL.excl }, { key: "incl", label: VAT_LABEL.incl }]} /></Field>
+              <Toggle on={Boolean(q.roundDown)} onChange={(v) => set({ roundDown: v })} text="만원 미만 절사" sub="버린 금액은 할인에 더해 적혀요" />
+              <div className="grid gap-1.5" role="radiogroup" aria-label="부가세">
+                <p className="text-[14px] font-semibold text-[#191f28]">부가세</p>
+                {Object.entries(QUOTE_VAT).map(([key, [l, h]]) => {
+                  const on = (q.vat || "excl") === key;
+                  return <button key={key} type="button" role="radio" aria-checked={on} onClick={() => set({ vat: key })}
+                    className={`rounded-xl px-3 py-2.5 text-left ring-1 ${on ? "bg-[#eef6f1] ring-[#23392f]" : "bg-white ring-[#e5e8eb]"}`}>
+                    <span className="block text-[14px] font-semibold text-[#191f28]">{on ? "● " : "○ "}{l}</span>
+                    <span className="block text-[12px] text-[#6b7684]">{h}</span>
+                  </button>;
+                })}
+              </div>
               <div className="mt-1 rounded-xl bg-[#f2f4f6] p-3">
-                <p className="text-[13px] font-semibold text-[#6b7684]">견적 금액 · {VAT_LABEL[q.vat === "incl" ? "incl" : "excl"]}</p>
+                <p className="text-[13px] font-semibold text-[#6b7684]">합계금액 · {t.label}</p>
                 <p className="text-[24px] font-bold tabular-nums text-[#191f28]">{won(t.total)}</p>
-                {q.vat !== "incl" && t.total > 0 && <p className="text-[13px] text-[#6b7684]">부가세 10% 더하면 {won(Math.round(t.total * 1.1))}</p>}
+                <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 text-[13px] text-[#6b7684]">
+                  {t.disc > 0 && <><dt>할인</dt><dd className="text-right tabular-nums">−{won(t.disc)}</dd></>}
+                  {(t.mode === "add" || t.mode === "incl") && <><dt>공급가액</dt><dd className="text-right tabular-nums">{won(t.supply)}</dd><dt>부가세</dt><dd className="text-right tabular-nums">{won(t.vat)}</dd></>}
+                  {t.mode === "excl" && t.ref > 0 && <><dt>부가세 포함 시(참고)</dt><dd className="text-right tabular-nums">{won(t.ref)}</dd></>}
+                </dl>
               </div>
             </div>
           </Card>
@@ -271,7 +308,8 @@ export default function QuoteEditor({ id }: { id?: string }) {
         </Slot>
         <Slot n={6}>
           <Card title="견적 조건">
-            <Field k="제목" wide hint={!q.title?.trim() ? `비워 두면 '${quoteAutoTitle(q)}'` : undefined}><Text value={q.title} onChange={(v) => set({ title: v })} placeholder={quoteAutoTitle(q)} max={80} /></Field>
+            <Field k="공사명" wide hint={!q.title?.trim() ? "비우면 견적서에 공사명 없이 나가요" : undefined}><Text value={q.title} onChange={(v) => set({ title: v, titleAuto: !v.trim() })} placeholder={quoteAutoTitle(q)} max={80} /></Field>
+            {!q.title?.trim() && <button type="button" className={`${smallGhost} sm:col-span-2`} onClick={() => set({ title: quoteAutoTitle(q), titleAuto: true })}>추천 공사명 넣기: {quoteAutoTitle(q)}</button>}
             <Field k="견적일"><Text type="date" value={q.date} onChange={(v) => set({ date: v })} /></Field>
             <Field k="유효 기간" hint="비우면 적지 않아요"><Num value={q.validDays === "0" ? "" : q.validDays} onChange={(v) => set({ validDays: v })} suffix="일" /></Field>
             <Field k="증빙" wide>
@@ -285,7 +323,7 @@ export default function QuoteEditor({ id }: { id?: string }) {
         </Slot>
       </>} />
 
-      <SaveBar left={won(t.total)} sub={id && dirty ? "저장하지 않은 변경이 있어요" : `${VAT_LABEL[q.vat === "incl" ? "incl" : "excl"]} · 항목 ${items.filter((x) => x.name).length}개`} onSave={() => void save()} saving={saving} disabled={!dirty && Boolean(id)} label={id ? "저장" : "견적서 만들기"} />
+      <SaveBar left={won(t.total)} sub={id && dirty ? "저장하지 않은 변경이 있어요" : `${t.label} · 항목 ${t.rows.length}개`} onSave={() => void save()} saving={saving} disabled={!dirty && Boolean(id)} label={id ? "저장" : "견적서 만들기"} />
 
       <Sheet open={picker} title="지난 견적서에서 고르기" onClose={() => setPicker(false)}>
         <div className="grid gap-3">

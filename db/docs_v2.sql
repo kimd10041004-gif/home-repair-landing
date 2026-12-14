@@ -24,18 +24,47 @@ begin
 exception when others then return 0;
 end $$;
 
--- 견적 합계: 항목 단가×수량 합 − 할인(금액, 또는 '10%'처럼 비율), '만 원 아래 버림'이면 만 원 단위로 버림
-create or replace function public._doc_quote_total(q jsonb) returns bigint
+-- 견적서 숫자 읽기(quote.js toInt·toQty와 같게): 정수는 숫자만 모아서, 수량은 숫자·점만 모아 앞에서부터 읽는다
+create or replace function public._doc_int(p text) returns numeric
+language sql immutable set search_path = public as $$
+  select coalesce(nullif(regexp_replace(coalesce(p, ''), '[^0-9]', '', 'g'), '')::numeric, 0)
+$$;
+create or replace function public._doc_qty(p text) returns numeric
+language sql immutable set search_path = public as $$
+  select coalesce(nullif(nullif(substring(regexp_replace(coalesce(p, ''), '[^0-9.]', '', 'g') from '^[0-9]*\.?[0-9]*'), ''), '.')::numeric, 0)
+$$;
+
+-- 견적 합계(quote.js compute와 같은 식):
+--   줄 금액 = 반올림(수량×단가), 이름도 금액도 없는 줄은 뺌
+--   할인 = 할인 칸의 숫자(합계보다 크면 합계까지), '만원 미만 절사'면 남는 만 원 미만을 할인에 더함
+--   부가세: excl(별도: 합계=공급가액) · add(10% 더해 청구) · incl(단가에 포함) · none(미적용)
+create or replace function public._doc_quote_calc(q jsonb) returns jsonb
 language plpgsql immutable set search_path = public as $$
-declare s numeric := 0; d numeric := 0; t numeric; it jsonb; dtx text := coalesce(q->>'discount', '');
+declare s numeric := 0; amt numeric; it jsonb; disc numeric; net numeric; r numeric; m text := coalesce(nullif(q->>'vat', ''), 'excl'); total numeric;
 begin
   for it in select * from jsonb_array_elements(case when jsonb_typeof(q->'items') = 'array' then q->'items' else '[]'::jsonb end) loop
-    s := s + public._doc_num(it->>'price') * public._doc_num(it->>'qty');
+    amt := round(public._doc_qty(it->>'qty') * public._doc_int(it->>'price'));
+    if trim(coalesce(it->>'name', '')) <> '' or amt <> 0 then s := s + amt; end if;
   end loop;
-  if dtx ~ '%' then d := round(s * public._doc_num(dtx) / 100); else d := public._doc_num(dtx); end if;
-  t := greatest(s - d, 0);
-  if coalesce((q->>'roundDown')::boolean, false) then t := floor(t / 10000) * 10000; end if;
-  return round(t)::bigint;
+  disc := least(public._doc_int(q->>'discount'), s); net := s - disc;
+  if coalesce((q->>'roundDown')::boolean, false) then r := mod(net, 10000); net := net - r; disc := disc + r; end if;
+  total := case when m = 'add' then net + round(net * 0.1) else net end;
+  return jsonb_build_object('sum', s, 'disc', disc, 'net', net, 'total', total, 'mode', m,
+    'label', case m when 'excl' then '부가세 별도' when 'add' then '부가세 포함' when 'incl' then '부가세 포함' when 'none' then '부가세 미적용' else '' end);
+end $$;
+create or replace function public._doc_quote_total(q jsonb) returns bigint
+language sql immutable set search_path = public as $$ select (public._doc_quote_calc(q)->>'total')::numeric::bigint $$;
+
+
+
+-- 36진수(소문자). JS Number.prototype.toString(36)과 같음(양의 정수)
+create or replace function public._doc_b36(n bigint) returns text
+language plpgsql immutable set search_path = public as $$
+declare d text := '0123456789abcdefghijklmnopqrstuvwxyz'; o text := '';
+begin
+  if n <= 0 then return '0'; end if;
+  while n > 0 loop o := substr(d, (n % 36)::int + 1, 1) || o; n := n / 36; end loop;
+  return o;
 end $$;
 
 -- 영문 소문자·숫자 n자리
@@ -125,8 +154,9 @@ begin
   -- 견적 번호: 원래 번호 그대로, 새 견적서는 DD-날짜-순번(계약서 앱과 같은 모양)
   vno := coalesce(nullif(oq->>'no', ''), nullif(old.data->>'no', ''));
   if vno is null then
+    -- quote.js nextNo: 같은 날 번호 중 가장 큰 것 + 1
     pre := 'DD-' || to_char(today, 'YYMMDD') || '-';
-    vno := pre || lpad((1 + (select count(*) from public.quotes where data->>'no' like pre || '%'))::text, 2, '0');
+    vno := pre || lpad((1 + coalesce((select max(substring(data->>'no' from '^' || pre || '([0-9]+)')::int) from public.quotes where data->>'no' like pre || '%'), 0))::text, 2, '0');
   end if;
   nq := (oq - 'approval') || p_quote || jsonb_build_object('id', qid, 'no', vno);
   if coalesce(nq->>'date', '') = '' then nq := nq || jsonb_build_object('date', to_char(today, 'YYYY-MM-DD')); end if;
@@ -137,7 +167,7 @@ begin
   d := coalesce(old.data, '{}'::jsonb) || jsonb_build_object(
     'id', qid, 'no', vno, 'title', coalesce(nq->>'title', ''), 'customer', coalesce(nq->>'customer', ''), 'site', coalesce(nq->>'site', ''),
     'siteType', coalesce(nq->>'siteType', ''), 'date', nq->>'date', 'total', public._doc_quote_total(nq),
-    'vatLabel', case when nq->>'vat' = 'incl' then '부가세 포함' else '부가세 별도' end,
+    'vatLabel', public._doc_quote_calc(nq)->>'label',
     'updatedAt', (extract(epoch from now()) * 1000)::bigint, 'device', 'admin', 'quote', nq)
     -- 쓴 사람(새 견적서만): '맡은 것만' 권한이 자기 견적서를 찾을 때
     || case when isnew then jsonb_build_object('by', a) else '{}'::jsonb end;
@@ -198,28 +228,23 @@ begin
   if not pii and p_data ? 'client' then p_data := jsonb_set(p_data, '{client}', (p_data->'client') - 'phone' - 'birth' - 'bizno'); end if;
   if cid is null then
     isnew := true;
-    cid := 'm' || public._doc_rand(12);
+    -- id: 계약서 앱 rid()처럼 시각(36진수) + 영문·숫자 5자
+    cid := public._doc_b36((extract(epoch from now()) * 1000)::bigint) || public._doc_rand(5);
     s := coalesce((select settings from public.owner where id = 1), '{}'::jsonb);
-    -- 계약 조건은 가장 최근 계약서에서(없으면 비워 두고 계약서 앱이 채움). 지체·지연은 사장님 설정 우선
-    select jsonb_strip_nulls(jsonb_build_object('cancel', x.data->'cancel', 'late', x.data->'late', 'delay', x.data->'delay', 'defectM', x.data->'defectM',
-             'confirmDays', x.data->'confirmDays', 'noticeDays', x.data->'noticeDays', 'tol', x.data->'tol'))
-      into terms from public.contracts x where jsonb_typeof(x.data->'cancel') = 'object' order by x.updated_at desc limit 1;
-    terms := coalesce(terms, '{}'::jsonb) || jsonb_strip_nulls(jsonb_build_object('late', s->'late', 'delay', s->'delay'));
-    -- 새 계약서 기본값: 운영 계약서와 같은 칸, 공급자는 사장님 설정
+    -- 새 계약서 기본값: 계약서 앱 newContract()와 같은 칸·같은 값(core.js). 사장님 설정이 없으면 DEF_S 값
     base := jsonb_build_object(
-      'id', cid, 'no', 'DD-' || to_char(today, 'YYMMDD') || '-' || public._doc_rand(4, true), 'tv', 3, 'status', 'draft',
-      'date', to_char(today, 'YYYY-MM-DD'), 'created', nowms, 'title', '',
-      'client', jsonb_build_object('kind', 'person', 'name', '', 'phone', '', 'birth', '', 'addr', '', 'bizname', '', 'bizno', ''),
-      'site', jsonb_build_object('addr', '', 'type', '', 'typeEtc', '', 'py', '', 'm2', '', 'year', ''),
-      'work', jsonb_build_object('name', '', 'start', '', 'end', '', 'tFrom', coalesce(s->>'tFrom', '09:00'), 'tTo', coalesce(s->>'tTo', '17:00')),
-      'items', '[]'::jsonb, 'vat', 'excl', 'discount', 0,
-      'pay', jsonb_build_object('dep', coalesce((s->>'dep')::numeric, 30), 'mid', 0, 'bal', 100 - coalesce((s->>'dep')::numeric, 30), 'balDays', 0, 'midWhen', ''),
-      'waste', 'incl', 'wasteNote', '', 'keep', '', 'special', '[]'::jsonb,
-      'check', jsonb_build_object('elev', false, 'keep', false, 'mgmt', false, 'util', false, 'wall', false, 'year', false, 'photo', false, 'waste', '', 'breaker', false, 'license', false),
-      'consents', '{}'::jsonb, 'sigs', jsonb_build_object('client', null, 'supplier', null), 'signer', '',
-      'staff', '[]'::jsonb, 'schedMemo', '', 'crewWage', '{}'::jsonb, 'payments', '[]'::jsonb,
-      'sup', jsonb_strip_nulls(jsonb_build_object('name', s->'name', 'brand', s->'brand', 'rep', s->'rep', 'bizno', s->'bizno', 'addr', s->'addr', 'phone', s->'phone',
-        'lic', s->'lic', 'ins', s->'ins', 'insCo', s->'insCo', 'insLimit', s->'insLimit', 'bank', s->'bank', 'acct', s->'acct', 'holder', s->'holder'))) || terms;
+      'id', cid, 'no', 'DD-' || to_char(today, 'YYMMDD') || '-' || public._doc_rand(4, true),
+      'title', '', 'created', nowms, 'updated', nowms, 'status', 'draft', 'date', to_char(today, 'YYYY-MM-DD'),
+      'client', jsonb_build_object('kind', 'person', 'name', '', 'birth', '', 'bizname', '', 'bizno', '', 'phone', '', 'addr', ''),
+      'site', jsonb_build_object('addr', '', 'type', '아파트', 'typeEtc', '', 'm2', '', 'py', '', 'year', ''),
+      'work', jsonb_build_object('name', '', 'start', '', 'end', '', 'tFrom', coalesce(nullif(s->>'tFrom', ''), '09:00'), 'tTo', coalesce(nullif(s->>'tTo', ''), '17:00')),
+      'items', '[]'::jsonb, 'keep', '', 'vat', 'excl', 'waste', 'sep', 'wasteNote', '', 'discount', 0,
+      'pay', jsonb_build_object('dep', coalesce(s->'dep', '30'::jsonb), 'mid', 0, 'bal', 100 - public._doc_num(coalesce(s->>'dep', '30')), 'midWhen', '', 'balDays', 0),
+      'late', coalesce(s->'late', '6'::jsonb), 'delay', coalesce(s->'delay', '0.5'::jsonb), 'cancel', jsonb_build_object('days', 3, 'before', 5, 'after', 10, 'refund', 7),
+      'confirmDays', 3, 'defectM', 1, 'noticeDays', 7, 'special', '["","",""]'::jsonb, 'tv', 3, 'tol', 5, 'kind', 'demo', 'plumb', jsonb_build_object('who', 'other', 'co', ''),
+      'check', jsonb_build_object('mgmt', false, 'elev', false, 'wall', false, 'year', false, 'photo', false, 'util', false, 'keep', false, 'waste', '', 'breaker', false, 'license', false),
+      'consents', jsonb_build_object('all', false, 'c3', false, 'c11', false, 'c15', false, 'c18', false, 'priv', false),
+      'sup', null, 'sigs', jsonb_build_object('client', null, 'supplier', null), 'signer', '', 'signedAt', null, 'hash', null, 'reqLink', '');
   else
     select * into cur from public.contracts where id = cid for update;
     if not found or not public._mine(w, cur.data) then return jsonb_build_object('error', 'NOT_FOUND'); end if;
@@ -227,6 +252,12 @@ begin
     if cur.status = 'signed' then return jsonb_build_object('error', 'SIGNED'); end if;
     base := cur.data;
   end if;
+  -- 견적서에서 만든 계약서면 그 견적서에 '계약서 만듦' 표시(quote.js처럼 quote.contractAt). quoteId 칸은 계약서에 남기지 않음
+  if isnew and coalesce(p_data->>'quoteId', '') ~ '^[A-Za-z0-9_-]{4,40}$' then
+    update public.quotes set data = jsonb_set(data, '{quote,contractAt}', to_jsonb(nowms)), updated_at = now()
+      where id = p_data->>'quoteId' and jsonb_typeof(data->'quote') = 'object';
+  end if;
+  p_data := p_data - 'quoteId';
   -- 손님 칸은 합쳐서(입력에 없는 칸은 원래 값)
   d := base || (p_data - 'client');
   if p_data ? 'client' then d := jsonb_set(d, '{client}', coalesce(base->'client', '{}'::jsonb) || (p_data->'client')); end if;
@@ -242,8 +273,104 @@ begin
   return jsonb_build_object('ok', true, 'id', cid, 'no', d->'no', 'voided', nvoid);
 end $$;
 
-revoke execute on function public._doc_num(text), public._doc_quote_total(jsonb), public._doc_rand(int, boolean), public._doc_qedit(text), public._doc_qown(text) from public, anon, authenticated;
+-- ─────────────────────────────────────────────────────────────────────────
+-- 서명 요청 보내기(계약서 앱 op.js sendRequest + op_create_request와 같은 순서·같은 모양)
+--   1) oa_doc_contract_reqprep: 요청 때 바뀌는 칸을 채운 계약 내용(공급자 sup = 사장님 설정 13칸, 동의 비움, 상태 request, reqAt)과 빠진 것 목록
+--   2) 서버(Next.js)가 그 내용으로 확인코드(hashOf)를 계산 — 손님 서명 화면이 같은 식으로 다시 계산해 맞춰 본다
+--   3) oa_doc_contract_request: 그사이 계약서가 안 바뀌었는지 보고, 계약서 저장 + 이전 대기 링크 취소 + 새 서명 링크(14일)
+-- 손님 서명·본인인증 화면(/s/)과 DB 서명 함수는 그대로 쓴다.
+-- ─────────────────────────────────────────────────────────────────────────
+create or replace function public._doc_supsnap() returns jsonb
+language sql stable security definer set search_path = public as $$
+  -- core.js: Object.fromEntries(SUPKEYS.map(x => [x, S[x]])), S = DEF_S + 사장님 설정
+  select jsonb_build_object('name', coalesce(s->'name', '"다다워크"'), 'brand', coalesce(s->'brand', '"다다철거"'), 'rep', coalesce(s->'rep', '""'), 'bizno', coalesce(s->'bizno', '""'),
+    'lic', coalesce(s->'lic', '""'), 'addr', coalesce(s->'addr', '""'), 'phone', coalesce(s->'phone', '""'), 'bank', coalesce(s->'bank', '""'), 'acct', coalesce(s->'acct', '""'),
+    'holder', coalesce(s->'holder', '""'), 'ins', coalesce(s->'ins', '"no"'), 'insCo', coalesce(s->'insCo', '""'), 'insLimit', coalesce(s->'insLimit', '""'))
+  from (select coalesce((select settings from public.owner where id = 1), '{}'::jsonb) s) x
+$$;
+
+-- 서명 요청 때 채우는 칸(이 칸들 말고는 계약 내용이 그대로여야 함)
+create or replace function public._doc_req_fill(d jsonb, p_reqat bigint) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select d || jsonb_build_object('sup', public._doc_supsnap(),
+    'consents', case when public._doc_jsnum(d->>'tv') >= 2 then '{"all":false,"c3":false,"c11":false,"c15":false,"c18":false,"priv":false}'::jsonb
+                     else '{"all":false,"c15":false,"c18":false,"priv":false}'::jsonb end,
+    'signer', '', 'status', 'request', 'reqLink', '', 'reqAt', p_reqat)
+$$;
+
+-- 계약서 앱 missing(c, true): 링크로 보낼 때 꼭 있어야 하는 것(철거 계약)
+create or replace function public._doc_req_missing(d jsonb) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare m jsonb := '[]'::jsonb; sp jsonb := public._doc_supsnap(); s jsonb := coalesce((select settings from public.owner where id = 1), '{}'::jsonb);
+  base numeric := 0; it jsonb; total numeric; pct numeric;
+begin
+  for it in select * from jsonb_array_elements(case when jsonb_typeof(d->'items') = 'array' then d->'items' else '[]'::jsonb end) loop
+    base := base + public._doc_jsnum(it->>'qty') * public._doc_jsnum(it->>'price'); end loop;
+  base := base - public._doc_jsnum(d->>'discount');
+  total := case when d->>'vat' = 'excl' then base + round(base * 0.1) else base end;
+  pct := public._doc_jsnum(d#>>'{pay,dep}') + public._doc_jsnum(d#>>'{pay,mid}') + public._doc_jsnum(d#>>'{pay,bal}');
+  if trim(coalesce(d#>>'{site,addr}', '')) = '' then m := m || '"현장 주소"'; end if;
+  if coalesce(d#>>'{work,start}', '') = '' or coalesce(d#>>'{work,end}', '') = '' then m := m || '"공사 기간"'; end if;
+  if not (total > 0) then m := m || '"공사 금액"'; end if;
+  if pct <> 100 then m := m || '"지급 비율 100%"'; end if;
+  if coalesce(sp->>'rep', '') = '' or coalesce(sp->>'bizno', '') = '' or coalesce(sp->>'addr', '') = '' then m := m || '"다다철거 정보(대표자·사업자번호·주소)"'; end if;
+  if total >= 15000000 and coalesce(sp->>'lic', '') = '' then m := m || '"건설업 등록번호(1,500만원 이상)"'; end if;
+  if jsonb_typeof(d#>'{sigs,supplier}') is distinct from 'array' and jsonb_typeof(s->'sig') is distinct from 'array' then m := m || '"수급인 서명(사장님 서명)"'; end if;
+  return m;
+end $$;
+
+create or replace function public.oa_doc_contract_reqprep(p_key text, p_actor text, p_id text) returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare a text := coalesce(p_actor, (select id from public.org_people where is_root)); w jsonb := public._doc_who(a); cur public.contracts; d jsonb;
+begin
+  if not public._pa_ok(p_key) then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  if coalesce(w->>'role', '') not in ('owner', 'manager') then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  select * into cur from public.contracts where id = p_id;
+  if not found or not public._mine(w, cur.data) then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  if cur.status = 'signed' then return jsonb_build_object('error', 'SIGNED'); end if;
+  if cur.status <> 'draft' then return jsonb_build_object('error', 'NOT_DRAFT'); end if;
+  if coalesce(cur.data->>'kind', 'demo') <> 'demo' then return jsonb_build_object('error', 'KIND'); end if;
+  d := public._doc_req_fill(cur.data, (extract(epoch from now()) * 1000)::bigint);
+  -- 서명 그림은 확인코드에 안 들어가서 돌려주지 않음(서버 밖으로도 안 나감)
+  return jsonb_build_object('ok', true, 'ver', public._ms(cur.updated_at), 'data', d - 'sigs', 'missing', public._doc_req_missing(cur.data));
+end $$;
+
+create or replace function public.oa_doc_contract_request(p_key text, p_actor text, p_id text, p_ver bigint, p_data jsonb, p_hash text) returns jsonb
+language plpgsql volatile security definer set search_path = public, extensions as $$
+declare a text := coalesce(p_actor, (select id from public.org_people where is_root)); w jsonb := public._doc_who(a); cur public.contracts;
+  s jsonb := coalesce((select settings from public.owner where id = 1), '{}'::jsonb); reqat bigint; exp jsonb; nd jsonb; snap jsonb; tok text; link text;
+  nowms bigint := (extract(epoch from now()) * 1000)::bigint; nvoid int := 0;
+begin
+  if not public._pa_ok(p_key) then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  if coalesce(w->>'role', '') not in ('owner', 'manager') then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  if jsonb_typeof(p_data) <> 'object' or coalesce(p_hash, '') !~ '^[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$' then return jsonb_build_object('error', 'BAD_INPUT'); end if;
+  select * into cur from public.contracts where id = p_id for update;
+  if not found or not public._mine(w, cur.data) then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  if cur.status = 'signed' then return jsonb_build_object('error', 'SIGNED'); end if;
+  if cur.status <> 'draft' or coalesce(cur.data->>'kind', 'demo') <> 'demo' then return jsonb_build_object('error', 'NOT_DRAFT'); end if;
+  if public._ms(cur.updated_at) is distinct from p_ver then return jsonb_build_object('error', 'CHANGED'); end if;
+  if jsonb_array_length(public._doc_req_missing(cur.data)) > 0 then return jsonb_build_object('error', 'MISSING', 'missing', public._doc_req_missing(cur.data)); end if;
+  reqat := (p_data->>'reqAt')::bigint;
+  if reqat is null or abs(nowms - reqat) > 600000 then return jsonb_build_object('error', 'CHANGED'); end if;
+  -- 확인코드를 계산한 내용이 지금 계약서 + 요청 칸과 똑같아야 함(사장님 설정이 그사이 바뀌어도 다시)
+  exp := public._doc_req_fill(cur.data, reqat) - 'sigs';
+  if exp is distinct from (p_data - 'sigs') then return jsonb_build_object('error', 'CHANGED'); end if;
+  nd := public._doc_req_fill(cur.data, reqat) || jsonb_build_object('hash', p_hash, 'updated', nowms,
+    'sigs', jsonb_build_object('client', null, 'supplier', case when jsonb_typeof(cur.data#>'{sigs,supplier}') = 'array' then cur.data#>'{sigs,supplier}' else s->'sig' end));
+  -- op_create_request와 같음: 손님에게 안 보낼 칸을 빼고 요청 기록, 이전 대기 링크 취소, 토큰 24자
+  snap := nd - 'payments' - 'staff' - 'sched' - 'schedMemo' - 'crewDays' - 'crewWage' - 'costs' - 'sub' - 'done' - 'reqLink';
+  update public.sign_requests set status = 'void' where contract_id = p_id and status = 'pending';
+  get diagnostics nvoid = row_count;
+  tok := translate(encode(extensions.gen_random_bytes(18), 'base64'), '+/', '-_');
+  insert into public.sign_requests(token, contract_id, snapshot, hash) values (tok, p_id, snap, p_hash);
+  link := 'https://sign.bandeutjipsuri.co.kr/s/?t=' || tok;
+  update public.contracts set data = nd || jsonb_build_object('reqLink', link), status = 'request', updated_at = now() where id = p_id;
+  perform public._org_log(a, 'dada', 'contract.request', 'contract', p_id, jsonb_build_object('no', nd->'no', 'hash', p_hash, 'voided', nvoid));
+  return jsonb_build_object('ok', true, 'link', link, 'hash', p_hash);
+end $$;
+
+revoke execute on function public._doc_num(text), public._doc_int(text), public._doc_qty(text), public._doc_quote_calc(jsonb), public._doc_quote_total(jsonb), public._doc_rand(int, boolean), public._doc_b36(bigint), public._doc_supsnap(), public._doc_req_fill(jsonb, bigint), public._doc_req_missing(jsonb), public._doc_qedit(text), public._doc_qown(text) from public, anon, authenticated;
 revoke execute on function public.oa_doc_meta(text, text), public.oa_doc_quote_save(text, text, text, jsonb), public.oa_doc_quote_approve(text, text, text, boolean),
-  public.oa_doc_contract_save(text, text, text, jsonb) from public;
+  public.oa_doc_contract_save(text, text, text, jsonb), public.oa_doc_contract_reqprep(text, text, text), public.oa_doc_contract_request(text, text, text, bigint, jsonb, text) from public;
 grant execute on function public.oa_doc_meta(text, text), public.oa_doc_quote_save(text, text, text, jsonb), public.oa_doc_quote_approve(text, text, text, boolean),
-  public.oa_doc_contract_save(text, text, text, jsonb) to anon, authenticated;
+  public.oa_doc_contract_save(text, text, text, jsonb), public.oa_doc_contract_reqprep(text, text, text), public.oa_doc_contract_request(text, text, text, bigint, jsonb, text) to anon, authenticated;

@@ -4,3 +4,5 @@ drop function if exists public.oa_doc_contract(text, text, text);
 drop function if exists public.oa_doc_list(text, text);
 drop function if exists public._doc_csum(jsonb, public.contracts);
 drop function if exists public._doc_who(text);
+drop function if exists public._doc_ctotal(jsonb);
+drop function if exists public._doc_jsnum(text);

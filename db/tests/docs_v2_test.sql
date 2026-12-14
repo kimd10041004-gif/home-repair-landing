@@ -38,8 +38,14 @@ do $$ declare r jsonb; d jsonb; begin
   assert d ->> 'vatLabel' = '부가세 별도' and d ->> 'device' = 'admin' and d ->> 'customer' = '시험손님', 'outer fields';
   assert d #> '{quote,approval}' is null, 'approval cannot be set by save';
   assert exists(select 1 from public.org_log where action = 'quote.add' and target_id = r ->> 'id'), 'logged';
-  -- 버림 끄면 그대로, 비율 할인
-  assert public._doc_quote_total('{"items":[{"price":"70000","qty":"23.6"}],"discount":"10%","roundDown":false}') = 1486800, 'pct discount';
+  -- quote.js compute와 같게: 할인은 숫자만 읽음('10%'는 10원), 합계보다 큰 할인은 합계까지, 줄마다 반올림, 부가세 방식
+  assert public._doc_quote_total('{"items":[{"price":"70000","qty":"23.6"}],"discount":"10%","roundDown":false}') = 1651990, 'discount digits only';
+  assert public._doc_quote_total('{"items":[{"price":"1000","qty":"2"}],"discount":"999999"}') = 0, 'discount capped at sum';
+  assert public._doc_quote_total('{"items":[{"price":"1000","qty":"0.3335"},{"price":"1000","qty":"0.3335"}]}') = 668, 'round each row';
+  assert public._doc_quote_total('{"items":[{"price":"100000","qty":"1"}],"vat":"add"}') = 110000, 'vat add';
+  assert public._doc_quote_total('{"items":[{"price":"100000","qty":"1"}],"vat":"incl"}') = 100000 and public._doc_quote_total('{"items":[{"price":"100000","qty":"1"}],"vat":"none"}') = 100000, 'vat incl none';
+  assert public._doc_quote_calc('{"vat":"add"}') ->> 'label' = '부가세 포함' and public._doc_quote_calc('{}') ->> 'label' = '부가세 별도' and public._doc_quote_calc('{"vat":"none"}') ->> 'label' = '부가세 미적용', 'labels';
+  assert public._doc_quote_total('{"items":[{"name":"","price":"","qty":""}]}') = 0, 'empty row';
   assert public._doc_quote_total('{"items":[{"price":"1,000","qty":"x"}],"discount":"abc"}') = 0, 'bad numbers read as 0';
   -- 10% 할인 뒤 만 원 아래 버림(가짜 숫자)
   assert public._doc_quote_total('{"items":[{"price":"1000000","qty":"3.5"}],"discount":"350000","roundDown":true}') = 3150000, 'discount then round';
@@ -105,12 +111,16 @@ do $$ declare r jsonb; d jsonb; begin
   select data into d from public.contracts where id = r ->> 'id';
   assert (select status from public.contracts where id = r ->> 'id') = 'draft' and d ->> 'status' = 'draft', 'draft';
   assert d ->> 'no' ~ '^DD-[0-9]{6}-[A-Z0-9]{4}$' and (d ->> 'tv')::int = 3, 'no/tv';
-  assert d #>> '{sup,name}' = '다다철거' and d #>> '{sup,acct}' = '111', 'supplier from settings';
+  -- 계약서 앱 newContract()와 같은 기본값: 공급자는 서명 요청 때 정함(sup null), 조건은 고정 기본값, 지급·지연은 사장님 설정
+  assert d -> 'sup' = 'null'::jsonb, 'supplier decided at sign request (newContract sup:null)';
   assert d #> '{sigs,client}' = 'null'::jsonb and coalesce(d ->> 'hash', '') = '' and d ->> 'signedAt' is null, 'no fake signature';
-  assert (d #>> '{pay,dep}')::numeric = 40 and (d #>> '{pay,bal}')::numeric = 60 and (d ->> 'late')::numeric = 7, 'default pay/late from settings';
-  assert d -> 'cancel' = '{"days":9,"after":8}'::jsonb and (d ->> 'tol')::int = 4, 'terms copied from latest contract';
-  assert d #>> '{work,tFrom}' = '09:00' and d #>> '{check,elev}' = 'false', 'defaults 2';
-  assert d #>> '{costs,0,label}' = '폐기물' and d ->> 'quoteId' = 'qX', 'owner sets costs; extra keys kept';
+  assert (d #>> '{pay,dep}')::numeric = 40 and (d #>> '{pay,bal}')::numeric = 60 and (d ->> 'late')::numeric = 7 and (d ->> 'delay')::numeric = 0.3, 'default pay/late/delay from settings';
+  assert d -> 'cancel' = '{"days":3,"before":5,"after":10,"refund":7}'::jsonb and (d ->> 'tol')::int = 5 and (d ->> 'confirmDays')::int = 3
+     and (d ->> 'defectM')::int = 1 and (d ->> 'noticeDays')::int = 7, 'newContract fixed terms';
+  assert d #>> '{work,tFrom}' = '09:00' and d #>> '{check,elev}' = 'false' and d ->> 'waste' = 'sep' and d ->> 'kind' = 'demo' and d #>> '{site,type}' = '아파트'
+     and d -> 'special' = '["","",""]'::jsonb and d #>> '{plumb,who}' = 'other' and d #>> '{consents,c18}' = 'false', 'newContract defaults';
+  assert d ->> 'id' ~ '^[0-9a-z]{13,}$', 'id like rid()';
+  assert d #>> '{costs,0,label}' = '폐기물' and not (d ? 'quoteId'), 'owner sets costs; quoteId not stored';
   assert exists(select 1 from public.org_log where action = 'contract.add' and target_id = r ->> 'id'), 'logged';
   -- 실장: 원가 못 바꿈(원래 값 남음)
   r := public.oa_doc_contract_save(pg_temp.k(), pg_temp.id('kim2'), pg_temp.id('c1'), '{"title":"실장이 고침","costs":[]}');
@@ -152,4 +162,41 @@ do $$ declare r jsonb; t text; begin
   r := public.oa_doc_meta(pg_temp.k(), pg_temp.id('kim2'));
   assert r ->> 'canEditQuote' = 'true' and r ->> 'canEditContract' = 'true' and r ->> 'canApprove' = 'false' and r ->> 'hasSig' = 'false', 'manager meta';
   raise notice 'PASS 6 쓰기 화면 정보';
+end $$;
+
+-- 7. 서명 요청(계약서 앱 sendRequest·op_create_request와 같은 모양): 빠진 것 안내, 그사이 바뀌면 다시, 요청 칸만 채워 저장·링크 만들기
+do $$ declare r jsonb; p jsonb; d jsonb; c text; sr record; begin
+  update public.owner set settings = settings || '{"addr":"시험시 시험구","sig":[[9,9]]}' where id = 1;
+  r := public.oa_doc_contract_save(pg_temp.k(), null, '', '{"client":{"name":"요청손님","phone":"010-0000-1234"},"site":{"addr":"시험구 3"},"items":[{"name":"철거","qty":"2","price":100000}],"costs":[{"label":"원가","amount":1}],"payments":[{"kind":"dep","amount":1}]}');
+  c := r ->> 'id';
+  p := public.oa_doc_contract_reqprep(pg_temp.k(), null, c);
+  assert p ->> 'ok' = 'true' and p -> 'missing' = '["공사 기간"]'::jsonb, 'missing period ' || p::text;
+  assert not (p -> 'data' ? 'sigs') and p #>> '{data,status}' = 'request' and p #>> '{data,sup,addr}' = '시험시 시험구' and p #>> '{data,consents,c3}' = 'false', 'prepared fields';
+  assert public.oa_doc_contract_request(pg_temp.k(), null, c, (p ->> 'ver')::bigint, p -> 'data', 'AAAA-BBBB-CCCC') ->> 'error' = 'MISSING', 'missing blocks';
+  perform public.oa_doc_contract_save(pg_temp.k(), null, c, '{"work":{"start":"2026-12-20","end":"2026-12-21"}}');
+  p := public.oa_doc_contract_reqprep(pg_temp.k(), null, c);
+  assert p -> 'missing' = '[]'::jsonb, 'nothing missing ' || p::text;
+  assert public.oa_doc_contract_reqprep(pg_temp.k(), pg_temp.id('lee2'), c) ->> 'error' = 'FORBIDDEN', 'leader cannot';
+  assert public.oa_doc_contract_request(pg_temp.k(), null, c, (p ->> 'ver')::bigint - 1, p -> 'data', 'AAAA-BBBB-CCCC') ->> 'error' = 'CHANGED', 'stale version';
+  assert public.oa_doc_contract_request(pg_temp.k(), null, c, (p ->> 'ver')::bigint, jsonb_set(p -> 'data', '{items,0,price}', '1'), 'AAAA-BBBB-CCCC') ->> 'error' = 'CHANGED', 'tampered content';
+  assert public.oa_doc_contract_request(pg_temp.k(), null, c, (p ->> 'ver')::bigint, p -> 'data', 'bad') ->> 'error' = 'BAD_INPUT', 'bad hash';
+  insert into public.sign_requests(token, contract_id, status, snapshot, hash) values ('OLDPENDING00000000000000', c, 'pending', '{}', 'AAAA-AAAA-AAAA');
+  r := public.oa_doc_contract_request(pg_temp.k(), pg_temp.id('kim2'), c, (p ->> 'ver')::bigint, p -> 'data', '1234-ABCD-5678');
+  assert r ->> 'ok' = 'true' and r ->> 'link' ~ '^https://sign\.bandeutjipsuri\.co\.kr/s/\?t=[A-Za-z0-9_-]{24}$', 'request ' || r::text;
+  select * into sr from public.sign_requests where contract_id = c and status = 'pending';
+  assert sr.hash = '1234-ABCD-5678' and sr.snapshot ->> 'hash' = '1234-ABCD-5678' and not (sr.snapshot ? 'costs') and not (sr.snapshot ? 'payments') and not (sr.snapshot ? 'reqLink'), 'snapshot like op_create_request';
+  assert sr.snapshot #> '{sigs,supplier}' = '[[9,9]]'::jsonb and sr.snapshot #> '{sigs,client}' = 'null'::jsonb and sr.expires_at > now() + interval '13 days', 'owner signature, 14 days';
+  assert (select status from public.sign_requests where token = 'OLDPENDING00000000000000') = 'void', 'old link voided';
+  select data into d from public.contracts where id = c;
+  assert (select status from public.contracts where id = c) = 'request' and d ->> 'status' = 'request' and d ->> 'reqLink' = r ->> 'link' and d ->> 'hash' = '1234-ABCD-5678', 'contract saved as request';
+  assert (d - 'sigs' - 'hash' - 'updated' - 'reqLink') = ((p -> 'data') - 'reqLink' - 'hash' - 'updated'), 'saved content = hashed content';
+  assert public.oa_doc_contract_reqprep(pg_temp.k(), null, c) ->> 'error' = 'NOT_DRAFT', 'already requested';
+  -- 고치면(계약서 앱 '요청 취소하고 고치기'처럼) 작성 중으로, 링크 취소
+  r := public.oa_doc_contract_save(pg_temp.k(), null, c, '{"keep":"에어컨"}');
+  assert r ->> 'voided' = '1' and (select status from public.contracts where id = c) = 'draft', 'edit cancels request';
+  -- 견적서에서 만든 계약서는 그 견적서에 '계약서 만듦'
+  r := public.oa_doc_contract_save(pg_temp.k(), null, '', jsonb_build_object('quoteId', pg_temp.id('q1'), 'quoteNo', 'Q-1'));
+  assert (select data #>> '{quote,contractAt}' from public.quotes where id = pg_temp.id('q1')) is not null, 'quote marked contractAt';
+  assert (select data ->> 'quoteNo' from public.contracts where id = r ->> 'id') = 'Q-1', 'quoteNo kept like fromQuote';
+  raise notice 'PASS 7 서명 요청';
 end $$;

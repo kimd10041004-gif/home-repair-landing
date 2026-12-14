@@ -101,7 +101,9 @@ export default function QuoteView({ id }: { id: string }) {
             <div className="grid gap-1 rounded-2xl bg-white p-5 shadow-[0_1px_3px_rgba(17,24,39,0.05)]">
               <p className="text-[13px] font-semibold text-[#8b95a1]">견적 금액{vat ? ` · ${vat}` : ""}</p>
               <p className="text-[28px] font-bold leading-tight tabular-nums text-[#191f28]">{won(d.total) || "금액 없음"}</p>
-              <p className="text-[13px] text-[#8b95a1]">항목 합 {won(calc.sum)}{calc.discount ? ` − 할인 ${won(calc.discount)}` : ""}{q.roundDown ? " · 만 원 아래 버림" : ""}</p>
+              <p className="text-[13px] text-[#8b95a1]">항목 합 {won(calc.sum)}{calc.disc ? ` − 할인 ${won(calc.disc)}` : ""}{q.roundDown ? " (만원 미만 절사 포함)" : ""}</p>
+              {(calc.mode === "add" || calc.mode === "incl") && <p className="text-[13px] text-[#8b95a1]">공급가액 {won(calc.supply)} · 부가세 {won(calc.vat)}</p>}
+              {calc.mode === "excl" && calc.ref > 0 && <p className="text-[13px] text-[#8b95a1]">부가세 포함 시(참고) {won(calc.ref)}</p>}
               {calc.total !== d.total && <p className="text-[13px] font-semibold text-[#a35c00]">항목으로 다시 계산하면 {won(calc.total)}이에요. 저장된 금액과 달라요.</p>}
             </div>
             <NextCard tone={approved ? "done" : "wait"} title={approved ? "대표 승인됨" : undefined}

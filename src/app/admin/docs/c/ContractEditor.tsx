@@ -1,19 +1,30 @@
 "use client";
 
 // 계약서 쓰기·고치기(작성 중 계약서만). 계약서 앱과 같은 표(contracts)에 같은 모양으로 저장한다(db/docs_v2.sql oa_doc_contract_save).
+// 칸·이름·계산은 계약서 앱 입력 화면(op.js s1·s2)과 같다: 항목은 수량 × 단가, 부가세 별도·포함·미적용, 대금 비율, 계약 조건, 특약, 착공 전 현장 확인표.
 // - 서명 끝난 계약서는 고치지 않는다(바뀐 내용은 계약서 앱의 변경 계약으로).
-// - 서명 요청은 계약서 앱에서 보낸다: 손님 서명 화면이 계약서 내용을 검사하는 코드가 계약서 앱 본체에 있어서.
-// - 계약 조건 숫자(취소·지체·하자 등)·공급자·원가는 여기서 바꾸지 않고 기본값·원래 값 그대로 둔다.
+// - 설비 계약서(kind plumb)는 업체 정보·하도급 칸이 있어 계약서 앱에서 고친다.
+// - 공급자(다다철거 정보)는 서명 요청 때 사장님 설정에서 채운다(계약서 앱과 같음).
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CHECK_LABEL, CLIENT_KIND, CONTRACT_SITE_TYPES, VAT_LABEL, WASTE, contractFromQuote, contractSum, num, won, type ContractData, type ContractDetail, type ContractItem, type DocMeta, type QuoteDetail } from "@/lib/docsShared";
+import { CHECK_ITEMS, CLIENT_KIND, CONTRACT_SITE_TYPES, CONTRACT_VAT, ITEM_WASTE, PAY_PRESETS, QUOTE_UNITS, VAT_LABEL, WASTE, contractCalc, contractFromQuote, num, payPresetLabel, won, type ContractData, type ContractDetail, type ContractItem, type DocMeta, type QuoteDetail } from "@/lib/docsShared";
 import { ask, DetailLayout, ghostOnWhite, Slot, Icon, Notice, Page, PageHead, Sheet, Skeleton, smallGhost, toast } from "../../ds";
 import { Area, Card, Field, Num, Pick, SaveBar, Text, Toggle, useBase, useLeaveGuard, withAs, Won, linkLeadDoc } from "../form";
 
-type Editable = Pick<ContractData, "title" | "client" | "site" | "work" | "items" | "vat" | "discount" | "pay" | "waste" | "wasteNote" | "keep" | "special" | "check" | "staff" | "schedMemo"> & { quoteId?: string };
-const KEYS: (keyof Editable)[] = ["title", "client", "site", "work", "items", "vat", "discount", "pay", "waste", "wasteNote", "keep", "special", "check", "staff", "schedMemo", "quoteId"];
-const pick = (d: ContractData & { quoteId?: string }): Editable => Object.fromEntries(KEYS.filter((k) => k in d).map((k) => [k, (d as Record<string, unknown>)[k]])) as Editable;
-const UNITS = ["식", "평", "m2", "m", "EA", "set", "대", "개"];
+type Editable = Pick<ContractData, "title" | "date" | "client" | "site" | "work" | "items" | "vat" | "discount" | "pay" | "waste" | "wasteNote" | "keep" | "special" | "check" | "staff" | "schedMemo"
+  | "late" | "delay" | "cancel" | "confirmDays" | "defectM" | "noticeDays" | "tol"> & { quoteId?: string; quoteNo?: string };
+const KEYS: (keyof Editable)[] = ["title", "date", "client", "site", "work", "items", "vat", "discount", "pay", "waste", "wasteNote", "keep", "special", "check", "staff", "schedMemo",
+  "late", "delay", "cancel", "confirmDays", "defectM", "noticeDays", "tol", "quoteId", "quoteNo"];
+const pick = (d: ContractData & { quoteId?: string; quoteNo?: string }): Editable => Object.fromEntries(KEYS.filter((k) => k in d).map((k) => [k, (d as Record<string, unknown>)[k]])) as Editable;
+/** 계약서 앱 missing(c, true) 중 화면에서 볼 수 있는 것(공급자·사장님 서명은 서버가 봄) */
+function missingOf(c: Editable): string[] {
+  const k = contractCalc(c as ContractData), m: string[] = [];
+  if (!c.site?.addr?.trim()) m.push("현장 주소");
+  if (!c.work?.start || !c.work?.end) m.push("공사 기간");
+  if (!(k.total > 0)) m.push("공사 금액");
+  if (k.pct !== 100) m.push("지급 비율 100%");
+  return m;
+}
 
 export default function ContractEditor({ id }: { id?: string }) {
   const router = useRouter();
@@ -25,13 +36,14 @@ export default function ContractEditor({ id }: { id?: string }) {
   const lq = lead ? `lead=${lead}` : "";
   const [meta, setMeta] = useState<DocMeta | null>(null);
   const [c, setC] = useState<Editable | null>(null);
-  const [full, setFull] = useState<ContractData | null>(null);
+  const [, setFull] = useState<ContractData | null>(null);
   const [orig, setOrig] = useState("");
   const [status, setStatus] = useState("draft");
   const [hasReq, setHasReq] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [presets, setPresets] = useState(false);
+  const [kind, setKind] = useState("demo");
 
   useEffect(() => {
     let m: DocMeta | null = null;
@@ -39,12 +51,14 @@ export default function ContractEditor({ id }: { id?: string }) {
     fetch("/api/admin/docs/meta", { cache: "no-store" }).then((r) => r.json()).then((x: DocMeta) => { m = x; setMeta(x); })
       .catch(() => undefined)
       .finally(() => {
+        // 계약서 앱 newContract()와 같은 처음 값(조건 숫자는 저장할 때 서버가 같은 값으로 채움)
         const dep = m?.defaults.dep ?? 30;
         const blank: Editable = {
-          title: "", client: { kind: "person", name: "", phone: "", birth: "", addr: "", bizname: "", bizno: "" },
-          site: { addr: "", type: "", typeEtc: "", py: "", m2: "", year: "" }, work: { name: "", start: "", end: "", tFrom: m?.defaults.tFrom ?? "09:00", tTo: m?.defaults.tTo ?? "17:00" },
-          items: [{ name: "", desc: "", qty: "1", unit: "식", price: 0, waste: "" }], vat: "excl", discount: 0, pay: { dep, mid: 0, bal: 100 - dep, balDays: 0, midWhen: "" },
-          waste: "incl", wasteNote: "", keep: "", special: [], staff: [], schedMemo: "",
+          title: "", client: { kind: "person", name: "", birth: "", bizname: "", bizno: "", phone: "", addr: "" },
+          site: { addr: "", type: "아파트", typeEtc: "", m2: "", py: "", year: "" }, work: { name: "", start: "", end: "", tFrom: m?.defaults.tFrom ?? "09:00", tTo: m?.defaults.tTo ?? "17:00" },
+          items: [], keep: "", vat: "excl", waste: "sep", wasteNote: "", discount: 0, pay: { dep, mid: 0, bal: 100 - dep, midWhen: "", balDays: 0 },
+          late: m?.defaults.late ?? 6, delay: m?.defaults.delay ?? 0.5, cancel: { days: 3, before: 5, after: 10, refund: 7 }, confirmDays: 3, defectM: 1, noticeDays: 7, tol: 5,
+          special: ["", "", ""], check: { mgmt: false, elev: false, wall: false, year: false, photo: false, util: false, keep: false, waste: "", breaker: false, license: false },
         };
         if (id) {
           fetch(`/api/admin/docs/c/${id}`, { cache: "no-store" })
@@ -53,6 +67,7 @@ export default function ContractEditor({ id }: { id?: string }) {
               if (!ok || !body) { setErr(body?.error ?? "계약서를 불러오지 못했어요."); return; }
               const r = body as ContractDetail;
               setStatus(r.status);
+              setKind(r.data.kind ?? "demo");
               setHasReq(r.requests.some((x) => x.status === "pending"));
               start({ ...blank, ...pick(r.data) }, r.data);
             })
@@ -64,6 +79,7 @@ export default function ContractEditor({ id }: { id?: string }) {
               if (!ok || !body) { setErr(body?.error ?? "견적서를 불러오지 못했어요."); return; }
               const fq = contractFromQuote(fromQuote, (body as QuoteDetail).data);
               start({ ...blank, ...pick(fq), client: { ...blank.client, ...fq.client }, site: { ...blank.site, ...fq.site }, work: { ...blank.work, ...fq.work }, pay: fq.pay ? { ...blank.pay, ...fq.pay } : blank.pay }, null);
+              toast(`견적서 ${fq.quoteNo} 내용으로 채웠어요. 공사 기간·고객 정보를 확인하세요.`, "neutral");
             })
             .catch(() => setErr("견적서를 불러오지 못했어요."));
         } else start(blank, null);
@@ -72,13 +88,15 @@ export default function ContractEditor({ id }: { id?: string }) {
 
   const dirty = c !== null && JSON.stringify(c) !== orig;
   useLeaveGuard(dirty && Boolean(id));
-  const amount = useMemo(() => (c ? contractSum(c as ContractData) : 0), [c]);
+  const k = useMemo(() => contractCalc((c ?? {}) as ContractData), [c]);
+  const amount = k.total;
   const back = id ? { href: withAs(`/admin/docs/c/${id}${lq ? `?${lq}` : ""}`), label: "계약서" } : fromQuote ? { href: withAs(`/admin/docs/q/${fromQuote}${lq ? `?${lq}` : ""}`), label: "견적서" } : lead ? { href: withAs(`/admin/leads/${lead}`), label: "상담" } : { href: withAs("/admin/docs"), label: "계약·견적" };
   const head = <PageHead section="contract" back={back} title={id ? "계약서 고치기" : "새 계약서"} sub={fromQuote ? "견적서 내용으로 채웠어요. 확인하고 고쳐 주세요." : undefined} />;
 
   if (err) return <Page>{head}<Notice tone="danger">{err}</Notice></Page>;
   if (!c) return <Page>{head}<Skeleton rows={6} /></Page>;
   if (meta && !meta.canEditContract) return <Page>{head}<Notice tone="warn">계약서를 쓰고 고칠 권한이 없어요. 사장님이나 실장이 할 수 있어요.</Notice></Page>;
+  if (kind === "plumb") return <Page>{head}<Notice tone="warn">설비 계약서는 업체 정보·하도급 칸이 있어 계약서 앱에서 고쳐요.</Notice></Page>;
   if (status === "signed") return <Page>{head}<Notice tone="warn">서명이 끝난 계약서는 여기서 고치지 않아요. 바뀐 내용은 계약서 앱의 변경 계약으로 손님 서명을 받아요.</Notice></Page>;
 
   const set = (p: Partial<Editable>) => setC((x) => (x ? { ...x, ...p } : x));
@@ -93,6 +111,10 @@ export default function ContractEditor({ id }: { id?: string }) {
   const staff = c.staff ?? [];
   const special = c.special ?? [];
   const typeKnown = !c.site?.type || CONTRACT_SITE_TYPES.includes(c.site.type);
+  const cancel = c.cancel ?? {};
+  const miss = missingOf(c);
+  // 계약서 앱 preset: 평 단위면 현장 평수를 수량으로
+  const addItem = (p: { name?: string; desc?: string; unit?: string; price?: number; waste?: string }) => set({ items: [...items, { name: p.name ?? "", desc: p.desc ?? "", unit: p.unit ?? "식", price: num(p.price), waste: p.waste ?? "", qty: p.unit === "평" && c.site?.py ? String(c.site.py) : "1" }] });
 
   async function removeItem(i: number) {
     const it = items[i];
@@ -102,20 +124,10 @@ export default function ContractEditor({ id }: { id?: string }) {
 
   async function save() {
     if (!c) return;
-    const problems: string[] = [];
-    if (!(client.name?.trim() || client.bizname?.trim())) problems.push(biz ? "상호" : "손님 이름");
-    if (!c.site?.addr?.trim()) problems.push("현장 주소");
-    if (!items.some((it) => it.name?.trim())) problems.push("작업 항목 하나 이상");
-    if (problems.length) { toast(`${problems.join(", ")}을 적어 주세요.`, "danger"); return; }
-    if (pctSum !== 100) { toast(`계약금·중도금·잔금 비율 합이 ${pctSum}%예요. 100%로 맞춰 주세요.`, "danger"); return; }
     if (c.work?.start && c.work?.end && c.work.end < c.work.start) { toast("공사 끝날이 시작일보다 빨라요.", "danger"); return; }
-    if (hasReq && !(await ask({ title: "보낸 서명 링크가 취소돼요", text: "손님께 보낸 서명 링크는 지금 내용과 달라져서 쓸 수 없게 돼요. 저장한 뒤 계약서 앱에서 서명 요청을 다시 보내 주세요.", ok: "저장", danger: true }))) return;
-    const body: Editable = {
-      ...c,
-      title: c.title?.trim() || [c.site?.addr?.trim(), c.work?.name?.trim() || "철거 공사"].filter(Boolean).join(" "),
-      items: items.filter((it) => it.name?.trim() || it.price),
-      special: special.map((s) => s.trim()).filter(Boolean),
-    };
+    if (hasReq && !(await ask({ title: "보낸 서명 링크가 취소돼요", text: "손님께 보낸 서명 링크는 지금 내용과 달라져서 쓸 수 없게 돼요. 저장한 뒤 서명 요청 링크를 다시 만들어 보내 주세요.", ok: "저장", danger: true }))) return;
+    // 작성 중 계약서는 비어 있는 칸이 있어도 저장돼요(계약서 앱과 같음). 빈 항목 줄만 뺌
+    const body: Editable = { ...c, items: items.filter((it) => it.name?.trim() || num(it.price) || it.desc?.trim()) };
     if (!pii && body.client) { const { phone: _p, birth: _b, bizno: _z, ...rest } = body.client; void _p; void _b; void _z; body.client = rest; }
     setSaving(true);
     try {
@@ -132,151 +144,176 @@ export default function ContractEditor({ id }: { id?: string }) {
   return (
     <Page wide>
       {head}
-      {hasReq && <Notice tone="warn">손님께 서명 링크를 보낸 계약서예요. 고쳐서 저장하면 그 링크는 취소되고, 계약서 앱에서 다시 보내야 해요.</Notice>}
+      {hasReq && <Notice tone="warn">손님께 서명 링크를 보낸 계약서예요. 고쳐서 저장하면 그 링크는 취소되고, 서명 요청을 다시 보내야 해요(계약서 앱 &lsquo;요청 취소하고 고치기&rsquo;와 같아요).</Notice>}
+      {miss.length > 0 && <Notice>서명 요청 보내기 전에 채울 것: {miss.join(", ")}. 작성 중에는 비어 있어도 저장돼요.</Notice>}
 
       <DetailLayout main={<>
         <Slot n={1}>
-          <Card title="손님(도급인)" note={pii ? "생년월일·이름이 비어 있으면 손님이 본인인증할 때 인증한 정보로 채워져요." : "손님 연락처 권한이 없어 전화·생년월일·사업자번호는 보이지 않고, 저장해도 바뀌지 않아요."}>
-            <Field k="구분" wide><Pick labelText="손님 구분" value={biz ? "biz" : "person"} onChange={(k) => set({ client: { ...client, kind: k } })} items={[{ key: "person", label: CLIENT_KIND.person }, { key: "biz", label: CLIENT_KIND.biz }]} /></Field>
-            {biz && <Field k="상호"><Text value={client.bizname} onChange={(v) => set({ client: { ...client, bizname: v } })} max={60} /></Field>}
-            <Field k={biz ? "대표 이름" : "이름"}><Text value={client.name} onChange={(v) => set({ client: { ...client, name: v } })} max={40} /></Field>
-            {pii && <Field k="전화"><Text value={client.phone} onChange={(v) => set({ client: { ...client, phone: v } })} type="tel" inputMode="tel" placeholder="010-0000-0000" max={20} /></Field>}
-            {pii && !biz && <Field k="생년월일" hint="비워 두면 본인인증한 생년월일로 채워져요"><Text value={client.birth} onChange={(v) => set({ client: { ...client, birth: v } })} inputMode="numeric" placeholder="예: 1980-01-01" max={10} /></Field>}
-            {pii && biz && <Field k="사업자번호"><Text value={client.bizno} onChange={(v) => set({ client: { ...client, bizno: v } })} inputMode="numeric" placeholder="000-00-00000" max={20} /></Field>}
-            <Field k="손님 주소" wide hint="현장과 같으면 비워 두세요"><Text value={client.addr} onChange={(v) => set({ client: { ...client, addr: v } })} max={120} /></Field>
+          <Card title="고객" note={pii ? undefined : "손님 연락처 권한이 없어 연락처·생년월일·사업자번호는 보이지 않고, 저장해도 바뀌지 않아요."}>
+            <Field k="구분" wide><Pick labelText="고객 구분" value={biz ? "biz" : "person"} onChange={(kk) => set({ client: { ...client, kind: kk } })} items={[{ key: "person", label: CLIENT_KIND.person }, { key: "biz", label: CLIENT_KIND.biz }]} /></Field>
+            {biz && <Field k="상호" wide><Text value={client.bizname} onChange={(v) => set({ client: { ...client, bizname: v } })} max={60} /></Field>}
+            <Field k={biz ? "대표자" : "이름"}><Text value={client.name} onChange={(v) => set({ client: { ...client, name: v } })} max={40} /></Field>
+            {pii && <Field k="연락처"><Text value={client.phone} onChange={(v) => set({ client: { ...client, phone: v } })} type="tel" inputMode="tel" placeholder="010-0000-0000" max={20} /></Field>}
+            {pii && biz && <Field k="사업자등록번호" wide><Text value={client.bizno} onChange={(v) => set({ client: { ...client, bizno: v } })} inputMode="numeric" placeholder="000-00-00000" max={20} /></Field>}
+            {pii && !biz && <Field k="생년월일 (선택)" hint="주민등록번호는 받지 않습니다"><Text value={client.birth} onChange={(v) => set({ client: { ...client, birth: v } })} inputMode="numeric" placeholder="1980-01-01" max={10} /></Field>}
+            <Field k="고객 주소 (선택)" wide hint="현장과 같으면 비워 두세요"><Text value={client.addr} onChange={(v) => set({ client: { ...client, addr: v } })} max={120} /></Field>
           </Card>
 
           <Card title="현장">
-            <Field k="주소" wide><Text value={c.site?.addr} onChange={(v) => set({ site: { ...c.site, addr: v } })} placeholder="예: 화성시 동탄 ○○아파트 101동 1203호" max={120} /></Field>
-            <Field k="유형" wide>
-              <Pick labelText="현장 유형" value={typeKnown ? c.site?.type ?? "" : "기타"} onChange={(k) => set({ site: { ...c.site, type: k } })} items={CONTRACT_SITE_TYPES.map((t) => ({ key: t, label: t }))} />
+            <Field k="주소" wide><Text value={c.site?.addr} onChange={(v) => set({ site: { ...c.site, addr: v } })} placeholder="동·호수까지" max={120} /></Field>
+            <Field k="건물 유형" wide>
+              <Pick labelText="건물 유형" value={typeKnown ? c.site?.type ?? "" : "기타"} onChange={(kk) => set({ site: { ...c.site, type: kk } })} items={CONTRACT_SITE_TYPES.map((t) => ({ key: t, label: t }))} />
             </Field>
-            {(c.site?.type === "기타" || !typeKnown) && <Field k="유형 직접 적기" wide><Text value={typeKnown ? c.site?.typeEtc : c.site?.type} onChange={(v) => set({ site: { ...c.site, type: "기타", typeEtc: v } })} max={40} /></Field>}
-            <Field k="면적(평)"><Num value={c.site?.py} onChange={(v) => set({ site: { ...c.site, py: v } })} suffix="평" /></Field>
-            <Field k="면적(㎡)"><Num value={c.site?.m2} onChange={(v) => set({ site: { ...c.site, m2: v } })} suffix="㎡" /></Field>
-            <Field k="준공 연도"><Num value={c.site?.year} onChange={(v) => set({ site: { ...c.site, year: v } })} placeholder="예: 1998" /></Field>
+            {(c.site?.type === "기타" || !typeKnown) && <Field k="기타 유형" wide><Text value={typeKnown ? c.site?.typeEtc : c.site?.type} onChange={(v) => set({ site: { ...c.site, type: "기타", typeEtc: v } })} max={40} /></Field>}
+            <Field k="평"><Num value={c.site?.py} onChange={(v) => set({ site: { ...c.site, py: v } })} /></Field>
+            <Field k="전용 ㎡"><Num value={c.site?.m2} onChange={(v) => set({ site: { ...c.site, m2: v } })} /></Field>
+            <Field k="준공 연도" hint={num(c.site?.year) && num(c.site?.year) <= 2008 ? "2008년 이전이면 석면 의심 자재 점검" : undefined}><Num value={c.site?.year} onChange={(v) => set({ site: { ...c.site, year: v } })} placeholder="2005" /></Field>
           </Card>
 
-          <Card title="공사">
-            <Field k="공사 이름" wide><Text value={c.work?.name} onChange={(v) => set({ work: { ...c.work, name: v } })} placeholder="예: 아파트 전체 철거" max={80} /></Field>
+          <Card title="공사 기간">
             <Field k="시작일"><Text type="date" value={c.work?.start} onChange={(v) => set({ work: { ...c.work, start: v, end: c.work?.end && c.work.end >= v ? c.work.end : v } })} /></Field>
-            <Field k="끝날"><Text type="date" value={c.work?.end} onChange={(v) => set({ work: { ...c.work, end: v } })} /></Field>
-            <Field k="작업 시작 시각"><Text type="time" value={c.work?.tFrom} onChange={(v) => set({ work: { ...c.work, tFrom: v } })} /></Field>
-            <Field k="작업 끝 시각"><Text type="time" value={c.work?.tTo} onChange={(v) => set({ work: { ...c.work, tTo: v } })} /></Field>
+            <Field k="완료일"><Text type="date" value={c.work?.end} onChange={(v) => set({ work: { ...c.work, end: v } })} /></Field>
+            <Field k="공사명 (선택)" wide><Text value={c.work?.name} onChange={(v) => set({ work: { ...c.work, name: v } })} placeholder={`비우면 "현장 주소 + 철거공사"`} max={80} /></Field>
+            <Field k="작업 시작"><Text type="time" value={c.work?.tFrom} onChange={(v) => set({ work: { ...c.work, tFrom: v } })} /></Field>
+            <Field k="작업 종료"><Text type="time" value={c.work?.tTo} onChange={(v) => set({ work: { ...c.work, tTo: v } })} /></Field>
+            <Field k="계약일"><Text type="date" value={c.date} onChange={(v) => set({ date: v })} /></Field>
+            <Field k="계약서 이름 (선택)" wide hint="목록에서 찾기 쉽게 붙이는 이름이에요. 계약서 내용에는 들어가지 않아요."><Text value={c.title} onChange={(v) => set({ title: v })} max={80} /></Field>
           </Card>
-
         </Slot>
+
         <Slot n={3}>
           <section className="grid gap-2">
             <div className="flex items-center justify-between px-1">
-              <h2 className="text-[15px] font-bold text-[#191f28]">작업 범위 <span className="font-medium text-[#8b95a1]">{items.length}개</span></h2>
-              {(meta?.presets.length ?? 0) > 0 && <button type="button" className={smallGhost} onClick={() => setPresets(true)}><Icon name="plus" size={16} />자주 쓰는 작업</button>}
+              <h2 className="text-[15px] font-bold text-[#191f28]">공사 내역 <span className="font-medium text-[#8b95a1]">{items.length}개</span></h2>
+              {(meta?.presets.length ?? 0) > 0 && <button type="button" className={smallGhost} onClick={() => setPresets(true)}><Icon name="plus" size={16} />자주 쓰는 항목</button>}
             </div>
+            {!items.length && <p className="rounded-2xl bg-white px-4 py-5 text-center text-[14px] text-[#8b95a1]">아래 버튼으로 항목을 넣어 주세요. 평 단위는 현장 평수가 자동으로 들어가요.</p>}
             <ol className="grid gap-2">
               {items.map((it, i) => (
                 <li key={i} className="grid gap-3 rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(17,24,39,0.05)]">
                   <div className="flex items-center justify-between"><span className="text-[13px] font-semibold text-[#8b95a1]">{i + 1}</span>
                     <button type="button" onClick={() => void removeItem(i)} className="h-9 rounded-lg px-2.5 text-[14px] font-semibold text-[#d22030] active:bg-[#ffeeee]">빼기</button></div>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <Field k="작업"><Text value={it.name} onChange={(v) => setItem(i, { name: v })} placeholder="예: 주방 철거" max={80} /></Field>
-                    <Field k="설명"><Text value={it.desc} onChange={(v) => setItem(i, { desc: v })} placeholder="예: 상하부장·타일" max={160} /></Field>
+                    <Field k="공종"><Text value={it.name} onChange={(v) => setItem(i, { name: v })} placeholder="예: 아파트 내부 철거" max={80} /></Field>
+                    <Field k="세부 내용 (선택)"><Text value={it.desc} onChange={(v) => setItem(i, { desc: v })} placeholder="예: 주방·붙박이장·문틀" max={160} /></Field>
                   </div>
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-[110px_110px_minmax(0,1fr)]">
                     <Field k="수량"><Num value={it.qty} onChange={(v) => setItem(i, { qty: v })} /></Field>
                     <Field k="단위">
                       <select className="mt-1.5 block h-12 w-full rounded-xl border border-[#e5e8eb] bg-white px-3 text-base" value={it.unit ?? ""} onChange={(e) => setItem(i, { unit: e.target.value })}>
-                        {[...UNITS, ...(it.unit && !UNITS.includes(it.unit) ? [it.unit] : [])].map((u) => <option key={u} value={u}>{u}</option>)}
+                        {[...QUOTE_UNITS, ...(it.unit && !QUOTE_UNITS.includes(it.unit) ? [it.unit] : [])].map((u) => <option key={u} value={u}>{u}</option>)}
                       </select>
                     </Field>
-                    <div className="col-span-2 sm:col-span-1"><Field k="금액(이 줄 합계)"><Won value={it.price} onChange={(v) => setItem(i, { price: Number(v) || 0 })} /></Field></div>
+                    <div className="col-span-2 sm:col-span-1"><Field k="단가(원)"><Won value={it.price} onChange={(v) => setItem(i, { price: Number(v) || 0 })} /></Field></div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <select aria-label="폐기물" className="h-10 rounded-xl border border-[#e5e8eb] bg-white px-3 text-[14px]" value={it.waste ?? ""} onChange={(e) => setItem(i, { waste: e.target.value })}>
+                      {ITEM_WASTE.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                    </select>
+                    <span className="text-[15px] font-bold tabular-nums text-[#191f28]">{won(num(it.qty) * num(it.price))}</span>
                   </div>
                 </li>
               ))}
             </ol>
-            <button type="button" className={`${ghostOnWhite} w-full`} onClick={() => set({ items: [...items, { name: "", desc: "", qty: "1", unit: "식", price: 0, waste: "" }] })}><Icon name="plus" size={18} />작업 더하기</button>
+            <button type="button" className={`${ghostOnWhite} w-full`} onClick={() => addItem({})}><Icon name="plus" size={18} />직접 입력</button>
+            <div className="grid gap-3 rounded-2xl bg-white p-4">
+              <Field k="할인 금액(원) (선택)"><Won value={c.discount} onChange={(v) => set({ discount: Number(v) || 0 })} /></Field>
+              <Field k="남기는 물건·설비 (선택)"><Area rows={2} value={c.keep} onChange={(v) => set({ keep: v })} placeholder="예: 안방 붙박이장, 거실 에어컨 배관" /></Field>
+            </div>
           </section>
-
         </Slot>
+
         <Slot n={5}>
-          <Card title="특약" note="한 칸에 한 조항씩 적어요. 계약서에 그대로 들어가요.">
-            {special.map((s, i) => (
-              <div key={i} className="flex items-start gap-2 sm:col-span-2">
-                <div className="min-w-0 flex-1"><Area rows={2} value={s} onChange={(v) => set({ special: special.map((x, j) => (j === i ? v : x)) })} /></div>
-                <button type="button" aria-label={`특약 ${i + 1} 빼기`} onClick={() => set({ special: special.filter((_, j) => j !== i) })} className="mt-1.5 h-12 rounded-xl px-2 text-[14px] font-semibold text-[#d22030] active:bg-[#ffeeee]">빼기</button>
-              </div>
-            ))}
-            <button type="button" className={`${smallGhost} sm:col-span-2`} onClick={() => set({ special: [...special, ""] })}><Icon name="plus" size={16} />특약 더하기</button>
+          <Card title="계약 조건" note="법률 검토 기준으로 맞춰 둔 값이에요(계약서 앱 권장 기본값). 위약금을 높이면 법원에서 깎이거나 무효가 될 수 있어요.">
+            <Field k="지연이자 연 %"><Num value={c.late} onChange={(v) => set({ late: Number(v) || 0 })} suffix="%" /></Field>
+            <Field k="지체상금 (1일, 1,000분의)" hint="총액은 계약금액의 10% 상한"><Num value={c.delay} onChange={(v) => set({ delay: Number(v) || 0 })} /></Field>
+            <p className="text-[14px] font-semibold text-[#191f28] sm:col-span-2">착공 전 해제 (증빙 없을 때)</p>
+            <Field k="기준: 착공 며칠 전"><Num value={cancel.days} onChange={(v) => set({ cancel: { ...cancel, days: Number(v) || 0 } })} suffix="일" /></Field>
+            <Field k="계약금 반환 기한(일)"><Num value={cancel.refund} onChange={(v) => set({ cancel: { ...cancel, refund: Number(v) || 0 } })} suffix="일" /></Field>
+            <Field k="그 전까지 공제 %"><Num value={cancel.before} onChange={(v) => set({ cancel: { ...cancel, before: Number(v) || 0 } })} suffix="%" /></Field>
+            <Field k="그 뒤 공제 %"><Num value={cancel.after} onChange={(v) => set({ cancel: { ...cancel, after: Number(v) || 0 } })} suffix="%" /></Field>
+            <Field k="완료 확인(일)"><Num value={c.confirmDays} onChange={(v) => set({ confirmDays: Number(v) || 0 })} suffix="일" /></Field>
+            <Field k="하자 보수(개월)"><Num value={c.defectM} onChange={(v) => set({ defectM: Number(v) || 0 })} suffix="개월" /></Field>
+            <Field k="이행 최고(일)"><Num value={c.noticeDays} onChange={(v) => set({ noticeDays: Number(v) || 0 })} suffix="일" /></Field>
+            <Field k="완료 기준: 돌출 잔재(mm 이하)" hint="제15조②. 철거면에 남은 몰탈·타일·본드 허용 높이"><Num value={c.tol} onChange={(v) => set({ tol: Number(v) || 0 })} suffix="mm" /></Field>
           </Card>
 
-          <Card title="폐기물·남길 것">
-            <Field k="폐기물" wide><Pick labelText="폐기물" value={c.waste === "sep" ? "sep" : "incl"} onChange={(k) => set({ waste: k })} items={Object.entries(WASTE).map(([key, l]) => ({ key, label: l }))} /></Field>
-            <Field k="폐기물 메모" wide><Text value={c.wasteNote} onChange={(v) => set({ wasteNote: v })} max={160} /></Field>
-            <Field k="남길 것" wide hint="철거하지 않고 남길 것(예: 붙박이장, 보일러)"><Text value={c.keep} onChange={(v) => set({ keep: v })} max={200} /></Field>
+          <Card title="특약사항">
+            {special.map((sp, i) => (
+              <div key={i} className="sm:col-span-2"><Field k={`특약 ${i + 1}`} wide><Area rows={2} value={sp} onChange={(v) => set({ special: special.map((x, j) => (j === i ? v : x)) })} /></Field></div>
+            ))}
+            <button type="button" className={`${smallGhost} sm:col-span-2`} onClick={() => set({ special: [...special, ""] })}><Icon name="plus" size={16} />특약 추가</button>
           </Card>
 
-          <Card title="현장 확인" note="항목 이름은 계약서 앱 원래 문구를 못 봐서 짐작한 이름이에요. 계약서에는 계약서 앱 문구로 나가요.">
-            {Object.keys(CHECK_LABEL).filter((k) => k !== "waste").map((k) => (
-              <Toggle key={k} on={c.check?.[k] === true} onChange={(v) => set({ check: { ...(c.check ?? {}), [k]: v } })} text={CHECK_LABEL[k]} />
+          <Card title={`착공 전 현장 확인표 · ${CHECK_ITEMS.filter(([kk]) => c.check?.[kk] === true).length}/9 확인`} note="별지 2로 계약서에 붙어요. 사진·영상은 카카오톡으로 고객에게 보내 두세요.">
+            {CHECK_ITEMS.map(([kk, t, hint]) => (
+              <div key={kk} className="sm:col-span-2"><Toggle on={c.check?.[kk] === true} onChange={(v) => set({ check: { ...(c.check ?? {}), [kk]: v } })} text={t} sub={hint || undefined} /></div>
             ))}
+            <Field k="예상 폐기물량(톤)" hint="5톤 이상이면 건설폐기물 배출자 신고"><Num value={String(c.check?.waste ?? "")} onChange={(v) => set({ check: { ...(c.check ?? {}), waste: v } })} suffix="톤" /></Field>
           </Card>
         </Slot>
       </>} side={<>
         <Slot n={4}>
-          <Card title="금액">
-            <div className="grid gap-2 sm:col-span-2">
-              <p className="flex justify-between text-[14px] text-[#6b7684]"><span>작업 금액 합</span><span className="tabular-nums">{won(items.reduce((s, it) => s + num(it.price as unknown as string), 0))}</span></p>
-              <Field k="할인"><Won value={c.discount} onChange={(v) => set({ discount: Number(v) || 0 })} /></Field>
-              <Field k="부가세"><Pick labelText="부가세" value={c.vat === "incl" ? "incl" : "excl"} onChange={(k) => set({ vat: k })} items={[{ key: "excl", label: VAT_LABEL.excl }, { key: "incl", label: VAT_LABEL.incl }]} /></Field>
-              <div className="rounded-xl bg-[#f2f4f6] p-3">
-                <p className="text-[13px] font-semibold text-[#6b7684]">계약 금액(참고) · {VAT_LABEL[c.vat === "incl" ? "incl" : "excl"]}</p>
-                <p className="text-[24px] font-bold tabular-nums text-[#191f28]">{won(amount)}</p>
-                <p className="text-[12px] text-[#8b95a1]">작업 금액 합 − 할인. 계약서에 적히는 금액은 계약서 앱이 계산해요.</p>
-              </div>
+          <Card title="합계(계약금액)">
+            <div className="grid gap-1 sm:col-span-2">
+              <p className="text-[28px] font-bold leading-tight tabular-nums text-[#191f28]">{won(k.total)}</p>
+              <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[14px] text-[#4e5968]">
+                <dt>공급가액</dt><dd className="text-right tabular-nums">{won(k.supply)}</dd>
+                <dt>부가세</dt><dd className="text-right tabular-nums">{c.vat === "none" ? "미적용" : won(k.vat)}</dd>
+                <dt>계약금</dt><dd className="text-right tabular-nums">{won(k.pays.dep)}</dd>
+                {num(pay.mid) ? <><dt>중도금</dt><dd className="text-right tabular-nums">{won(k.pays.mid)}</dd></> : null}
+                <dt>잔금</dt><dd className="text-right tabular-nums">{won(k.pays.bal)}</dd>
+              </dl>
+              {k.total >= 15e6 && <p className="mt-1 text-[13px] text-[#a35c00]">계약금액이 1,500만원 이상이에요. 철거 단독 공사는 건설업(구조물해체·비계공사업) 등록이 필요해요.</p>}
             </div>
           </Card>
 
-          <Card title="대금" aside={<span className={`text-[13px] font-semibold ${pctSum === 100 ? "text-[#0e7a3e]" : "text-[#d22030]"}`}>합 {pctSum}%</span>}>
-            <Field k="계약금"><Num value={pay.dep} onChange={(v) => set({ pay: { ...pay, dep: Number(v) || 0 } })} suffix="%" /></Field>
-            <Field k="중도금"><Num value={pay.mid} onChange={(v) => set({ pay: { ...pay, mid: Number(v) || 0 } })} suffix="%" /></Field>
-            <Field k="잔금"><Num value={pay.bal} onChange={(v) => set({ pay: { ...pay, bal: Number(v) || 0 } })} suffix="%" /></Field>
-            {num(pay.mid) > 0 && <Field k="중도금 받는 때"><Text value={pay.midWhen} onChange={(v) => set({ pay: { ...pay, midWhen: v } })} placeholder="예: 철거 중간" max={40} /></Field>}
-            <Field k="잔금 기한" hint="공사 끝나고 며칠 안에(0이면 끝난 날)"><Num value={pay.balDays} onChange={(v) => set({ pay: { ...pay, balDays: Number(v) || 0 } })} suffix="일" /></Field>
-            {pctSum !== 100 && <button type="button" className={`${smallGhost} sm:col-span-2`} onClick={() => set({ pay: { ...pay, bal: Math.max(0, 100 - num(pay.dep) - num(pay.mid)) } })}>잔금을 {Math.max(0, 100 - num(pay.dep) - num(pay.mid))}%로 맞추기</button>}
+          <Card title="부가세·폐기물·지급">
+            <Field k="부가가치세" wide><Pick labelText="부가가치세" value={c.vat === "incl" || c.vat === "none" ? c.vat : "excl"} onChange={(kk) => set({ vat: kk })} items={Object.entries(CONTRACT_VAT).map(([key, l]) => ({ key, label: l }))} /></Field>
+            <Field k="폐기물 처리비" wide><Pick labelText="폐기물 처리비" value={c.waste === "incl" ? "incl" : "sep"} onChange={(kk) => set({ waste: kk })} items={Object.entries(WASTE).map(([key, l]) => ({ key, label: l }))} /></Field>
+            {c.waste !== "incl" && <Field k="별도 정산 기준" wide><Text value={c.wasteNote} onChange={(v) => set({ wasteNote: v })} placeholder="예: 1톤 차량 1대당 ____원" max={160} /></Field>}
+            <div className="grid gap-2 sm:col-span-2">
+              <p className="flex items-center justify-between text-[14px] font-semibold text-[#191f28]">대금 지급<span className={`text-[13px] ${pctSum === 100 ? "text-[#0e7a3e]" : "text-[#d22030]"}`}>합 {pctSum}%</span></p>
+              <div className="flex flex-wrap gap-1.5">
+                {PAY_PRESETS.map((pp) => {
+                  const on = num(pay.dep) === pp[0] && num(pay.mid) === pp[1] && num(pay.bal) === pp[2];
+                  return <button key={pp.join(",")} type="button" aria-pressed={on} onClick={() => set({ pay: { ...pay, dep: pp[0], mid: pp[1], bal: pp[2] } })}
+                    className={`h-10 rounded-[10px] px-3 text-[14px] font-semibold ring-1 ${on ? "bg-[#23392f] text-white ring-[#23392f]" : "bg-white text-[#4e5968] ring-[#e5e8eb]"}`}>{payPresetLabel(pp)}</button>;
+                })}
+              </div>
+            </div>
+            <Field k="계약금 %"><Num value={pay.dep} onChange={(v) => set({ pay: { ...pay, dep: Number(v) || 0 } })} suffix="%" /></Field>
+            <Field k="중도금 %"><Num value={pay.mid} onChange={(v) => set({ pay: { ...pay, mid: Number(v) || 0 } })} suffix="%" /></Field>
+            <Field k="잔금 %"><Num value={pay.bal} onChange={(v) => set({ pay: { ...pay, bal: Number(v) || 0 } })} suffix="%" /></Field>
+            <Field k="중도금 시점"><Text value={pay.midWhen} onChange={(v) => set({ pay: { ...pay, midWhen: v } })} placeholder="예: 철거 50% 완료 시" max={40} /></Field>
+            <Field k="잔금(완료 확인 후 일)" hint="0이면 완료 확인 당일"><Num value={pay.balDays} onChange={(v) => set({ pay: { ...pay, balDays: Number(v) || 0 } })} suffix="일" /></Field>
           </Card>
-
         </Slot>
         <Slot n={6}>
           <Card title="작업자·일정">
             {crew.length > 0 ? (
               <div className="flex flex-wrap gap-1.5 sm:col-span-2" role="group" aria-label="작업자">
-                {[...crew, ...staff.filter((s) => !crew.includes(s))].map((n) => {
+                {[...crew, ...staff.filter((x) => !crew.includes(x))].map((n) => {
                   const on = staff.includes(n);
                   return <button key={n} type="button" aria-pressed={on} onClick={() => set({ staff: on ? staff.filter((x) => x !== n) : [...staff, n] })}
                     className={`h-10 rounded-[10px] px-3.5 text-[14px] font-semibold ring-1 ${on ? "bg-[#23392f] text-white ring-[#23392f]" : "bg-white text-[#4e5968] ring-[#e5e8eb]"}`}>{on ? "✓ " : ""}{n}</button>;
                 })}
-                <p className="w-full text-[12px] text-[#8b95a1]">{"고른 팀장은 이 계약서를 '내 현장'으로 봐요(금액 없이)."}</p>
+                <p className="w-full text-[12px] text-[#8b95a1]">{"고른 팀장은 이 계약서를 '내 현장'으로 봐요(금액 없이). 작업자는 계약서 내용(확인코드)에 들어가지 않아요."}</p>
               </div>
             ) : <p className="text-[13px] text-[#8b95a1] sm:col-span-2">계약서 앱 작업자 명단이 비어 있어요.</p>}
             <Field k="일정 메모" wide><Area rows={2} value={c.schedMemo} onChange={(v) => set({ schedMemo: v })} /></Field>
           </Card>
-
-          <Card title="계약 조건" note="취소·지체·하자 같은 조건을 바꿔야 하면 계약서 앱에서 고쳐요.">
-            <p className="text-[13px] leading-relaxed text-[#4e5968] sm:col-span-2">
-              {full ? "이 계약서에 저장된 조건 그대로예요." : "가장 최근 계약서와 같은 조건이 들어가요. 지체·지연 비율은 계약서 앱 설정을 따라요."}
-              {" "}공급자(다다철거) 정보는 계약서 앱 설정에서 가져와요.
-            </p>
-          </Card>
         </Slot>
       </>} />
 
-      <SaveBar left={won(amount)} sub={dirty || !id ? `${VAT_LABEL[c.vat === "incl" ? "incl" : "excl"]} · 저장하면 '작성 중' 계약서로 남아요` : "모두 저장됐어요"} onSave={() => void save()} saving={saving} disabled={!dirty && Boolean(id)} label={id ? "저장" : "계약서 만들기"} />
+      <SaveBar left={won(amount)} sub={dirty || !id ? `${VAT_LABEL[c.vat ?? "excl"] ?? ""} · 저장하면 '작성 중' 계약서로 남아요` : "모두 저장됐어요"} onSave={() => void save()} saving={saving} disabled={!dirty && Boolean(id)} label={id ? "저장" : "계약서 만들기"} />
 
       <Sheet open={presets} title="자주 쓰는 작업" onClose={() => setPresets(false)}>
         <ul className="grid divide-y divide-[#f2f4f6] rounded-2xl bg-white ring-1 ring-[#e5e8eb]">
           {(meta?.presets ?? []).map((p, i) => (
             <li key={i}>
               <button type="button" className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left active:bg-[#f9fafb]"
-                onClick={() => { set({ items: [...items.filter((it) => it.name || it.price), { name: p.name ?? "", desc: p.desc ?? "", qty: "1", unit: p.unit ?? "식", price: num(p.price), waste: p.waste ?? "" }] }); toast(`'${p.name}' 넣었어요.`, "neutral"); }}>
+                onClick={() => { addItem(p); toast(`'${p.name}' 넣었어요.`, "neutral"); }}>
                 <span className="min-w-0"><span className="block truncate text-[15px] font-medium text-[#191f28]">{p.name}</span><span className="block truncate text-[13px] text-[#8b95a1]">{[p.desc, p.unit].filter(Boolean).join(" · ")}</span></span>
                 <span className="shrink-0 text-[14px] font-semibold tabular-nums">{p.price ? won(num(p.price)) : ""}</span>
               </button>

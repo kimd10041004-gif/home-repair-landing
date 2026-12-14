@@ -6,11 +6,11 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CONTRACT_APP } from "../../../adminLinks";
 import {
-  ACCESS_STATUS, CHECK_LABEL, CLIENT_KIND, CONTRACT_STATUS, IDV_RESULT, PAPER_KIND, PAY_KIND, REQ_STATUS, VAT_LABEL,
-  contractSum, dayShort, msText, num, reqText, won, type ContractDetail, type ContractData, type DocMeta,
+  ACCESS_STATUS, CHECK_ITEMS, CHECK_LABEL, CLIENT_KIND, CONSENT_LABEL, CONTRACT_STATUS, IDV_RESULT, PAPER_KIND, PAY_KIND, REQ_STATUS, VAT_LABEL, WASTE,
+  consentKeys, contractCalc, dayShort, msText, num, reqText, won, type ContractDetail, type ContractData, type DocMeta,
 } from "@/lib/docsShared";
 import { useBase, useLeadParam, withAs } from "../../form";
-import { Chip, ContactBar, DetailLayout, Empty, Group, Icon, MoreMenu, NextCard, Notice, Page, PageHead, Row, Skeleton, Slot, btn, ghostOnWhite, smallGhost, useNotice, NoticeLine, type ChipTone } from "../../../ds";
+import { ask, Chip, ContactBar, DetailLayout, Empty, Group, Icon, MoreMenu, NextCard, Notice, Page, PageHead, Row, Sheet, Skeleton, Slot, btn, btnBlock, ghostOnWhite, smallGhost, useNotice, NoticeLine, type ChipTone } from "../../../ds";
 
 /** 이름: 값 한 줄(값이 없으면 안 그림) */
 function KV({ k, v, sub }: { k: string; v?: React.ReactNode; sub?: React.ReactNode }) {
@@ -30,6 +30,9 @@ export default function ContractView({ id }: { id: string }) {
   const [err, setErr] = useState<string | null>(null);
   const [meta, setMeta] = useState<DocMeta | null>(null);
   const [making, setMaking] = useState(false);
+  const [tick, setTick] = useState(0);
+  // 방금 만든 서명 링크(카톡으로 보낼 글과 함께)
+  const [sent, setSent] = useState<{ link: string; text: string; hash: string } | null>(null);
   const say = useNotice();
   const router = useRouter();
   const base = useBase();
@@ -41,7 +44,7 @@ export default function ContractView({ id }: { id: string }) {
       .then(async (x) => ({ ok: x.ok, body: await x.json().catch(() => null) }))
       .then(({ ok, body }) => (ok && body ? setR(body as ContractDetail) : setErr(body?.error ?? "계약서를 불러오지 못했어요.")))
       .catch(() => setErr("계약서를 불러오지 못했어요. 인터넷 연결을 확인해 주세요."));
-  }, [id]);
+  }, [id, tick]);
 
   if (err) return <Page><PageHead section="contract" back={back} title="계약서" /><Notice tone="danger">{err}</Notice></Page>;
   if (!r) return <Page><PageHead section="contract" back={back} title="계약서" /><Skeleton rows={5} /></Page>;
@@ -49,7 +52,7 @@ export default function ContractView({ id }: { id: string }) {
   const c: ContractData = r.data;
   const lim = r.role === "leader";
   const items = c.items ?? [];
-  const sum = items.reduce((s, it) => s + (typeof it.price === "number" ? it.price : 0), 0);
+  const k = contractCalc(c);
   const paid = (c.payments ?? []).reduce((s, p) => s + num(p.amount), 0);
   const req = r.requests.find((x) => x.status !== "void");
   const alerts = r.idvLog.filter((x) => !x.seen && IDV_RESULT[x.result]?.[1] === "bad").length;
@@ -66,7 +69,7 @@ export default function ContractView({ id }: { id: string }) {
         : { tone: r.canMakeSite ? "urgent" as const : "none" as const, text: r.canMakeSite ? "서명이 끝났어요. 현장 일지를 만들면 공사 일정·팀장·사진을 이어서 챙길 수 있어요." : "서명이 끝난 계약이에요. 현장 일지는 현장을 맡은 분이 만들어요." })
     : c.done ? { tone: "done" as const, text: `공사 완료 확인이 끝났어요${c.done.date ? ` (${dayShort(c.done.date)})` : ""}.` }
     : req ? { tone: "wait" as const, text: req.viewed ? "손님이 서명 링크를 열어봤어요. 서명을 기다리는 중이에요." : "손님이 아직 서명 링크를 열지 않았어요. 필요하면 다시 알려 주세요." }
-    : { tone: "wait" as const, text: "작성 중인 계약서예요. 내용을 확인하고 계약서 앱에서 손님께 서명 요청을 보내요." };
+    : { tone: "wait" as const, text: "작성 중인 계약서예요. 내용을 확인하고 '서명 요청 링크 만들기'를 누른 뒤 카톡으로 손님께 보내요." };
   const canEdit = Boolean(meta?.canEditContract) && r.status !== "signed" && r.status !== "void";
   const editHref = withAs(`/admin/docs/c/${id}/edit`);
 
@@ -84,6 +87,25 @@ export default function ContractView({ id }: { id: string }) {
       setMaking(false);
     }
   }
+
+  // 서명 요청 링크 만들기(계약서 앱과 같은 확인코드·같은 손님 서명 화면)
+  async function makeRequest() {
+    if (!(await ask({ title: "서명 요청 링크를 만들까요?", text: "링크를 만든 뒤 계약서를 고치면 그 링크는 취소돼요. 손님께는 다음 화면에서 카톡으로 보내요. 링크는 14일 동안 쓸 수 있어요.", ok: "링크 만들기" }))) return;
+    setMaking(true);
+    say.clear();
+    try {
+      const x = await fetch(`/api/admin/docs/c/${id}/request`, { method: "POST" });
+      const d = await x.json().catch(() => ({}));
+      if (!x.ok) { say.err(d.error ?? "서명 요청을 만들지 못했어요."); return; }
+      setSent({ link: d.link, text: d.text, hash: d.hash });
+      setTick((n) => n + 1);
+    } finally { setMaking(false); }
+  }
+  async function shareReq(link: string, text: string) {
+    if (navigator.share) { try { await navigator.share({ title: "다다철거 계약서", text, url: link }); return; } catch (e) { if (e instanceof Error && e.name === "AbortError") return; } }
+    try { await navigator.clipboard.writeText(`${text}\n${link}`); say.ok("보낼 글과 링크를 복사했어요. 카톡에 붙여 넣어 보내 주세요."); } catch { say.info(`${text}\n${link}`); }
+  }
+  const reqMsg = (cc: ContractData) => `[${cc.sup?.brand || cc.sup?.name || "다다철거"}] ${(cc.client?.kind === "biz" ? cc.client?.bizname : cc.client?.name) ? `${cc.client?.kind === "biz" ? cc.client?.bizname : cc.client?.name}님, ` : ""}철거공사 계약서입니다. 링크에서 내용을 확인하시고 동의·서명해 주세요.`;
 
   async function copyLink() {
     if (!c.reqLink) return;
@@ -109,10 +131,12 @@ export default function ContractView({ id }: { id: string }) {
             {phone ? <ContactBar phone={phone} name={shownName ? `${shownName}${client.kind === "biz" ? "" : " 손님"}` : "손님"} /> : null}
             <NextCard tone={next.tone} text={next.text} action={
               <div className="grid gap-2">
+                {canEdit && r.status === "draft" && c.kind !== "plumb" && <button type="button" disabled={making} onClick={() => void makeRequest()} className={`${btn} w-full`}>{making ? "링크 만드는 중…" : "서명 요청 링크 만들기"}</button>}
+                {!lim && r.status === "request" && c.reqLink && <button type="button" onClick={() => void shareReq(c.reqLink as string, reqMsg(c))} className={`${btn} w-full`}>카톡으로 서명 링크 보내기</button>}
                 {r.status === "signed" && r.site && <a href={withAs(`${base}/sites/${r.site.id}`)} className={`${btn} w-full`}>현장 일지 열기</a>}
                 {r.status === "signed" && !r.site && r.canMakeSite && <button type="button" disabled={making} onClick={() => void makeSite()} className={`${btn} w-full`}>{making ? "만드는 중…" : "현장 일지 만들기"}</button>}
-                {canEdit && !req && <a href={editHref} className={`${btn} w-full`}>계약서 고치기</a>}
-                <a href={CONTRACT_APP.home} target="_blank" rel="noopener noreferrer" className={`${ghostOnWhite} w-full`}>{canEdit && !req ? "계약서 앱에서 서명 요청 보내기" : "계약서 앱에서 열기"}<Icon name="ext" size={16} /></a>
+                {canEdit && r.status === "draft" && <a href={editHref} className={`${ghostOnWhite} w-full`}>계약서 고치기</a>}
+                <a href={CONTRACT_APP.home} target="_blank" rel="noopener noreferrer" className={`${ghostOnWhite} w-full`}>{r.status === "draft" ? "계약서 앱에서 열기(이 휴대폰으로 바로 서명받기)" : "계약서 앱에서 열기"}<Icon name="ext" size={16} /></a>
               </div>} />
           </Slot>
 
@@ -121,55 +145,65 @@ export default function ContractView({ id }: { id: string }) {
               <KV k="공사명" v={c.work?.name} />
               <KV k="공사 기간" v={period} sub={time ? `작업 시간 ${time}` : undefined} />
               <KV k="현장 주소" v={c.site?.addr} />
-              <KV k="건물" v={[c.site?.type === "etc" ? c.site?.typeEtc : c.site?.type, c.site?.py ? `${c.site.py}평` : "", c.site?.m2 ? `${c.site.m2}㎡` : "", c.site?.year ? `${c.site.year}년` : ""].filter(Boolean).join(" · ")} />
+              <KV k="건물" v={[c.site?.type === "기타" ? c.site?.typeEtc || "기타" : c.site?.type, c.site?.py ? `${c.site.py}평` : "", c.site?.m2 ? `${c.site.m2}㎡` : "", c.site?.year ? `${c.site.year}년` : ""].filter(Boolean).join(" · ")} />
               <KV k="작업자" v={(c.staff ?? []).join(", ")} />
               <KV k="일정 메모" v={c.schedMemo} />
             </Group>
 
-            <Group title={<>작업 범위 <span className="font-medium text-[#8b95a1]">{items.length}개</span></>} footer={lim ? "팀장 화면에는 금액이 보이지 않아요(계약서 앱과 같아요)." : "금액은 계약서에 적힌 항목 금액을 더한 값이에요. 부가세·할인 반영은 계약서 원본을 따라요."}>
+            <Group title={<>공사 내역 <span className="font-medium text-[#8b95a1]">{items.length}개</span></>} footer={lim ? "팀장 화면에는 금액이 보이지 않아요(계약서 앱과 같아요)." : "줄 금액은 수량 × 단가예요(계약서 앱과 같은 계산)."}>
               {items.length ? items.map((it, i) => (
-                <Row key={i} title={it.name || `항목 ${i + 1}`} sub={[it.desc, [it.qty, it.unit].filter(Boolean).join(" "), it.waste ? `폐기물 ${it.waste}` : ""].filter(Boolean).join(" · ") || undefined}
-                  right={!lim && typeof it.price === "number" ? won(it.price) : undefined} />
+                <Row key={i} title={it.name || `항목 ${i + 1}`} sub={[it.desc, [it.qty, it.unit].filter(Boolean).join(" "), !lim && num(it.price) ? `단가 ${won(num(it.price))}` : "", it.waste ? `폐기물 ${it.waste}` : ""].filter(Boolean).join(" · ") || undefined}
+                  right={!lim ? won(num(it.qty) * num(it.price)) : undefined} />
               )) : <li className="px-4 py-4 text-[14px] text-[#8b95a1]">항목이 없어요.</li>}
-              {!lim && items.length > 0 && <Row title="항목 합계" strong right={won(sum)} rightSub={c.vat ? VAT_LABEL[c.vat] : undefined} />}
-              {!lim && c.discount ? <Row title="할인" right={`-${won(c.discount)}`} /> : null}
-              {!lim && c.discount ? <Row title="할인 뒤 금액" strong right={won(contractSum(c))} rightSub="참고" /> : null}
             </Group>
 
             {!lim && (
-              <Group title="대금">
-                <KV k="계약금" v={c.pay?.dep !== undefined ? `${c.pay.dep}%` : undefined} />
-                <KV k="중도금" v={c.pay?.mid ? `${c.pay.mid}%` : undefined} sub={c.pay?.midWhen || undefined} />
-                <KV k="잔금" v={c.pay?.bal !== undefined ? `${c.pay.bal}%` : undefined} sub={c.pay?.balDays !== undefined ? `잔금 기한 ${c.pay.balDays}일` : undefined} />
+              <Group title="계약 금액" footer={k.stamp ? `계약금액이 1,000만원을 넘어 인지세 ${won(k.stamp)}(각자 절반)가 붙어요.` : undefined}>
+                <Row title="합계(계약금액)" strong right={won(k.total)} rightSub={VAT_LABEL[c.vat ?? "excl"]} />
+                {c.discount ? <Row title="할인" right={`-${won(num(c.discount))}`} /> : null}
+                <Row title="공급가액" right={won(k.supply)} />
+                <Row title="부가세" right={c.vat === "none" ? "미적용" : won(k.vat)} />
+                {k.pays.dep ? <Row title="계약금" sub={`${num(c.pay?.dep)}% · 계약할 때`} right={won(k.pays.dep)} /> : null}
+                {k.pays.mid ? <Row title="중도금" sub={`${num(c.pay?.mid)}%${c.pay?.midWhen ? ` · ${c.pay.midWhen}` : ""}`} right={won(k.pays.mid)} /> : null}
+                {k.pays.bal ? <Row title="잔금" sub={`${num(c.pay?.bal)}% · ${num(c.pay?.balDays) ? `완료 확인 후 ${num(c.pay?.balDays)}일 이내` : "완료 확인 당일"}`} right={won(k.pays.bal)} /> : null}
                 {(c.payments ?? []).map((p, i) => (
                   <Row key={p.id ?? i} lead={<span aria-hidden className="mt-[8px] h-2 w-2 shrink-0 self-start rounded-full bg-[#1f9d55]" />}
                     title={`${PAY_KIND[p.kind ?? ""] ?? p.kind ?? "받은 돈"} 받음`} sub={[p.date ? dayShort(p.date) : "", p.method, p.payer, p.memo].filter(Boolean).join(" · ") || undefined} right={won(num(p.amount))} />
                 ))}
-                {(c.payments ?? []).length > 0 && <Row title="받은 돈 합계" strong right={won(paid)} />}
+                {(c.payments ?? []).length > 0 && <Row title="받은 돈 합계" strong right={won(paid)} rightSub={k.total - paid > 0 ? `남은 돈 ${won(k.total - paid)}` : undefined} />}
               </Group>
             )}
 
-            {(c.special ?? []).length > 0 && (
-              <Group title="특약">
-                {(c.special ?? []).map((t, i) => <li key={i} className="px-4 py-3 text-[15px] leading-relaxed text-[#191f28]">{i + 1}. {t}</li>)}
+            {(c.special ?? []).some((t) => t.trim()) && (
+              <Group title="특약사항">
+                {(c.special ?? []).filter((t) => t.trim()).map((t, i) => <li key={i} className="px-4 py-3 text-[15px] leading-relaxed text-[#191f28]">{i + 1}. {t}</li>)}
               </Group>
             )}
 
-            <Group title="계약 조건" footer="숫자는 계약서에 저장된 값 그대로예요(단위·조항 문구는 계약서 앱의 계약서 화면에서 확인해 주세요).">
-              <KV k="취소" v={c.cancel ? [c.cancel.days !== undefined ? `기준 ${c.cancel.days}일` : "", c.cancel.before !== undefined ? `기준 전 ${c.cancel.before}` : "", c.cancel.after !== undefined ? `기준 뒤 ${c.cancel.after}` : "", c.cancel.refund !== undefined ? `환불 ${c.cancel.refund}` : ""].filter(Boolean).join(" · ") : undefined} />
-              <KV k="지체" v={[c.delay !== undefined ? `지연 ${c.delay}` : "", c.late !== undefined ? `지체상금 ${c.late}` : ""].filter(Boolean).join(" · ")} />
+            <Group title="계약 조건" footer="이름은 계약서 앱 입력 화면과 같아요. 조항 문구는 손님 서명 화면·계약서 PDF에 들어가요.">
+              <KV k="지연이자" v={c.late !== undefined ? `연 ${c.late}%` : undefined} />
+              <KV k="지체상금" v={c.delay !== undefined ? `1일 1,000분의 ${c.delay}` : undefined} sub="총액은 계약금액의 10% 상한" />
+              <KV k="착공 전 해제" v={c.cancel ? `착공 ${c.cancel.days ?? "-"}일 전까지 ${c.cancel.before ?? "-"}% 공제, 그 뒤 ${c.cancel.after ?? "-"}% 공제` : undefined} sub={c.cancel?.refund !== undefined ? `계약금 반환 기한 ${c.cancel.refund}일` : undefined} />
+              <KV k="완료 확인" v={c.confirmDays !== undefined ? `${c.confirmDays}일` : undefined} />
               <KV k="하자 보수" v={c.defectM !== undefined ? `${c.defectM}개월` : undefined} />
-              <KV k="완료 확인 기간" v={c.confirmDays !== undefined ? `${c.confirmDays}일` : undefined} />
-              <KV k="미리 알림" v={c.noticeDays !== undefined ? `${c.noticeDays}일 전` : undefined} />
-              <KV k="폐기물" v={c.waste} sub={c.wasteNote || undefined} />
-              <KV k="남길 것" v={c.keep} />
+              <KV k="이행 최고" v={c.noticeDays !== undefined ? `${c.noticeDays}일` : undefined} />
+              {num(c.tv) >= 2 && <KV k="완료 기준" v={c.tol !== undefined ? `돌출 잔재 ${c.tol}mm 이하` : undefined} />}
+              <KV k="폐기물 처리비" v={c.waste ? WASTE[c.waste] ?? c.waste : undefined} sub={c.waste === "sep" && c.wasteNote ? c.wasteNote : undefined} />
+              <KV k="남기는 물건·설비" v={c.keep} />
             </Group>
 
-            {c.check && Object.keys(c.check).length > 0 && (
-              <Group title="현장 확인" footer="항목 이름은 아직 계약서 앱 원본 문구와 맞춰 보지 못했어요.">
-                {Object.entries(c.check).map(([k, v]) => (
-                  <Row key={k} title={CHECK_LABEL[k] ?? k} right={typeof v === "boolean" ? <Chip tone={v ? "success" : "neutral"}>{v ? "확인" : "안 함"}</Chip> : String(v)} />
+            {c.check && (
+              <Group title={<>착공 전 현장 확인표 <span className="font-medium text-[#8b95a1]">{CHECK_ITEMS.filter(([k2]) => c.check?.[k2] === true).length}/9 확인</span></>} footer="계약서 별지 2로 붙어요.">
+                {CHECK_ITEMS.map(([k2, t, hint]) => (
+                  <Row key={k2} title={t} sub={hint || undefined} right={<Chip tone={c.check?.[k2] === true ? "success" : "neutral"}>{c.check?.[k2] === true ? "확인" : "안 함"}</Chip>} />
                 ))}
+                {c.check.waste ? <Row title={CHECK_LABEL.waste} right={`${c.check.waste}톤`} /> : null}
+              </Group>
+            )}
+
+            {r.status === "signed" && c.consents && (
+              <Group title="도급인 동의">
+                {consentKeys(c.tv).map((k2) => <Row key={k2} title={CONSENT_LABEL[k2] ?? k2} right={<Chip tone={c.consents?.[k2] ? "success" : "danger"}>{c.consents?.[k2] ? "동의" : "없음"}</Chip>} />)}
               </Group>
             )}
           </Slot>
@@ -247,6 +281,14 @@ export default function ContractView({ id }: { id: string }) {
         </>}
       />
       {!items.length && !c.title && <Empty title="내용이 거의 없는 계약서예요" text="계약서 앱에서 작성 중일 수 있어요." />}
+      <Sheet open={Boolean(sent)} title="서명 요청 링크를 만들었어요" onClose={() => setSent(null)}>
+        {sent && <>
+          <p className="-mt-2 text-[14px] text-[#6b7684]">손님이 링크를 열면 본인인증 뒤 계약서를 읽고 동의·서명해요(계약서 앱과 같은 화면). 확인코드 <b className="font-mono">{sent.hash}</b></p>
+          <p className="whitespace-pre-line rounded-xl bg-white p-3.5 text-[14px] leading-snug text-[#191f28] ring-1 ring-[#e5e8eb]">{sent.text}{"\n"}{sent.link}</p>
+          <button type="button" className={btnBlock} onClick={() => void shareReq(sent.link, sent.text)}>카톡으로 보내기</button>
+          <button type="button" className={`${ghostOnWhite} w-full`} onClick={() => { void navigator.clipboard?.writeText(sent.link).then(() => say.ok("링크를 복사했어요."), () => say.info(sent.link)); }}>링크만 복사</button>
+        </>}
+      </Sheet>
     </Page>
   );
 }

@@ -41,7 +41,7 @@ do $$ declare r jsonb; begin
   r := public.oa_doc_list(pg_temp.k(), null);
   assert r ->> 'ok' = 'true' and r ->> 'role' = 'owner', 'owner list ' || r::text;
   assert jsonb_array_length(r -> 'contracts') = 2 and jsonb_array_length(r -> 'quotes') = 1, 'owner sees all';
-  assert (select x ->> 'sum' from jsonb_array_elements(r -> 'contracts') x where x ->> 'id' = 'cA') = '1500000', 'sum of items';
+  assert (select x ->> 'sum' from jsonb_array_elements(r -> 'contracts') x where x ->> 'id' = 'cA') = '1650000', 'contract total: qty x price, vat excl adds 10% (core.js calc)';
   assert (select (x ->> 'idvAlert')::int from jsonb_array_elements(r -> 'contracts') x where x ->> 'id' = 'cA') = 1, 'idv alert counted';
   assert (select x #>> '{req,status}' from jsonb_array_elements(r -> 'contracts') x where x ->> 'id' = 'cA') = 'signed', 'latest non-void request';
   assert (r -> 'quotes' -> 0 ->> 'approved') = 'true', 'quote approved flag';

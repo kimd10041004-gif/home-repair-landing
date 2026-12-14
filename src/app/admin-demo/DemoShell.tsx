@@ -22,7 +22,7 @@ import PartnerDetail from "../admin/partners/[id]/PartnerDetail";
 import { cleanDocInput, docLogText, LEAD_CONTACT_KINDS, LEAD_SOURCES, LEAD_STATUS_LABEL, visitText, type Lead, type LeadContactKind, type LeadLogItem, type LeadSource } from "@/lib/leadShared";
 import type { FieldLog } from "@/lib/fieldLog";
 import { defaultChecklist, demoApprovals, demoContracts, demoKinds, demoLeads, demoOrg, demoOrgLog, demoPartners, demoQuotes, demoSales, demoSalesLog, demoSites, type DemoContract } from "./fixtures";
-import { quoteSum, type ContractData, type ContractSum, type DocMeta, type QuoteBody, type QuoteData } from "@/lib/docsShared";
+import { contractCalc, quoteSum, type ContractData, type ContractSum, type DocMeta, type QuoteBody, type QuoteData } from "@/lib/docsShared";
 import DocsList from "../admin/docs/DocsList";
 import QuoteEditor from "../admin/docs/q/QuoteEditor";
 import ContractEditor from "../admin/docs/c/ContractEditor";
@@ -306,7 +306,7 @@ function docs(parts: string[], method: string, b: Record<string, unknown>): Resp
       agg.set(k, o ? { ...o, uses: o.uses + 1 } : { name: it.name, spec: it.spec, unit: it.unit, price: it.price, uses: 1 });
     }
     const m: DocMeta = { ok: true, canEditQuote: qe || qo, quoteOwn: qo, canEditContract: ce, canApprove: ac.root, hasSig: ac.root, pii,
-      defaults: { dep: 30, late: 1, delay: 3, tFrom: "09:00", tTo: "17:00" },
+      defaults: { dep: 30, late: 6, delay: 0.5, tFrom: "09:00", tTo: "17:00" },
       presets: ce ? [{ name: "주방 철거", desc: "상하부장·타일", unit: "식", price: 1200000, waste: "포함" }, { name: "욕실 철거", desc: "타일·도기·천장재", unit: "곳", price: 700000 }, { name: "바닥재 철거", desc: "강마루·장판", unit: "평", price: 30000 }] : [],
       crew: ce ? ["예시팀장", "예시팀장2"] : [], quoteItems: qe || qo ? [...agg.values()].sort((a, z) => z.uses - a.uses) : [] };
     return json(m);
@@ -327,8 +327,8 @@ function docs(parts: string[], method: string, b: Record<string, unknown>): Resp
     const nq: QuoteBody = { ...oqRest, ...inp, no, date: inp.date || oq.date || ymdNow };
     const kept = Boolean(oa) && same(oqRest, nq);
     if (kept) nq.approval = oa;
-    const total = quoteSum(nq).total;
-    const data: QuoteData = { ...(old?.data ?? { by: ac.id }), id, no, title: nq.title ?? "", customer: nq.customer ?? "", site: nq.site ?? "", siteType: nq.siteType ?? "", date: nq.date, total, vatLabel: nq.vat === "incl" ? "부가세 포함" : "부가세 별도", updatedAt: Date.now(), device: "admin", quote: nq };
+    const qc = quoteSum(nq), total = qc.total;
+    const data: QuoteData = { ...(old?.data ?? { by: ac.id }), id, no, title: nq.title ?? "", customer: nq.customer ?? "", site: nq.site ?? "", siteType: nq.siteType ?? "", date: nq.date, total, vatLabel: qc.label, updatedAt: Date.now(), device: "admin", quote: nq };
     if (old) { old.data = data; old.updated = Date.now(); } else d.quotes.unshift({ id, updated: Date.now(), data });
     return json({ ok: true, id, no, total, approvalCleared: Boolean(oa) && !kept });
   }
@@ -339,6 +339,27 @@ function docs(parts: string[], method: string, b: Record<string, unknown>): Resp
     if (b.on) q.data.quote.approval = { at: Date.now() }; else delete q.data.quote.approval;
     q.updated = Date.now();
     return json({ ok: true });
+  }
+  // 서명 요청 링크 만들기(실제: 계약서 앱 sendRequest와 같은 순서·확인코드). 예시는 가짜 링크
+  if (parts[1] === "c" && parts[2] && parts[3] === "request" && method === "POST") {
+    if (!w || w.role === "leader") return json({ error: "서명 요청은 사장님·실장만 보낼 수 있어요." }, 403);
+    const c = d.contracts.find((x) => x.id === parts[2]);
+    if (!c || !mine(c)) return json({ error: "계약서를 찾을 수 없어요." }, 404);
+    if (c.status !== "draft") return json({ error: "이미 서명 요청을 보낸 계약서예요. 다시 보내려면 계약서를 고친 뒤(링크가 취소돼요) 보내 주세요.", code: "NOT_DRAFT" }, 409);
+    const k = contractCalc(c.data), miss: string[] = [];
+    if (!c.data.site?.addr?.trim()) miss.push("현장 주소");
+    if (!c.data.work?.start) miss.push("착공일");
+    if (!c.data.work?.end) miss.push("준공일");
+    if (!(k.total > 0)) miss.push("계약금액");
+    if (k.pct !== 100) miss.push("대금 비율 합 100%");
+    if (miss.length) return json({ error: `보내기 전에 채워 주세요: ${miss.join(", ")}`, code: "MISSING", missing: miss }, 409);
+    const link = `https://sign.bandeutjipsuri.co.kr/s/?t=DEMO${Date.now().toString(36)}`;
+    const sup = { name: "다다워크", brand: "다다철거", rep: "예시대표" };
+    c.data = { ...c.data, sup, status: "request", reqLink: link, reqAt: Date.now(), hash: "DEMO-0000-0000" } as ContractData;
+    c.status = "request"; c.updated = Date.now();
+    c.extra.requests.unshift({ id: `RDemo${Date.now().toString(36)}`, status: "pending", created: Date.now(), expires: Date.now() + 14 * 864e5 } as unknown as DemoContract["extra"]["requests"][number]);
+    const nm = c.data.client?.kind === "biz" ? c.data.client?.bizname : c.data.client?.name;
+    return json({ ok: true, link, hash: "DEMO-0000-0000", text: `[다다철거] ${nm ? `${nm}님, ` : ""}철거공사 계약서입니다. 링크에서 내용을 확인하시고 동의·서명해 주세요.` });
   }
   // 계약서 저장(실제 DB oa_doc_contract_save와 같은 규칙)
   if (parts[1] === "c" && parts[2] && method === "PUT") {
@@ -351,10 +372,13 @@ function docs(parts: string[], method: string, b: Record<string, unknown>): Resp
     const cur = isNew ? null : d.contracts.find((x) => x.id === parts[2]);
     if (!isNew && (!cur || !mine(cur))) return json({ error: "찾을 수 없어요." }, 404);
     if (cur?.status === "signed") return json({ error: "서명이 끝난 계약서는 여기서 고치지 않아요. 바뀐 내용은 계약서 앱의 변경 계약으로 받아요.", code: "SIGNED" }, 409);
-    const base: ContractData = cur?.data ?? { no: `DD-${ymdNow.slice(2).replace(/-/g, "")}-DEMO`, tv: 3, date: ymdNow, created: Date.now(), vat: "excl", discount: 0, pay: { dep: 30, mid: 0, bal: 70, balDays: 0, midWhen: "" },
-      ...(() => { const l = d.contracts.find((x) => x.data.cancel); return l ? { cancel: l.data.cancel, late: l.data.late, delay: l.data.delay, defectM: l.data.defectM, confirmDays: l.data.confirmDays, noticeDays: l.data.noticeDays } : {}; })(),
-      waste: "incl", special: [], staff: [],
-      sup: { name: "다다워크", brand: "다다철거", rep: "예시대표", bank: "예시은행", acct: "000-0000-0000", holder: "다다워크" } };
+    // 새 계약서는 계약서 앱 newContract()와 같은 처음 값(실제 DB oa_doc_contract_save와 같음). 공급자 정보는 서명 요청 때 채움
+    const base: ContractData = cur?.data ?? { no: "", tv: 3, kind: "demo", date: ymdNow, created: Date.now(), items: [], vat: "excl", waste: "sep", wasteNote: "", keep: "", discount: 0,
+      pay: { dep: 30, mid: 0, bal: 70, midWhen: "", balDays: 0 }, late: 6, delay: 0.5, cancel: { days: 3, before: 5, after: 10, refund: 7 }, confirmDays: 3, defectM: 1, noticeDays: 7,
+      special: ["", "", ""], tol: 5, plumb: { who: "other", co: "" }, check: { ...defaultChecklist() }, sup: null, staff: [] } as unknown as ContractData;
+    // 견적서에서 이어 왔으면 그 견적서에 '계약서로 넘김'을 적는다(견적서 도구 contractAt과 같음)
+    const qid = typeof inp.quoteId === "string" ? inp.quoteId : ""; delete inp.quoteId;
+    if (isNew && qid) { const qq = d.quotes.find((x) => x.id === qid); if (qq?.data.quote) (qq.data.quote as Record<string, unknown>).contractAt = Date.now(); }
     const data = { ...base, ...(inp as ContractData), client: { ...(base.client ?? {}), ...((inp.client ?? {}) as ContractData["client"]) }, status: "draft", updated: Date.now() } as ContractData;
     let voided = 0;
     if (cur) {
@@ -372,7 +396,7 @@ function docs(parts: string[], method: string, b: Record<string, unknown>): Resp
       const x = cFor(w, c.data);
       const req = c.extra.requests.find((r) => r.status !== "void");
       return { id: c.id, no: x.no, title: x.title, status: c.status, date: x.date, client: x.client?.bizname || x.client?.name, clientKind: x.client?.kind, addr: x.site?.addr, start: x.work?.start, end: x.work?.end, workName: x.work?.name,
-        sum: w.role === "leader" ? undefined : (x.items ?? []).reduce((s, it) => s + (it.price ?? 0), 0), vat: x.vat, signedAt: x.signedAt, updated: c.updated, staff: x.staff,
+        sum: w.role === "leader" ? undefined : contractCalc(x).total, vat: x.vat, signedAt: x.signedAt, updated: c.updated, staff: x.staff,
         req, idvAlert: w.role === "leader" ? undefined : c.extra.idvLog.filter((l) => !l.seen && ["name_mismatch", "birth_mismatch", "used"].includes(l.result)).length || undefined,
         changes: c.extra.changes.length || undefined, doneSign: c.extra.doneSigns[0]?.status, done: Boolean(x.done) };
     });

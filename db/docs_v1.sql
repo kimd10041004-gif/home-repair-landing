@@ -26,6 +26,27 @@ begin
 end $$;
 
 -- 계약서 한 장 요약(목록 줄)
+-- 계약서 앱 num(): 숫자·점·빼기만 남겨 숫자로(안 되면 0)
+create or replace function public._doc_jsnum(p text) returns numeric
+language plpgsql immutable set search_path = public as $$
+declare s text := regexp_replace(coalesce(p, ''), '[^0-9.\-]', '', 'g');
+begin
+  if s ~ '^-?([0-9]+\.?[0-9]*|\.[0-9]+)$' then return s::numeric; end if;
+  return 0;
+end $$;
+
+-- 계약 합계(계약서 앱 core.js calc와 같은 식): 수량×단가 합 − 할인, 부가세 별도면 10% 더함(반올림)
+create or replace function public._doc_ctotal(d jsonb) returns bigint
+language plpgsql immutable set search_path = public as $$
+declare base numeric := 0; it jsonb;
+begin
+  for it in select * from jsonb_array_elements(case when jsonb_typeof(d->'items') = 'array' then d->'items' else '[]'::jsonb end) loop
+    base := base + public._doc_jsnum(it->>'qty') * public._doc_jsnum(it->>'price');
+  end loop;
+  base := base - public._doc_jsnum(d->>'discount');
+  return round(case when d->>'vat' = 'excl' then base + round(base * 0.1) else base end)::bigint;
+end $$;
+
 create or replace function public._doc_csum(w jsonb, c public.contracts) returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_strip_nulls(jsonb_build_object(
@@ -34,8 +55,7 @@ language sql stable security definer set search_path = public as $$
     'clientKind', d->'client'->'kind',
     'addr', coalesce(nullif(d->'site'->>'addr', ''), nullif(d->'client'->>'addr', '')),
     'start', d->'work'->'start', 'end', d->'work'->'end', 'workName', d->'work'->'name',
-    'sum', case when w->>'role' = 'leader' then null else (select sum(case when jsonb_typeof(it->'price') = 'number' then (it->>'price')::numeric else 0 end)
-             from jsonb_array_elements(case when jsonb_typeof(c.data->'items') = 'array' then c.data->'items' else '[]'::jsonb end) it) end,
+    'sum', case when w->>'role' = 'leader' then null else public._doc_ctotal(c.data) end,
     'vat', d->'vat', 'signedAt', d->'signedAt', 'created', d->'created', 'updated', public._ms(c.updated_at),
     'staff', d->'staff',
     'req', (select jsonb_build_object('status', s.status, 'viewed', public._ms(s.viewed_at), 'signed', public._ms(s.signed_at), 'created', public._ms(s.created_at), 'expires', public._ms(s.expires_at))
@@ -148,6 +168,6 @@ begin
   return jsonb_build_object('ok', true, 'updated', public._ms(q.updated_at), 'data', d);
 end $$;
 
-revoke execute on function public._doc_who(text), public._doc_csum(jsonb, public.contracts) from public, anon, authenticated;
+revoke execute on function public._doc_who(text), public._doc_jsnum(text), public._doc_ctotal(jsonb), public._doc_csum(jsonb, public.contracts) from public, anon, authenticated;
 revoke execute on function public.oa_doc_list(text, text), public.oa_doc_contract(text, text, text), public.oa_doc_quote(text, text, text) from public;
 grant execute on function public.oa_doc_list(text, text), public.oa_doc_contract(text, text, text), public.oa_doc_quote(text, text, text) to anon, authenticated;

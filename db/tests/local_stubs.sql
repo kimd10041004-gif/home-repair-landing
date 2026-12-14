@@ -4,7 +4,7 @@ create schema extensions;
 create extension pgcrypto schema extensions;
 create table public.owner (id int primary key, settings jsonb not null default '{}');
 insert into public.owner values (1, '{"bizno":"505-26-66695","rep":"권태우","ptnIdvLive":false}');
-create table public.contracts (id text primary key, status text, data jsonb default '{}');
+create table public.contracts (id text primary key, status text, data jsonb default '{}', updated_at timestamptz default now());
 create table public.events (id text primary key, data jsonb not null default '{}');
 -- 사장님 확인 흉내: 'ownerpw' 비밀번호, 'S.owner' 세션
 create function public._auth_pass(p_pass text) returns text language sql as $$ select case when p_pass = 'ownerpw' then 'OK' else 'BAD_PASS' end $$;

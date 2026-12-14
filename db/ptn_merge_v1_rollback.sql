@@ -6,7 +6,8 @@ do $$ begin
     raise exception '업체 계정이나 업체 요청 현장이 있어 되돌리기를 멈춥니다';
   end if;
 end $$;
-drop function if exists public.pa_ptn_invite(text, text, jsonb), public.pa_ptn_evidence(text, text), public.pa_ptn_stmt_make(text, text, text, jsonb);
+drop function if exists public.pa_ptn_invite(text, text, jsonb), public.pa_ptn_evidence(text, text), public.pa_ptn_stmt_make(text, text, text, jsonb),
+  public.pa_contract_pick(text), public.pa_ptn_stmt_paid(text, text, text, text, numeric, text);
 alter table public.partner_users drop constraint if exists partner_users_org_id_fkey;
 alter table public.partner_users add constraint partner_users_org_id_fkey foreign key (org_id) references public.partner_orgs(id) on delete cascade;
 alter table public.partner_jobs drop constraint if exists partner_jobs_org_id_fkey;
@@ -267,4 +268,5 @@ begin
 end $function$;
 
 drop function if exists public._ptn_list_do(), public._ptn_save_do(text, jsonb), public._ptn_invite_do(text, text, jsonb), public._ptn_evidence_do(text),
-  public._ptn_stmt_do(text, text, text, jsonb), public._ptn_portal(public.ptn_partners), public._ptn_discount(jsonb);
+  public._ptn_stmt_do(text, text, text, jsonb), public._ptn_portal(public.ptn_partners), public._ptn_discount(jsonb),
+  public._ptn_base(numeric, text, text), public._ptn_stmt_paid(text, text);

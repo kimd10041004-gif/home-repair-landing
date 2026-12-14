@@ -70,7 +70,7 @@ export function demoPartners(): PtnList {
     found: [{ co: "예시 새벽인테리어", jobs: 1, amount: 500000 }],
     data: [
       base("pDemoJob01", "jobgiver", "예시 일감업체 가", { aliases: ["예시가", "가 컴퍼니"], jobs: 3, jobs_amount: 1000000, memo: "일정 기록에 이름이 세 가지로 적혀 있음",
-        months: [{ month: m(0), count: 1, amount: 300000, paid: 0 }, { month: m(1), count: 2, amount: 700000, paid: 0 }] }),
+        months: [{ month: m(0), count: 1, amount: 300000, paid: 0 }, { month: m(1), count: 2, amount: 700000, paid: 0, base: 650000, calc: 65000 }] }),
       base("pDemoJob02", "jobgiver", "예시 디자인 나", { jobs: 1, jobs_amount: 340000, months: [{ month: m(1), count: 1, amount: 340000, paid: 0 }] }),
       base("pDemoJob03", "jobgiver", "예시 시험 일감업체", { test: true, status: "active", joined_at: iso(1),
         join: { token: "demo", status: "signed", signed_at: iso(1), expires_at: iso(-13), views: 2, idv: true, biz: "계속사업자" },

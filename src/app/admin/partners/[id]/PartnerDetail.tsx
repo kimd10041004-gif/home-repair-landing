@@ -6,10 +6,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
-  KIND_DESC, KIND_LABEL, PORTAL_KINDS, addMonth, calcLabel, monthLabel, nextAction, partnerSteps, seoulMonth, settleLine, settleRows, stmtUrl,
+  KIND_DESC, KIND_LABEL, PORTAL_KINDS, addMonth, calcLabel, monthCalc, monthLabel, nextAction, partnerSteps, seoulMonth, settleLine, settleRows, stmtUrl,
   type PtnPartner,
 } from "@/lib/ptnShared";
-import { AccountsPanel, Badge, ConnectCard, EditPanel, EvidencePanel, InvitePanel, JobRow, Section, StatementMaker, btn, call, date, errMsg, ghost, usePartners, won } from "../parts";
+import { AccountsPanel, Badge, ConnectCard, EditPanel, EvidencePanel, InvitePanel, JobRow, PaidPanel, Section, StatementMaker, btn, call, date, errMsg, ghost, usePartners, won } from "../parts";
 
 function Steps({ p }: { p: PtnPartner }) {
   const steps = partnerSteps(p);
@@ -45,7 +45,7 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
   // 할 일에서 눌러 들어오면 그 칸으로 내려 준다
   useEffect(() => {
     if (!p || !want) return;
-    const target = { invite: "join", reinvite: "join", statement: "settle-month", objection: "settle-month", account: "accounts" }[want];
+    const target = { invite: "join", reinvite: "join", statement: "settle-month", objection: "settle-month", pay: "settle-month", account: "accounts" }[want];
     if (target) document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [p, want]);
 
@@ -89,6 +89,7 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
   else if (a.kind === "account") primary = <button type="button" className={btn} onClick={() => go("accounts")}>업체 계정 만들기</button>;
   else if (a.kind === "statement") primary = <button type="button" className={btn} onClick={() => { setStmtOpen(a.month); go("settle-month"); }}>{monthLabel(a.month)} 정산서 만들기</button>;
   else if (a.kind === "jobs") primary = <button type="button" className={btn} onClick={() => go("jobs")}>견적 요청 보기</button>;
+  else if (a.kind === "pay") primary = <button type="button" className={btn} onClick={() => go("settle-month")}>월 정산으로 가기</button>;
   else if (a.kind === "objection") primary = <button type="button" className={btn} onClick={() => go("settle-month")}>이의 내용 보기</button>;
 
   return (
@@ -123,20 +124,26 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
             const j = (p.months ?? []).find((x) => x.month === m);
             const s = (p.stmt_months ?? {})[m];
             if (!j && !s) return null;
-            const calc = s?.calc ?? (j && p.settle?.mode !== "unit" ? Math.round((j.amount * (Number(p.settle?.rate) || 0)) / 100) : null);
-            const st = !s ? (m >= cur ? "이번 달 진행 중" : signed ? "정산서 안 만듦" : "가입 서명 전") : s.status === "confirmed" ? "확인 서명" : s.status === "objected" ? "이의 제기" : s.deemed ? "확인 간주" : `답 대기 ~${date(s.due_at)}`;
+            const calc = s?.calc ?? monthCalc(j, p.settle);
+            const st = s?.paid ? `${p.settle?.mode === "discount" ? "입금" : "지급"} 끝` : !s ? (m >= cur ? "이번 달 진행 중" : signed ? "정산서 안 만듦" : "가입 서명 전") : s.status === "confirmed" ? "확인 서명" : s.status === "objected" ? "이의 제기" : s.deemed ? "확인 간주" : `답 대기 ~${date(s.due_at)}`;
             return (
-              <li key={m} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 py-2 text-sm">
-                <span><b>{monthLabel(m)}</b> {j ? `일감 ${j.count}건 · ${won(j.amount)}` : ""}{calc != null && p.settle?.mode !== "unit" ? ` · ${lbl.label} ${won(calc)}` : ""}</span>
-                <span className="flex items-center gap-2">
-                  <span className={s?.status === "objected" ? "font-semibold text-red-700" : !s && signed && m < cur ? "font-semibold text-[#c2410c]" : "text-slate-600"}>{st}</span>
-                  {s && <a className="text-[#23392f] underline" href={stmtUrl(s.token)} target="_blank" rel="noopener noreferrer">보기</a>}
-                </span>
+              <li key={m} className="grid gap-1 border-t border-slate-100 py-2 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span><b>{monthLabel(m)}</b> {j ? `일감 ${j.count}건 · ${won(j.amount)}` : ""}{calc != null && p.settle?.mode !== "unit" ? ` · ${lbl.label} ${won(calc)}` : ""}</span>
+                  <span className="flex items-center gap-2">
+                    <span className={s?.status === "objected" ? "font-semibold text-red-700" : !s && signed && m < cur ? "font-semibold text-[#c2410c]" : "text-slate-600"}>{st}</span>
+                    {s && <a className="text-[#23392f] underline" href={stmtUrl(s.token)} target="_blank" rel="noopener noreferrer">보기</a>}
+                  </span>
+                </div>
+                {j?.base != null && j.base !== j.amount && <p className="text-xs text-slate-500">부가세 기준을 정산 조건에 맞춰 {won(j.base)}로 계산했어요.</p>}
+                {j?.rateDiff && <p className="text-xs font-semibold text-amber-800">일정에 적힌 요율이 정산 조건과 다른 일감이 있어요. 정산서는 서명한 조건({p.settle?.rate}%)으로 계산해요.</p>}
+                {s && <PaidPanel p={p} month={m} s={s} onDone={reload} />}
               </li>
             );
           })}
         </ul>
         {!(p.months ?? []).length && !Object.keys(p.stmt_months ?? {}).length && <p className="text-sm text-slate-500">최근 6개월 일정에 이 업체 일감이 없어요.</p>}
+        {portal && myJobs.some((x) => ["contracted", "working", "done"].includes(x.status)) && <p className="text-xs text-slate-500">업체가 맡긴 현장도 계약서 앱 일정에 이 업체 이름({p.name})을 적어야 정산서에 들어가요.</p>}
         {signed ? (stmtOpen ? <StatementMaker p={p} month={typeof stmtOpen === "string" ? stmtOpen : undefined} onDone={reload} /> : (
           <button type="button" className={`${btn} justify-self-start`} onClick={() => setStmtOpen(true)}>월 정산서 만들기</button>
         )) : <p className="text-sm text-slate-500">가입 서명을 받은 뒤에 정산서를 만들 수 있어요.</p>}

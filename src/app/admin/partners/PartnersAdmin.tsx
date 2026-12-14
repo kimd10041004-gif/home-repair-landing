@@ -8,10 +8,10 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
-  KIND_LABEL, PTN_KINDS, SELF_JOIN, addMonth, calcLabel, monthLabel, nextAction, ptnTodoHref, ptnTodos, seoulMonth, settleLine, stmtUrl,
+  KIND_LABEL, PTN_KINDS, SELF_JOIN, addMonth, calcLabel, monthCalc, monthLabel, nextAction, ptnTodoHref, ptnTodos, seoulMonth, settleLine, stmtUrl,
   type PtnKind, type PtnList, type PtnPartner, type PtnTodo,
 } from "@/lib/ptnShared";
-import { AddPartner, Badge, ConnectCard, JobRow, StatementMaker, btn, call, errMsg, ghost, input, usePartners, won, date, type Job } from "./parts";
+import { AddPartner, Badge, ConnectCard, JobRow, PaidPanel, StatementMaker, btn, call, errMsg, ghost, input, usePartners, won, date, type Job } from "./parts";
 
 type Tab = "todo" | "list" | "jobs" | "month";
 const TABS: { key: Tab; label: string }[] = [
@@ -21,7 +21,7 @@ const TABS: { key: Tab; label: string }[] = [
   { key: "month", label: "월 정산" },
 ];
 const ACTION_LABEL: Partial<Record<PtnTodo["action"], string>> = {
-  approve: "승인하기", invite: "가입 링크", reinvite: "링크 다시 만들기", account: "계정 만들기", statement: "정산서 만들기", objection: "이의 보기",
+  approve: "승인하기", invite: "가입 링크", reinvite: "링크 다시 만들기", account: "계정 만들기", statement: "정산서 만들기", objection: "이의 보기", pay: "지급 기록하기",
 };
 
 function useTab(): [Tab, (t: Tab) => void] {
@@ -224,8 +224,7 @@ function MonthTab({ list, base, reload }: { list: PtnList; base: string; reload:
     .map((p) => {
       const m = (p.months ?? []).find((x) => x.month === month);
       const s = (p.stmt_months ?? {})[month];
-      const rate = Number(p.settle?.rate) || 0;
-      const calc = s?.calc ?? (m && p.settle?.mode !== "unit" ? Math.round((m.amount * rate) / 100) : null);
+      const calc = s?.calc ?? monthCalc(m, p.settle);
       return { p, m, s, calc };
     })
     .filter((r) => r.m || r.s || (r.p.test && r.p.join?.status === "signed"));
@@ -241,6 +240,7 @@ function MonthTab({ list, base, reload }: { list: PtnList; base: string; reload:
   const stateText = (r: (typeof rows)[number]) => {
     if (!r.s && !over) return "이번 달 진행 중";
     if (!r.s) return r.p.join?.status === "signed" ? "정산서 아직 안 만듦" : "가입 서명 전이라 정산서를 못 만들어요";
+    if (r.s.paid) return `${r.p.settle?.mode === "discount" ? "입금" : "지급"}까지 끝났어요`;
     if (r.s.status === "confirmed") return `업체 확인 서명 ${date(r.s.answered_at)}`;
     if (r.s.status === "objected") return "업체 이의 제기";
     if (r.s.deemed) return "답이 없어 확인한 것으로 봄";
@@ -275,13 +275,16 @@ function MonthTab({ list, base, reload }: { list: PtnList; base: string; reload:
                   <Link href={`${base}/partners/${r.p.id}`} className="min-w-0 underline-offset-2 hover:underline"><b>{r.p.name}</b> <span className="text-xs text-slate-500">{KIND_LABEL[r.p.kind]}</span></Link>
                   {r.p.test && <span className="rounded bg-amber-100 px-1.5 text-xs text-amber-800">시험</span>}
                 </div>
-                <p className="text-sm">{r.m ? `일감 ${r.m.count}건 · 공사금액 ${won(r.m.amount)}` : r.p.test ? "시험 업체는 예시 현장 3건으로 만들어요" : "일정에 일감 없음"}{r.calc != null && r.p.settle?.mode !== "unit" ? <> · {lbl.label} <b>{won(r.calc)}</b></> : null}</p>
+                <p className="text-sm">{r.m ? `일감 ${r.m.count}건 · 일정 금액 ${won(r.m.amount)}` : r.p.test ? "시험 업체는 예시 현장 3건으로 만들어요" : "일정에 일감 없음"}{r.calc != null && r.p.settle?.mode !== "unit" ? <> · {lbl.label} <b>{won(r.calc)}</b></> : null}</p>
+                {r.m?.base != null && r.m.base !== r.m.amount && <p className="text-xs text-slate-500">부가세 기준을 정산 조건({r.p.settle?.vat === "incl" ? "부가세 포함" : "부가세 별도"})에 맞춰 {won(r.m.base)}로 계산했어요.</p>}
+                {r.m?.rateDiff && <p className="text-xs font-semibold text-amber-800">일정에 적힌 요율이 정산 조건({r.p.settle?.rate}%)과 다른 일감이 있어요. 정산서는 서명한 조건으로 계산해요.</p>}
                 <p className={`text-sm ${r.s?.status === "objected" ? "font-semibold text-red-700" : !r.s && can && over ? "font-semibold text-[#c2410c]" : "text-slate-600"}`}>{stateText(r)}</p>
                 <div className="flex flex-wrap gap-2">
                   {r.s && <a className={`${ghost} inline-flex items-center`} href={stmtUrl(r.s.token)} target="_blank" rel="noopener noreferrer">정산서 보기 ↗</a>}
                   {can && over && <button type="button" className={r.s ? ghost : btn} onClick={() => setOpen(open === r.p.id ? null : r.p.id)}>{r.s ? "다시 만들기" : "정산서 만들기"}</button>}
                 </div>
                 {open === r.p.id && <StatementMaker key={month} p={r.p} month={month} onDone={reload} />}
+                {r.s && <PaidPanel p={r.p} month={month} s={r.s} onDone={reload} />}
               </li>
             );
           })}

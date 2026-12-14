@@ -130,6 +130,23 @@ function partners(parts: string[], method: string, b: Record<string, unknown>, u
     });
   }
   if (parts[1] === "jobs" && method === "PATCH") return json({ ok: true });
+  if (parts[1] === "pick" && method === "GET")
+    return json({
+      contracts: [
+        { id: "cDemo1", no: "D-예시-001", title: "예시 상가 원상복구", who: "예시 고객", addr: "예시 강남구", date: today(), status: "signed" },
+        { id: "cDemo2", no: "D-예시-002", title: "예시 아파트 철거", who: "예시 손님", addr: "예시 송파구", date: today(), status: "draft" },
+      ],
+      sites: d.sites.slice(0, 5).map((x) => ({ id: x.id, title: x.title, customer: x.customer, startDate: x.startDate, status: x.status, contractNo: "" })),
+      errors: [],
+    });
+  if (parts[1] === "paid" && method === "POST") {
+    const p = find(b.id);
+    const sm = p?.stmt_months?.[String(b.month)];
+    if (!p || !sm) return json({ error: "NO_STMT" }, 400);
+    sm.paid = { on: String(b.on), amount: Number(b.amount), memo: String(b.memo ?? ""), at: now };
+    log(p.id, "stmt.paid");
+    return json({ ok: true });
+  }
   if (parts[1] === "users" && method === "POST") {
     const p = find(b.org_id);
     if (!p) return json({ error: "NOT_FOUND" }, 400);

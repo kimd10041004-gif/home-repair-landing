@@ -78,6 +78,22 @@ begin
 end $$;
 
 -- ── 4. 명부 다루기: 내부 함수 하나를 두 입구(업체용 사이트 op_, 홈페이지 pa_)가 같이 쓴다 ──
+/* 정산 기준 금액: 일정에 적힌 금액(부가세 포함/별도)을 정산 조건의 부가세 기준으로 맞춘다.
+   일정 금액에 부가세 표시가 없으면 정산 조건과 같은 기준으로 본다. */
+create or replace function public._ptn_base(p_amount numeric, p_line_vat text, p_settle_vat text) returns numeric
+language sql immutable set search_path = public as $$
+  select case
+    when coalesce(p_line_vat, p_settle_vat, 'excl') = coalesce(p_settle_vat, 'excl') then coalesce(p_amount, 0)
+    when p_line_vat = 'incl' then round(coalesce(p_amount, 0) / 1.1)   -- 부가세 포함 금액 → 공급가액
+    else round(coalesce(p_amount, 0) * 1.1)                              -- 공급가액 → 부가세 포함
+  end $$;
+
+/* 정산서 지급·입금 확인 기록 (ptn_log 'stmt.paid'에서 그 달의 마지막 것) */
+create or replace function public._ptn_stmt_paid(p_id text, p_month text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('on', l.detail->>'on', 'amount', (l.detail->>'amount')::numeric, 'memo', l.detail->>'memo', 'at', l.at)
+  from public.ptn_log l where l.ref = p_id and l.ev = 'stmt.paid' and l.detail->>'month' = p_month order by l.id desc limit 1 $$;
+
 create or replace function public._ptn_list_do() returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
@@ -95,8 +111,11 @@ language sql stable security definer set search_path = public as $$
        'stmts', (select jsonb_build_object('count', count(*), 'waiting', count(*) filter (where s.status = 'sent' and s.due_at >= now()),
           'objected', count(*) filter (where s.status = 'objected'), 'last_month', max(s.month)) from public.ptn_statements s where s.partner_id = p.id and s.status <> 'void'),
        /* 최근 6개월 일정 속 일감(월별 건수·금액·받은 금액) — 월 정산 모아 보기용 */
-       'months', coalesce((select jsonb_agg(jsonb_build_object('month', m, 'count', n, 'amount', amt, 'paid', pd) order by m desc) from (
+       'months', coalesce((select jsonb_agg(jsonb_build_object('month', m, 'count', n, 'amount', amt, 'paid', pd, 'base', bs,
+            'calc', round(bs * coalesce((p.settle->>'rate')::numeric, 0) / 100), 'rateDiff', rd) order by m desc) from (
           select left(e.data->>'start', 7) m, count(*) n, sum(coalesce((e.data->'job'->>'amount')::numeric, 0)) amt,
+            sum(public._ptn_base((e.data->'job'->>'amount')::numeric, e.data->'job'->>'vat', p.settle->>'vat')) bs,
+            bool_or(coalesce(nullif(e.data->'job'->>'rate', '')::numeric, (p.settle->>'rate')::numeric) is distinct from (p.settle->>'rate')::numeric and p.settle->>'mode' <> 'unit') rd,
             sum(case when coalesce((e.data->'job'->>'paid')::boolean, false) then coalesce((e.data->'job'->>'amount')::numeric, 0) else 0 end) pd
           from public.events e where e.data ? 'job' and coalesce(e.data->>'start', '') ~ '^\d{4}-\d{2}'
             and left(e.data->>'start', 7) >= to_char((now() at time zone 'Asia/Seoul') - interval '6 months', 'YYYY-MM')
@@ -104,7 +123,8 @@ language sql stable security definer set search_path = public as $$
           group by 1) mm), '[]'::jsonb),
        /* 달마다 가장 최근 정산서 상태 */
        'stmt_months', coalesce((select jsonb_object_agg(s.month, jsonb_build_object('status', s.status, 'due_at', s.due_at, 'deemed', s.status = 'sent' and s.due_at < now(),
-          'token', s.token, 'calc', s.snapshot->'totals'->'calc', 'amount', s.snapshot->'totals'->'amount', 'answered_at', s.answered_at))
+          'token', s.token, 'calc', s.snapshot->'totals'->'calc', 'amount', s.snapshot->'totals'->'amount', 'answered_at', s.answered_at,
+          'paid', public._ptn_stmt_paid(p.id, s.month)))
           from (select distinct on (month) * from public.ptn_statements where partner_id = p.id and status <> 'void' order by month, created_at desc) s), '{}'::jsonb))
        order by p.is_test, p.kind, p.name) from public.ptn_partners p), '[]'::jsonb),
     'found', coalesce((select jsonb_agg(jsonb_build_object('co', co, 'jobs', n, 'amount', amt) order by amt desc) from (
@@ -193,14 +213,18 @@ begin
   else
     lines := (select coalesce(jsonb_agg(jsonb_build_object('eid', e.id, 'date', e.data->>'start', 'title', left(e.data->>'title', 80),
       'amount', coalesce((e.data->'job'->>'amount')::numeric, 0), 'vat', e.data->'job'->>'vat', 'rate', e.data->'job'->>'rate',
-      'paid', coalesce((e.data->'job'->>'paid')::boolean, false), 'paidAt', e.data->'job'->>'paidAt', 'feePaid', coalesce((e.data->'job'->>'feePaid')::boolean, false)) order by e.data->>'start'), '[]'::jsonb)
+      'paid', coalesce((e.data->'job'->>'paid')::boolean, false), 'paidAt', e.data->'job'->>'paidAt', 'feePaid', coalesce((e.data->'job'->>'feePaid')::boolean, false),
+      'base', public._ptn_base((e.data->'job'->>'amount')::numeric, e.data->'job'->>'vat', p.settle->>'vat')) order by e.data->>'start'), '[]'::jsonb)
       from public.events e where e.data ? 'job' and left(e.data->>'start', 7) = p_month
         and public._ptn_norm(e.data->'job'->>'co') = any(array(select public._ptn_norm(x) from unnest(array[p.name] || p.aliases) x)));
   end if;
   if jsonb_array_length(lines) = 0 then return jsonb_build_object('error', 'NO_LINES'); end if;
-  tot := (select jsonb_build_object('count', count(*), 'amount', sum((x->>'amount')::numeric),
+  /* 줄마다 정산 기준 금액(부가세 기준 맞춤)과 정산 금액. 요율은 서명한 정산 조건을 따른다. */
+  lines := (select jsonb_agg(x || jsonb_build_object('base', coalesce((x->>'base')::numeric, (x->>'amount')::numeric),
+      'calc', round(coalesce((x->>'base')::numeric, (x->>'amount')::numeric) * coalesce((p.settle->>'rate')::numeric, 0) / 100))) from jsonb_array_elements(lines) x);
+  tot := (select jsonb_build_object('count', count(*), 'amount', sum((x->>'amount')::numeric), 'base', sum((x->>'base')::numeric), 'vat', p.settle->>'vat',
       'rate', coalesce((p.settle->>'rate')::numeric, 0), 'mode', p.settle->>'mode',
-      'calc', round(sum((x->>'amount')::numeric) * coalesce((p.settle->>'rate')::numeric, 0) / 100),
+      'calc', sum((x->>'calc')::numeric),
       'paidAmount', sum(case when (x->>'paid')::boolean then (x->>'amount')::numeric else 0 end))
     from jsonb_array_elements(lines) x);
   days := greatest(3, least(30, coalesce((p.settle->>'objectDays')::int, 7)));
@@ -344,9 +368,35 @@ begin
     join public.ptn_partners o on o.id = j.org_id left join public.contracts c on c.id = j.contract_id), '[]'::jsonb));
 end $$;
 
+/* 현장 요청에 이을 계약서 고르기: 최근 계약서 60건 (번호·제목·손님·주소 앞부분·날짜·상태만) */
+create or replace function public.pa_contract_pick(p_key text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public._pa_ok(p_key) then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  return jsonb_build_object('ok', true, 'data', coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'no', c.data->>'no', 'title', left(c.data->>'title', 60),
+      'who', left(coalesce(nullif(c.data->'client'->>'bizname', ''), c.data->'client'->>'name'), 40), 'addr', left(c.data->'site'->>'addr', 40),
+      'date', c.data->>'date', 'status', c.status) order by c.updated_at desc nulls last)
+    from (select * from public.contracts order by updated_at desc nulls last limit 60) c), '[]'::jsonb));
+end $$;
+
+/* 정산서 지급(다다→업체) 또는 입금(고객사→다다) 확인을 기록한다. 지울 수 없는 기록으로 남는다. */
+create or replace function public.pa_ptn_stmt_paid(p_key text, p_id text, p_month text, p_on text, p_amount numeric, p_memo text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public._pa_ok(p_key) then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  if p_month is null or p_month !~ '^\d{4}-(0[1-9]|1[0-2])$' then return jsonb_build_object('error', 'BAD_MONTH'); end if;
+  if p_on is null or p_on !~ '^\d{4}-\d{2}-\d{2}$' then return jsonb_build_object('error', 'BAD_DATE'); end if;
+  if p_amount is null or p_amount < 0 or p_amount > 10000000000 then return jsonb_build_object('error', 'BAD_AMOUNT'); end if;
+  if not exists (select 1 from public.ptn_statements where partner_id = p_id and month = p_month and status <> 'void') then return jsonb_build_object('error', 'NO_STMT'); end if;
+  perform public._ptn_log(p_id, 'stmt.paid', jsonb_build_object('month', p_month, 'on', p_on, 'amount', p_amount, 'memo', left(coalesce(p_memo, ''), 200), 'by', 'homepage'));
+  return jsonb_build_object('ok', true);
+end $$;
+
 -- ── 7. 실행 권한: 내부 함수는 막고, 입구 함수만 연다 ─────────────────────────────
 revoke execute on function public._ptn_portal(public.ptn_partners), public._ptn_discount(jsonb), public._ptn_list_do(), public._ptn_save_do(text, jsonb),
   public._ptn_invite_do(text, text, jsonb), public._ptn_evidence_do(text), public._ptn_stmt_do(text, text, text, jsonb),
-  public.pa_ptn_invite(text, text, jsonb), public.pa_ptn_evidence(text, text), public.pa_ptn_stmt_make(text, text, text, jsonb)
+  public.pa_ptn_invite(text, text, jsonb), public.pa_ptn_evidence(text, text), public.pa_ptn_stmt_make(text, text, text, jsonb),
+  public._ptn_stmt_paid(text, text), public.pa_contract_pick(text), public.pa_ptn_stmt_paid(text, text, text, text, numeric, text)
   from public, anon, authenticated;
-grant execute on function public.pa_ptn_invite(text, text, jsonb), public.pa_ptn_evidence(text, text), public.pa_ptn_stmt_make(text, text, text, jsonb) to anon;
+grant execute on function public.pa_ptn_invite(text, text, jsonb), public.pa_ptn_evidence(text, text), public.pa_ptn_stmt_make(text, text, text, jsonb),
+  public.pa_contract_pick(text), public.pa_ptn_stmt_paid(text, text, text, text, numeric, text) to anon;

@@ -93,6 +93,7 @@ export const EVENT_LABEL: Record<string, string> = {
   "stmt.first_view": "정산서 처음 열람",
   "stmt.confirm": "정산서 확인(서명)",
   "stmt.object": "정산서 이의 제기",
+  "stmt.paid": "정산 지급·입금 확인",
 };
 
 /** 업체 가입·정산서 화면이 있는 업체용 사이트 */
@@ -143,7 +144,10 @@ export const PTN_ERROR_TEXT: Record<string, string> = {
   WEAK_PASS: "비밀번호는 8자 이상으로 정해 주세요.",
   LOGIN_TAKEN: "이미 쓰는 아이디예요.",
   NO_PORTAL: "외주 협력업체와 소개처는 업체 화면(현장 요청)을 쓰지 않아요.",
-  NO_CONTRACT: "그 계약서 번호(id)를 찾을 수 없어요.",
+  NO_CONTRACT: "그 계약서를 찾을 수 없어요. 목록에서 다시 골라 주세요.",
+  NO_STMT: "그 달 정산서가 없어요. 정산서를 먼저 만들어 주세요.",
+  BAD_DATE: "날짜를 다시 골라 주세요.",
+  BAD_AMOUNT: "금액을 숫자로 넣어 주세요.",
   NOT_FOUND: "업체를 찾을 수 없어요.",
   TOO_MANY: "더 만들 수 없어요.",
   IDV_TEST_MODE: "본인인증이 아직 시험 모드라 실제 업체 가입 링크는 만들 수 없어요. KG이니시스 실제 인증이 열리면 만들 수 있어요.",
@@ -160,8 +164,18 @@ export function ptnErrorText(code: string | undefined): string {
 
 // ── 화면에서 쓰는 계산: 진행 단계, 다음 할 일, 할 일 목록, 월 정산 ──────────────────
 
-export type MonthJobs = { month: string; count: number; amount: number; paid: number };
-export type StmtState = { status: "sent" | "confirmed" | "objected"; due_at: string; deemed: boolean; token: string; calc: number | null; amount: number | null; answered_at: string | null };
+/** 달마다 일정에 적힌 업체 일감. base는 정산 조건의 부가세 기준으로 맞춘 금액, calc는 그걸로 계산한 정산 금액 */
+export type MonthJobs = { month: string; count: number; amount: number; paid: number; base?: number; calc?: number; rateDiff?: boolean };
+export type StmtPaid = { on: string; amount: number; memo: string; at: string };
+export type StmtState = { status: "sent" | "confirmed" | "objected"; due_at: string; deemed: boolean; token: string; calc: number | null; amount: number | null; answered_at: string | null; paid?: StmtPaid | null };
+export type PickContract = { id: string; no: string | null; title: string | null; who: string | null; addr: string | null; date: string | null; status: string | null };
+export type PickSite = { id: string; title: string; customer: string; startDate: string; status: string; contractNo: string };
+
+/** 그 달 정산 금액: DB가 줄마다 계산한 값(부가세 기준 맞춤)을 쓰고, 없으면 금액×요율 */
+export function monthCalc(m: MonthJobs | undefined, s: Settle | null | undefined): number | null {
+  if (!m || s?.mode === "unit") return null;
+  return m.calc ?? Math.round((m.amount * (Number(s?.rate) || 0)) / 100);
+}
 
 /** 지금 달(서울 기준) "2026-12" */
 export function seoulMonth(d = new Date()): string {
@@ -196,6 +210,7 @@ export type NextAction =
   | { kind: "reinvite"; text: string; locked: boolean }
   | { kind: "wait_sign"; text: string }
   | { kind: "wait_stmt"; text: string; month: string }
+  | { kind: "pay"; text: string; month: string }
   | { kind: "account"; text: string }
   | { kind: "statement"; text: string; month: string }
   | { kind: "objection"; text: string; month: string }
@@ -219,6 +234,14 @@ export function nextAction(p: PtnPartner, idvLive: boolean, now = new Date()): N
   const last = addMonth(seoulMonth(now), -1);
   const lastJobs = (p.months ?? []).find((m) => m.month === last);
   if (lastJobs && lastJobs.count > 0 && !(p.stmt_months ?? {})[last]) return { kind: "statement", text: `${monthLabel(last)} 일감 ${lastJobs.count}건 정산서를 만들어 보내 주세요.`, month: last };
+  // 확인된 정산서인데 지급(입금) 기록이 없고 지급일이 됐으면
+  const payDay = (m: string) => `${addMonth(m, 1)}-${p.settle?.mode === "referral" ? "25" : "20"}`;
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(now);
+  const due = Object.entries(p.stmt_months ?? {}).filter(([m, s]) => (s.status === "confirmed" || s.deemed) && !s.paid && today >= payDay(m)).sort(([a], [b]) => a.localeCompare(b))[0];
+  if (due) {
+    const receive = p.settle?.mode === "discount";
+    return { kind: "pay", text: receive ? `${monthLabel(due[0])} 공사대금 입금일이 지났어요. 들어왔으면 입금 확인을 기록해 주세요.` : `${monthLabel(due[0])} 정산 ${due[1].calc != null ? `${Math.round(due[1].calc).toLocaleString("ko-KR")}원 ` : ""}지급일이에요. 보낸 뒤 지급 완료를 기록해 주세요.`, month: due[0] };
+  }
   const wait = Object.entries(p.stmt_months ?? {}).filter(([, s]) => s.status === "sent" && !s.deemed).sort(([a], [b]) => b.localeCompare(a))[0];
   if (wait) return { kind: "wait_stmt", text: `${monthLabel(wait[0])} 정산서를 보냈고, 업체 답을 기다리고 있어요.`, month: wait[0] };
   return { kind: "none", text: "지금 할 일이 없어요." };

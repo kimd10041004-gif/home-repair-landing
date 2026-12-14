@@ -98,6 +98,40 @@ begin
   r := public.op_ptn_save('S.owner', '{"kind":"referrer","name":"동네부동산"}');
   assert r->>'ok' = 'true' and exists(select 1 from public.ptn_log where ref = r->>'id' and detail->>'by' = 'dada'), 'op 등록 기록 by dada';
   raise notice 'PASS 11 업체용 사이트';
+  -- 12. 정산 금액: 일정 금액의 부가세 기준을 정산 조건에 맞춘다
+  assert public._ptn_base(1100000, 'incl', 'excl') = 1000000 and public._ptn_base(1000000, 'excl', 'incl') = 1100000
+     and public._ptn_base(500000, null, 'excl') = 500000 and public._ptn_base(500000, 'excl', 'excl') = 500000, '_ptn_base';
+  insert into public.ptn_joins(token, partner_id, status, snapshot, snap_hash, signed_at, doc_hash, consents)
+    values ('tok-signed-real-0000001', 'pExample01', 'signed', '{}', 'h', now(), 'doc2', '{"terms_ver":"ptn-1.0"}');
+  insert into public.events(id, data) values
+    ('e7', '{"start":"2026-11-03","title":"부가세 포함 적힌 현장","job":{"co":"예가","amount":1100000,"vat":"incl","rate":10}}'),
+    ('e8', '{"start":"2026-11-20","title":"부가세 별도 현장","job":{"co":"예시업체가","amount":400000,"vat":"excl","rate":"12"}}');
+  r := public.pa_ptn_stmt_make(k, 'pExample01', '2026-11', null);
+  assert r->>'ok' = 'true' and (r->'totals'->>'amount')::numeric = 1500000 and (r->'totals'->>'base')::numeric = 1400000 and (r->'totals'->>'calc')::numeric = 140000, 'fee vat: ' || r::text;
+  r2 := (select snapshot from public.ptn_statements where token = r->>'token');
+  assert (select sum((x->>'calc')::numeric) from jsonb_array_elements(r2->'lines') x) = 140000, '줄 합 = 합계';
+  r2 := (select x from jsonb_array_elements(public.pa_org_list(k)->'data') x where x->>'id' = 'pExample01');
+  assert (select (m->>'calc')::numeric from jsonb_array_elements(r2->'months') m where m->>'month' = '2026-11') = 140000, 'months calc: ' || (r2->'months')::text;
+  assert (select (m->>'rateDiff')::boolean from jsonb_array_elements(r2->'months') m where m->>'month' = '2026-11'), '요율 다른 일정 표시';
+  cid := public.pa_org_save(k, '{"kind":"referrer","name":"시험부동산"}')->>'id';
+  insert into public.ptn_joins(token, partner_id, status, snapshot, snap_hash, signed_at, doc_hash, consents)
+    values ('tok-signed-real-0000002', cid, 'signed', '{}', 'h', now(), 'doc3', '{"terms_ver":"ptn-1.0"}');
+  insert into public.events(id, data) values ('e9', '{"start":"2026-11-05","title":"소개 현장","job":{"co":"시험부동산","amount":1000000,"vat":"excl"}}');
+  r := public.pa_ptn_stmt_make(k, cid, '2026-11', null);
+  assert (r->'totals'->>'calc')::numeric = 55000, 'referral vat incl base: ' || r::text;
+  -- 지급 확인 기록
+  assert public.pa_ptn_stmt_paid(k, 'pExample01', '2026-10', '2026-12-20', 1, '')->>'error' = 'NO_STMT', '정산서 없는 달';
+  assert public.pa_ptn_stmt_paid(k, 'pExample01', '2026-11', '12/20', 1, '')->>'error' = 'BAD_DATE', '날짜 형식';
+  assert public.pa_ptn_stmt_paid('bad', 'pExample01', '2026-11', '2026-12-20', 1, '')->>'error' = 'FORBIDDEN', '키';
+  assert public.pa_ptn_stmt_paid(k, 'pExample01', '2026-11', '2026-12-21', 140000, '국민은행 이체')->>'ok' = 'true', 'paid';
+  r2 := (select x from jsonb_array_elements(public.pa_org_list(k)->'data') x where x->>'id' = 'pExample01');
+  assert r2->'stmt_months'->'2026-11'->'paid'->>'on' = '2026-12-21' and (r2->'stmt_months'->'2026-11'->'paid'->>'amount')::numeric = 140000, 'paid in list: ' || (r2->'stmt_months')::text;
+  -- 계약서 고르기
+  insert into public.contracts(id, status, data) values ('c-1', 'signed', '{"no":"D-2026-001","title":"상가 철거","client":{"name":"손님","bizname":"가게"},"site":{"addr":"서울 어딘가 1"},"date":"2026-11-02"}');
+  r := public.pa_contract_pick(k);
+  assert r->>'ok' = 'true' and r->'data'->0->>'no' = 'D-2026-001' and r->'data'->0->>'who' = '가게' and not (r->'data'->0 ? 'client'), 'pick: ' || r::text;
+  assert public.pa_contract_pick('bad')->>'error' = 'FORBIDDEN', 'pick key';
+  raise notice 'PASS 12 부가세 기준·지급 기록·계약서 고르기';
 end $$;
 -- 12. 권한
 select 'anon _ptn_list_do' t, has_function_privilege('anon', 'public._ptn_list_do()', 'execute') v

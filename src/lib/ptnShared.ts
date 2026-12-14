@@ -240,7 +240,10 @@ export function nextAction(p: PtnPartner, idvLive: boolean, now = new Date()): N
   const due = Object.entries(p.stmt_months ?? {}).filter(([m, s]) => (s.status === "confirmed" || s.deemed) && !s.paid && today >= payDay(m)).sort(([a], [b]) => a.localeCompare(b))[0];
   if (due) {
     const receive = p.settle?.mode === "discount";
-    return { kind: "pay", text: receive ? `${monthLabel(due[0])} 공사대금 입금일이 지났어요. 들어왔으면 입금 확인을 기록해 주세요.` : `${monthLabel(due[0])} 정산 ${due[1].calc != null ? `${Math.round(due[1].calc).toLocaleString("ko-KR")}원 ` : ""}지급일이에요. 보낸 뒤 지급 완료를 기록해 주세요.`, month: due[0] };
+    const pd = payDay(due[0]);
+    const when = today === pd ? "오늘이 지급일이에요" : `지급일(${Number(pd.slice(5, 7))}월 ${Number(pd.slice(8))}일)이 지났어요`;
+    const amt = due[1].calc != null ? `${Math.round(due[1].calc).toLocaleString("ko-KR")}원 ` : "";
+    return { kind: "pay", text: receive ? `${monthLabel(due[0])} 공사대금 ${when.replace("지급일", "입금일")}. 들어왔으면 입금 확인을 기록해 주세요.` : `${monthLabel(due[0])} 정산 ${amt}${when}. 보냈으면 지급 완료를 기록해 주세요.`, month: due[0] };
   }
   const wait = Object.entries(p.stmt_months ?? {}).filter(([, s]) => s.status === "sent" && !s.deemed).sort(([a], [b]) => b.localeCompare(a))[0];
   if (wait) return { kind: "wait_stmt", text: `${monthLabel(wait[0])} 정산서를 보냈고, 업체 답을 기다리고 있어요.`, month: wait[0] };

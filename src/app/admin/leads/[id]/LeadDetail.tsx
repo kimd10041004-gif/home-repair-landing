@@ -1,5 +1,6 @@
 "use client";
 
+import { particle } from "@/lib/josa";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LEAD_SOURCE_LABEL, LEAD_STAGE_LABEL, LEAD_STATUS_LABEL, leadSubStatus, leadSource, visitText, type Lead, type LeadStatus } from "@/lib/leadShared";
@@ -294,7 +295,7 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
       <Sheet open={sheet === "status"} title="진행 상태 바꾸기" onClose={() => setSheet(null)}>
         <ul className="divide-y divide-[#f2f4f6] overflow-hidden rounded-2xl bg-white">
           {FLOW.map((s) => (
-            <Row key={s} title={stageText(s)} onClick={() => { setSheet(null); if (s !== lead.status) void save({ status: s }, `'${LEAD_STATUS_LABEL[s]}'(으)로 바꿨어요.`); }}
+            <Row key={s} title={stageText(s)} onClick={() => { setSheet(null); if (s !== lead.status) void save({ status: s }, `'${LEAD_STATUS_LABEL[s]}'${particle(LEAD_STATUS_LABEL[s], "로")} 바꿨어요.`); }}
               selected={lead.status === s} />
           ))}
         </ul>

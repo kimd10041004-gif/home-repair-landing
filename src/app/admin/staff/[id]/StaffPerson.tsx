@@ -1,6 +1,7 @@
 "use client";
 
 // 직원 한 명: 지금 상태, 역할·소속, 할 수 있는 일, 비밀번호 링크, 막기·그만둠, 맡은 상담 넘기기, 이 사람 기록
+import { particle } from "@/lib/josa";
 import { useCallback, useEffect, useState } from "react";
 import { APP_ROLE_TEXT, contractAppRole, PERSON_STATUS_LABEL, type Perms } from "@/lib/orgShared";
 import { Empty, Group, NextCard, PageHead, Row, Sheet } from "../../partners/ui";
@@ -139,7 +140,7 @@ export default function StaffPerson({ id, base = "/admin", api = "/api/admin/sta
               const mine = r.linked?.id === p.id;
               const other = r.linked && !mine;
               return <Row key={r.name} title={r.name} sub={other ? `${r.linked!.name}님에게 연결됨` : mine ? "지금 연결된 이름" : r.role === "leader" ? "팀장" : undefined}
-                onClick={other || busy ? undefined : () => void act({ action: "app_link", name: mine ? "" : r.name }, mine ? "연결을 풀었어요. 이제 직원 이름으로 현장을 찾아요." : `'${r.name}'(으)로 연결했어요.`)}
+                onClick={other || busy ? undefined : () => void act({ action: "app_link", name: mine ? "" : r.name }, mine ? "연결을 풀었어요. 이제 직원 이름으로 현장을 찾아요." : `'${r.name}'${particle(r.name, "로")} 연결했어요.`)}
                 right={mine ? <span className="text-[14px] font-semibold text-[#d22030]">풀기</span> : undefined} />;
             })}
           </ul>

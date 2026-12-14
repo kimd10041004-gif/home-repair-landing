@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { josa } from "@/lib/josa";
+import { josa, particle } from "@/lib/josa";
 import { siteTextOn, stages, todos, type TodayData } from "@/lib/todayShared";
 import { crewHas } from "@/lib/orgShared";
 import { visitText } from "@/lib/leadShared";
@@ -181,7 +181,7 @@ export default function AdminToday() {
 
   const mineGroup = leader && (
     <Group title="내 현장" aside={<SeeAll href="/admin/sites?mine=1" />}
-      footer={me.linked ? `계약서 앱 일정에 '${me.crew}'(으)로 적힌 현장이에요.` : `팀장 이름이 아직 연결되지 않아 직원 이름 '${me.crew}'(으)로 찾고 있어요. 계약서 앱에 다른 이름으로 적혀 있으면 안 보여요. 사장님께 '직원 › 팀장 이름 연결'을 부탁해 주세요.`}>
+      footer={me.linked ? `계약서 앱 일정에 '${me.crew}'${particle(me.crew ?? "", "로")} 적힌 현장이에요.` : `팀장 이름이 아직 연결되지 않아 직원 이름 '${me.crew}'${particle(me.crew ?? "", "로")} 찾고 있어요. 계약서 앱에 다른 이름으로 적혀 있으면 안 보여요. 사장님께 '직원 › 팀장 이름 연결'을 부탁해 주세요.`}>
       {myOpen.length === 0
         ? <Row title="진행 중인 내 현장이 없어요" sub={me.linked ? undefined : "이름이 연결되면 여기에 떠요"} />
         : myOpen.slice(0, 5).map((s) => <Row key={s.id} title={s.title} sub={`${s.startDate ? `${Number(s.startDate.slice(5, 7))}/${Number(s.startDate.slice(8, 10))}` : "날짜 미정"}${s.endDate && s.endDate !== s.startDate ? `~${Number(s.endDate.slice(5, 7))}/${Number(s.endDate.slice(8, 10))}` : ""} · 공정 ${s.done}/${s.total}`} href={`/admin/sites/${s.id}`}

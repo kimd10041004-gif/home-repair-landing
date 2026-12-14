@@ -1,5 +1,6 @@
 "use client";
 
+import { particle } from "@/lib/josa";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { FieldLogSummary } from "@/lib/fieldLog";
@@ -117,7 +118,7 @@ export default function SitesList({ canAdd = true, crew = null, linked = false }
         {crew && <MiniChips label="보기" value={who} onChange={setWho} items={[{ key: "mine", label: `내 현장 ${(logs ?? []).filter(isMine).length}` }, { key: "all", label: `우리 팀 모두 ${(logs ?? []).length}` }]} />}
         <FilterChips label="현장 단계" value={tab} onChange={setTab} items={TABS.map((x) => ({ key: x.id, label: x.label, count: logs ? count(x.id) : undefined }))} />
         {crew && !linked && who === "mine" && (
-          <Notice>계약서 앱 팀장 이름이 아직 연결되지 않아 직원 이름 &apos;{crew}&apos;(으)로 찾고 있어요. 계약서 앱에 다른 이름으로 적혀 있으면 안 보여요. 사장님께 &apos;직원 › 팀장 이름 연결&apos;을 부탁해 주세요.</Notice>
+          <Notice>계약서 앱 팀장 이름이 아직 연결되지 않아 직원 이름 &apos;{crew}&apos;{particle(crew, "로")} 찾고 있어요. 계약서 앱에 다른 이름으로 적혀 있으면 안 보여요. 사장님께 &apos;직원 › 팀장 이름 연결&apos;을 부탁해 주세요.</Notice>
         )}
       </>}>
 

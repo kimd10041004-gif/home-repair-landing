@@ -2,6 +2,7 @@
 
 // 직원·권한: 직원 / 역할 / 회사·팀 / 기록 네 칸.
 // 처음부터 여러 회사(직영·지점·가맹)를 담을 수 있게 짰고, 지금은 다다철거 본점 하나만 켜져 있다.
+import { particle } from "@/lib/josa";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { APP_ROLE_TEXT, COMPANY_KIND_LABEL, contractAppRole, LOG_LABEL, type Company, type LogItem, type OrgData, type Perms, type Role } from "@/lib/orgShared";
@@ -89,7 +90,7 @@ function PeopleTab({ d, base, api, reload, addSignal }: { d: OrgData; base: stri
     try {
       await call(`${api}/${person.id}`, "POST", { action: "app_link", name });
       setPicking(null);
-      toast(`${person.name}님을 '${name}'(으)로 연결했어요.`);
+      toast(`${person.name}님을 '${name}'${particle(name, "로")} 연결했어요.`);
       await loadRoster();
     } catch (e) { setRmsg(errText(e)); setPicking(null); }
   }

@@ -94,6 +94,7 @@ export async function GET(req: NextRequest) {
       total: l.quote?.total ?? 0,
       type: l.quote?.type ?? "",
       siteId: l.siteId,
+      ...(l.visitAt && l.status === "visit" ? { visitAt: l.visitAt } : {}),
     })),
     sites: sites.map((s) => ({
       id: s.id,

@@ -16,6 +16,8 @@ const PHASES: { value: FieldPhase; label: string }[] = [
   { value: "during", label: "작업 중" },
   { value: "after", label: "철거 후" },
 ];
+// 소식 종류를 고르면 사진 시점도 따라 바뀐다(직접 바꿀 수 있음)
+const KIND_PHASE: Partial<Record<FieldEntryKind, FieldPhase>> = { arrive: "before", start: "before", progress: "during", finish: "after" };
 const SPOTS = ["거실", "주방", "안방", "작은방", "욕실", "현관", "베란다", "홀", "카운터", "공용부"];
 
 function nowLocal(): string {
@@ -76,7 +78,7 @@ export default function EntryComposer({ upload, post, allowTimeEdit = true }: Pr
       setKind("progress");
       setText("");
       setAt(null);
-      setPhase("after");
+      setPhase("during");
     }
   }
 
@@ -89,7 +91,7 @@ export default function EntryComposer({ upload, post, allowTimeEdit = true }: Pr
       <h2 className="text-[17px] font-bold text-[#191f28]">현장 소식 올리기</h2>
       <div className="mt-3 flex flex-wrap gap-2">
         {KINDS.map((k) => (
-          <button key={k.value} type="button" className={chip(kind === k.value)} onClick={() => { setKind(k.value); if (k.template) setText(k.template); else if (KINDS.some((x) => x.template && x.template === text)) setText(""); }}>{k.label}</button>
+          <button key={k.value} type="button" className={chip(kind === k.value)} onClick={() => { setKind(k.value); const ph = KIND_PHASE[k.value]; if (ph) setPhase(ph); if (k.template) setText(k.template); else if (KINDS.some((x) => x.template && x.template === text)) setText(""); }}>{k.label}</button>
         ))}
       </div>
       <label className="mt-4 block text-[13px] font-medium text-[#4e5968]" htmlFor="fl-text">내용</label>

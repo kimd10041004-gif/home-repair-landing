@@ -18,6 +18,8 @@ export type TodayLead = {
   total: number;
   type: string;
   siteId: string;
+  /** 방문 약속(YYYY-MM-DDTHH:mm) */
+  visitAt?: string;
 };
 export type TodaySite = {
   id: string;

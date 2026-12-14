@@ -62,7 +62,22 @@ export type LeadState = {
   assignee?: string;
   /** 어느 회사·지점 상담인지. 예전 상담은 없음 → 다다철거 본점으로 본다 */
   company?: string; branch?: string;
+  /** 방문 약속(2026-12-16T14:00, 서울 시각). 일정·오늘 화면에 뜬다 */
+  visitAt?: string;
+  /** 보낸 견적 금액(원, 선택) */
+  quoteAmount?: number;
+  /** 직원이 고친 손님 정보(처음 받은 신청은 그대로 두고 위에 덮어 보여 준다) */
+  edits?: { name?: string; phone?: string; area?: string; memo?: string };
 };
+
+/** 방문 약속 글자: 12/16 오후 2시 */
+export function visitText(v?: string): string {
+  if (!v) return "";
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(v);
+  if (!m) return "";
+  const h = Number(m[4]);
+  return `${Number(m[2])}/${Number(m[3])} ${h < 12 ? "오전" : "오후"} ${h % 12 || 12}시${m[5] !== "00" ? ` ${Number(m[5])}분` : ""}`;
+}
 export type Lead = LeadSubmission & LeadState & {
   /** 이 사람에게는 손님 이름·전화가 가려져 보임(손님 연락처 권한 없음) */
   piiHidden?: boolean;

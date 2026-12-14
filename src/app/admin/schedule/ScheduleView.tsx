@@ -20,19 +20,22 @@ const md = (ymd: string) => (ymd ? `${Number(ymd.slice(5, 7))}/${Number(ymd.slic
 const WD = ["일", "월", "화", "수", "목", "금", "토"];
 const weekday = (ymd: string) => WD[new Date(`${ymd}T12:00:00+09:00`).getUTCDay()];
 
-export default function ScheduleView({ logs, today, failed, crew }: { logs: FieldLogSummary[]; today: string; failed?: boolean; /** 팀장: 계약서 앱 일정의 내 이름. 내 현장을 먼저 */ crew?: string | null }) {
+export type ScheduleVisit = { id: string; area: string; name: string; visitAt: string };
+const hm = (v: string) => { const h = Number(v.slice(11, 13)); const mi = v.slice(14, 16); return `${h < 12 ? "오전" : "오후"} ${h % 12 || 12}시${mi !== "00" ? ` ${Number(mi)}분` : ""}`; };
+
+export default function ScheduleView({ logs, today, failed, crew, visits = [] }: { logs: FieldLogSummary[]; today: string; failed?: boolean; /** 팀장: 계약서 앱 일정의 내 이름. 내 현장을 먼저 */ crew?: string | null; /** 상담 방문 약속 */ visits?: ScheduleVisit[] }) {
   const mine = (l: FieldLogSummary) => Boolean(crew) && crewHas(l.crewName, crew ?? null);
   const days = Array.from({ length: DAYS }, (_, i) => addDays(today, i));
   const overdue = logs.filter((l) => l.status !== "done" && l.endDate && l.endDate < today);
   // 팀장을 정할 수 없는 팀장 화면에는 '팀장 미정'을 먼저 볼 것에 넣지 않는다
   const noCrew = crew ? [] : logs.filter((l) => l.status !== "done" && !l.crewName);
 
-  const plan = days.map((day) => ({ day, rows: logs.map((log) => ({ log, text: siteTextOn(day, log) })).filter((r): r is DayRow => Boolean(r.text)).sort((a, b) => Number(mine(b.log)) - Number(mine(a.log))) }));
-  const busyDays = plan.filter((d) => d.rows.length).length;
+  const plan = days.map((day) => ({ day, vs: visits.filter((v) => v.visitAt.startsWith(day)).sort((a, b) => a.visitAt.localeCompare(b.visitAt)), rows: logs.map((log) => ({ log, text: siteTextOn(day, log) })).filter((r): r is DayRow => Boolean(r.text)).sort((a, b) => Number(mine(b.log)) - Number(mine(a.log))) }));
+  const busyDays = plan.filter((d) => d.rows.length || d.vs.length).length;
   // 빈 날은 한 줄로 묶는다(오늘은 늘 따로)
-  const blocks: ({ kind: "day"; day: string; rows: DayRow[] } | { kind: "gap"; from: string; to: string })[] = [];
+  const blocks: ({ kind: "day"; day: string; rows: DayRow[]; vs: ScheduleVisit[] } | { kind: "gap"; from: string; to: string })[] = [];
   for (const d of plan) {
-    if (d.rows.length || d.day === today) blocks.push({ kind: "day", ...d });
+    if (d.rows.length || d.vs.length || d.day === today) blocks.push({ kind: "day", ...d });
     else {
       const last = blocks[blocks.length - 1];
       if (last && last.kind === "gap") last.to = d.day;
@@ -50,7 +53,7 @@ export default function ScheduleView({ logs, today, failed, crew }: { logs: Fiel
       <section aria-label="2주 한눈에" className="grid gap-2 rounded-2xl bg-white p-3">
         <ol className="grid grid-cols-7 gap-1">
           {plan.map((d) => {
-            const n = d.rows.length;
+            const n = d.rows.length + d.vs.length;
             const myN = d.rows.filter((r) => mine(r.log)).length;
             const cell = (
               <span className={`flex h-14 flex-col items-center justify-center rounded-xl ${d.day === today ? "ring-2 ring-[#191f28]" : ""} ${myN ? "bg-[#23392f] text-white" : n ? "bg-[#dfe7ff]" : ""}`}>
@@ -77,8 +80,9 @@ export default function ScheduleView({ logs, today, failed, crew }: { logs: Fiel
         ? <p key={`g-${b.from}`} className="-my-3 px-1 text-[13px] text-[#b0b8c1]">{b.from === b.to ? shortDate(b.from) : `${shortDate(b.from)} ~ ${shortDate(b.to)}`} · 일정 없음</p>
         : (
           <Group key={b.day} id={`d-${b.day}`} title={<span className={b.day === today ? "text-[#23392f]" : undefined}>{shortDate(b.day)}{b.day === today ? " · 오늘" : ""}</span>}
-            aside={<span className="text-[13px] font-medium text-[#8b95a1]">{b.rows.length ? `현장 ${b.rows.length}곳` : "일정 없음"}</span>}>
-            {b.rows.length === 0 ? <Row title={<span className="font-medium text-[#8b95a1]">오늘은 잡힌 현장이 없어요</span>} />
+            aside={<span className="text-[13px] font-medium text-[#8b95a1]">{[b.rows.length ? `현장 ${b.rows.length}곳` : "", b.vs.length ? `방문 ${b.vs.length}` : ""].filter(Boolean).join(" · ") || "일정 없음"}</span>}>
+            {b.vs.map((v) => <Row key={`v-${v.id}`} title={`${v.area} 방문`} sub={[hm(v.visitAt), v.name].filter(Boolean).join(" · ")} href={`/admin/leads/${v.id}`} right={<Chip tone="info">방문</Chip>} />)}
+            {b.rows.length === 0 && b.vs.length === 0 ? <Row title={<span className="font-medium text-[#8b95a1]">오늘은 잡힌 현장이 없어요</span>} />
               : b.rows.map(({ log, text }) => {
                 const ck = log.checklist ?? [];
                 return (

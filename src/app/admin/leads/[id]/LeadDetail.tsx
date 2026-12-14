@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { LEAD_SOURCE_LABEL, LEAD_STAGE_LABEL, LEAD_STATUS_LABEL, leadSubStatus, leadSource, type Lead, type LeadStatus } from "@/lib/leadShared";
+import { LEAD_SOURCE_LABEL, LEAD_STAGE_LABEL, LEAD_STATUS_LABEL, leadSubStatus, leadSource, visitText, type Lead, type LeadStatus } from "@/lib/leadShared";
 import { manwon } from "@/lib/pricing";
 import { ago, STATUS_CHIP } from "../LeadsInbox";
 import { Chip, ContactBar, DetailLayout, Group, Slot, Icon, MoreMenu, NextCard, Notice, Page, PageHead, Row, Sheet, btn, btnBlock, ghost, ghostOnWhite, input, label, ask, useNotice, NoticeLine, shortDate } from "../../ds";
@@ -12,8 +12,8 @@ const FLOW: LeadStatus[] = ["new", "contacted", "visit", "quoted", "won", "lost"
 /** 지금 상태에서 다음에 할 일 한 줄 */
 const NEXT: Record<LeadStatus, string> = {
   new: "손님께 전화나 문자로 먼저 연락하고 '연락했어요'를 눌러 주세요.",
-  contacted: "방문 날짜를 잡거나, 사진으로 충분하면 견적서를 만들어 보내세요.",
-  visit: "방문 뒤 견적서를 만들어 보내고 '견적 보냄'으로 바꿔 주세요.",
+  contacted: "방문 날짜를 잡거나, 사진으로 충분하면 견적서를 만들어 보낸 뒤 진행 상태를 '견적 보냄'으로 바꿔 주세요.",
+  visit: "방문 뒤 견적서를 만들어 보내고 '견적 보냈어요'를 눌러 주세요.",
   quoted: "손님 답을 기다리는 중이에요. 3일이 지나면 한 번 더 연락해 보세요.",
   won: "계약했어요. 현장 일지에서 날짜와 팀장을 정해 주세요.",
   lost: "보류·취소된 상담이에요. 다시 연락이 오면 상태를 바꾸면 돼요.",
@@ -41,7 +41,12 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
   const [busy, setBusy] = useState(false);
   const say = useNotice();
   const [link, setLink] = useState("");
-  const [sheet, setSheet] = useState<null | "status" | "assign" | "contract">(null);
+  const [sheet, setSheet] = useState<null | "status" | "assign" | "contract" | "visit" | "quote" | "edit">(null);
+  // 방문 약속·견적 금액·손님 정보 고치기 칸
+  const [visitDay, setVisitDay] = useState(() => (initial.visitAt ?? "").slice(0, 10));
+  const [visitTime, setVisitTime] = useState(() => (initial.visitAt ?? "").slice(11, 16) || "10:00");
+  const [qAmount, setQAmount] = useState(() => (initial.quoteAmount ? String(initial.quoteAmount) : ""));
+  const [ed, setEd] = useState(() => ({ name: initial.name, phone: initial.phone, area: initial.area, memo: initial.memo }));
 
   async function save(patch: Record<string, unknown>, ok: string) {
     setBusy(true);
@@ -136,8 +141,8 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
   // 상태마다 큰 버튼 하나
   const nextAction: { label: string; run: () => void } | null = !canEdit ? null
     : lead.status === "new" ? { label: digits || lead.piiHidden ? "연락했어요" : `${LEAD_SOURCE_LABEL[leadSource(lead)]} 채팅으로 연락했어요`, run: () => void save({ status: "contacted" }, "'연락함'으로 바꿨어요.") }
-    : lead.status === "contacted" ? { label: "방문 잡았어요", run: () => void save({ status: "visit" }, "'방문 예정'으로 바꿨어요.") }
-    : lead.status === "visit" ? { label: "견적 보냈어요", run: () => void save({ status: "quoted" }, "'견적 보냄'으로 바꿨어요.") }
+    : lead.status === "contacted" ? { label: "방문 날짜 잡기", run: () => setSheet("visit") }
+    : lead.status === "visit" ? { label: "견적 보냈어요", run: () => setSheet("quote") }
     : lead.status === "quoted" ? { label: "계약 연결하기", run: () => setSheet("contract") }
     : lead.status === "won" ? (lead.siteId ? { label: "현장 일지 열기", run: () => router.push(`/admin/sites/${lead.siteId}`) } : { label: "현장 일지 만들기", run: () => void convert() })
     : { label: "다시 진행하기", run: () => void save({ status: "contacted" }, "'연락함'으로 바꿨어요.") };
@@ -150,6 +155,7 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
         title={lead.area}
         sub={<>{lead.name ? `${lead.name} · ` : ""}{ago(lead.createdAt)} 접수{lead.wantDate ? ` · 희망 ${shortDate(lead.wantDate)}` : ""}</>}
         right={<MoreMenu items={[
+          canEdit && { label: "손님 정보 고치기", sub: "이름·전화·지역·받은 내용", onClick: () => { setEd({ name: lead.name, phone: lead.phone, area: lead.area, memo: lead.memo }); setSheet("edit"); } },
           !lead.piiHidden && !!digits && { label: "전화번호 복사", sub: lead.phone, onClick: () => void copyPhone() },
           { label: "견적서에 옮길 내용 복사", sub: "손님 정보와 계산 내용", onClick: () => void copyForContract() },
           canDelete ? { label: "이 상담 지우기", sub: "사진과 연락처도 함께 지워져요", onClick: () => void remove(), danger: true }
@@ -175,7 +181,8 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
         const quotedDays = lead.status === "quoted" ? Math.floor((openedAt - Date.parse(lead.updatedAt)) / 86400000) : 0;
         const nudge = lead.status === "quoted" && quotedDays >= 3;
         const text = lead.status === "new" && !digits && !lead.piiHidden ? `${LEAD_SOURCE_LABEL[src]} 채팅으로 먼저 연락하고 '연락했어요'를 눌러 주세요.`
-          : nudge ? `견적 보낸 지 ${quotedDays}일 지났어요. ${digits && !lead.piiHidden ? "위 전화로" : "채팅으로"} 한 번 더 연락하고, 계약하면 연결해 주세요.` : NEXT[lead.status];
+          : nudge ? `견적 보낸 지 ${quotedDays}일 지났어요. ${digits && !lead.piiHidden ? "위 전화로" : "채팅으로"} 한 번 더 연락하고, 계약하면 연결해 주세요.`
+          : lead.status === "visit" && lead.visitAt ? `${visitText(lead.visitAt)} 방문이에요. 다녀온 뒤 견적서를 보내고 '견적 보냈어요'를 눌러 주세요.` : NEXT[lead.status];
         // 전화는 위 연락처 칸의 큰 버튼 하나로(같은 버튼 두 개 안 둠). 여기서는 계약 연결을 옆으로
         const action = nudge && nextAction
           ? <button type="button" disabled={busy} onClick={nextAction.run} className={`${ghost} w-full`}>{nextAction.label}</button>
@@ -228,6 +235,9 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
           <Slot n={2}>
       <Group title="진행">
         <Row title="진행 상태" onClick={canEdit ? () => setSheet("status") : undefined} right={<Chip tone={STATUS_CHIP[lead.status]}>{stageText(lead.status)}</Chip>} />
+        {(lead.visitAt || lead.status === "visit") && <Row title="방문 약속" onClick={canEdit ? () => setSheet("visit") : undefined}
+          right={<span className={`text-[15px] font-medium ${lead.visitAt ? "text-[#191f28]" : "text-[#8b95a1]"}`}>{lead.visitAt ? visitText(lead.visitAt) : "날짜 안 정함"}</span>} />}
+        {lead.quoteAmount ? <Row title="보낸 견적" onClick={canEdit ? () => setSheet("quote") : undefined} right={<span className="text-[15px] font-medium text-[#191f28]">{lead.quoteAmount.toLocaleString("ko-KR")}원</span>} /> : null}
         <Row title="담당" onClick={canAssign && people && people.length > 0 ? () => setSheet("assign") : undefined}
           right={<span className={`text-[15px] font-medium ${lead.assignee ? "text-[#191f28]" : "text-[#8b95a1]"}`}>{lead.assignee ? who(lead.assignee) : "담당 없음"}</span>} />
         {lead.siteId
@@ -247,6 +257,31 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
 
           </Slot>
         </>} />
+
+      <Sheet open={sheet === "visit"} title="방문 날짜 잡기" onClose={() => setSheet(null)}>
+        <p className="-mt-2 text-[14px] text-[#6b7684]">정하면 &lsquo;방문 예정&rsquo;이 되고, 일정과 그날 &lsquo;오늘&rsquo; 화면에 떠요.</p>
+        <div className="grid grid-cols-[1fr_120px] gap-2">
+          <label className={label}>날짜<input type="date" className={input} value={visitDay} onChange={(e) => setVisitDay(e.target.value)} /></label>
+          <label className={label}>시각<input type="time" step={1800} className={input} value={visitTime} onChange={(e) => setVisitTime(e.target.value)} /></label>
+        </div>
+        <button type="button" className={btnBlock} disabled={busy || !visitDay} onClick={() => { setSheet(null); void save({ status: lead.status === "new" || lead.status === "contacted" ? "visit" : lead.status, visitAt: `${visitDay}T${visitTime || "10:00"}` }, `방문을 ${visitText(`${visitDay}T${visitTime || "10:00"}`)}로 잡았어요.`); }}>방문 잡기</button>
+        {lead.visitAt && <button type="button" className={`${ghost} w-full`} disabled={busy} onClick={() => { setSheet(null); void save({ visitAt: "" }, "방문 약속을 지웠어요."); }}>방문 약속 지우기</button>}
+      </Sheet>
+
+      <Sheet open={sheet === "quote"} title="견적 보냈어요" onClose={() => setSheet(null)}>
+        <p className="-mt-2 text-[14px] text-[#6b7684]">금액은 적지 않아도 돼요. 적으면 상담·오늘 화면에서 바로 보여요.</p>
+        <label className={label}>견적 금액 (선택)<input inputMode="numeric" className={input} placeholder="예: 1,750,000" value={qAmount ? Number(qAmount).toLocaleString("ko-KR") : ""} onChange={(e) => setQAmount(e.target.value.replace(/[^0-9]/g, "").slice(0, 10))} /></label>
+        <button type="button" className={btnBlock} disabled={busy} onClick={() => { setSheet(null); void save({ status: lead.status === "visit" || lead.status === "contacted" || lead.status === "new" ? "quoted" : lead.status, quoteAmount: qAmount ? Number(qAmount) : null }, lead.status === "quoted" ? "견적 금액을 고쳤어요." : "'견적 보냄'으로 바꿨어요."); }}>{lead.status === "quoted" ? "금액 저장" : "견적 보냄으로 바꾸기"}</button>
+      </Sheet>
+
+      <Sheet open={sheet === "edit"} title="손님 정보 고치기" onClose={() => setSheet(null)}>
+        <p className="-mt-2 text-[14px] text-[#6b7684]">처음 받은 신청 내용은 기록으로 남고, 고친 내용이 화면에 보여요.</p>
+        {!lead.piiHidden && <label className={label}>손님 이름<input className={input} value={ed.name} maxLength={40} onChange={(e) => setEd({ ...ed, name: e.target.value })} /></label>}
+        {!lead.piiHidden && <label className={label}>전화번호<input className={input} inputMode="tel" value={ed.phone} maxLength={20} onChange={(e) => setEd({ ...ed, phone: e.target.value })} placeholder="010-0000-0000" /></label>}
+        <label className={label}>지역·주소<input className={input} value={ed.area} maxLength={60} onChange={(e) => setEd({ ...ed, area: e.target.value })} /></label>
+        <label className={label}>받은 내용<textarea className={`${input} h-28 py-3`} value={ed.memo} maxLength={2000} onChange={(e) => setEd({ ...ed, memo: e.target.value })} /></label>
+        <button type="button" className={btnBlock} disabled={busy || !ed.area.trim()} onClick={() => { setSheet(null); void save({ edits: lead.piiHidden ? { area: ed.area, memo: ed.memo } : ed }, "손님 정보를 고쳤어요."); }}>저장</button>
+      </Sheet>
 
       <Sheet open={sheet === "status"} title="진행 상태 바꾸기" onClose={() => setSheet(null)}>
         <ul className="divide-y divide-[#f2f4f6] overflow-hidden rounded-2xl bg-white">

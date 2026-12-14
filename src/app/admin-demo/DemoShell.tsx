@@ -27,7 +27,7 @@ import SalesDetail from "../admin/sales/[id]/SalesDetail";
 import ApprovalsInbox from "../admin/approvals/ApprovalsInbox";
 import StaffAdmin from "../admin/staff/StaffAdmin";
 import StaffPerson from "../admin/staff/[id]/StaffPerson";
-import { allowed, allowedTabs, appRoleOf, canAt, hasAny, myCrewName, routePerm, type Actor, type OrgData, type SalesTarget } from "@/lib/orgShared";
+import { allowed, allowedTabs, appRoleOf, bestScope, canAt, hasAny, myCrewName, routePerm, type Actor, type OrgData, type SalesTarget } from "@/lib/orgShared";
 import { MAIN_TABS, MORE_GROUPS, menuEntries } from "../admin/adminLinks";
 import { KIND_LABEL, PARTNER_SITE, ptnTodoHref, ptnTodos, type PtnKind, type PtnList } from "@/lib/ptnShared";
 
@@ -61,8 +61,16 @@ function demoActor(): Actor {
   if (!w.role) return { root: true, id: "p-root", name: "사장님" };
   const r = demoOrg().roles.find((x) => x.id === w.role)!;
   const appName = demoRoster.find((x) => w.person && x.linked?.id === w.person)?.name ?? null;
-  return { root: false, id: "pDemoAs", name: w.name, m: [{ c: "dada", b: "dada-main", t: w.team, r: r.id }], r: { [r.id]: r.perms }, appName };
+  // 상담·영업은 직원 목록의 박예시·정예시 계정으로 본다(맡은 상담만 보이게)
+  const pid = w.person ?? (w.key === "inbound" ? "pDemoPark1" : w.key === "outbound" ? "pDemoNew01" : "pDemoAs");
+  return { root: false, id: pid, name: w.name, m: [{ c: "dada", b: "dada-main", t: w.team, r: r.id }], r: { [r.id]: r.perms }, appName };
 }
+
+// 상담 하나를 이 사람이 볼 수 있는지 / 손님 연락처를 볼 수 있는지 (실제 서버 leadAccess와 같은 기준)
+const leadCtxOf = (l: Lead) => ({ company: "dada", branch: "dada-main", team: null, owner: l.assignee || null });
+const seeLead = (ac: Actor, l: Lead) => canAt(ac, "inq.view", leadCtxOf(l));
+const seePii = (ac: Actor, l: Lead) => canAt(ac, "cust.pii", leadCtxOf(l));
+const maskL = (ac: Actor, l: Lead): Lead => (seePii(ac, l) ? l : { ...l, name: l.name ? `${l.name[0]}**` : "", phone: l.phone ? `${l.phone.slice(0, 3)}-****-${l.phone.slice(-4)}` : "", piiHidden: true } as Lead);
 
 // 현장을 보는(팀장 역할) 직원 중 팀장 이름이 안 묶인 사람
 const demoUnlinked = (d: Db) => d.org.people.filter((p) => p.status === "active" && !p.root && p.members.some((m) => m.role === "r-leader") && !demoRoster.some((r) => r.linked?.id === p.id)).map((p) => ({ id: p.id, name: p.name }));
@@ -85,11 +93,11 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
     const wide = (k: string) => ac.root || canAt(ac, k, { ...home, branch: null });
     const due = d.sales.filter((x) => !x.dnc && x.next_at && x.next_at <= today() && !["won", "refused", "paused"].includes(x.status))
       .map((x) => ({ id: x.id, name: x.name, next_at: x.next_at as string, status: x.status, kind: x.kind }));
-    const leads = !can.leads ? [] : (wide("inq.view") ? d.leads : d.leads.slice(0, 2));
+    const leads = !can.leads ? [] : d.leads.filter((l) => seeLead(ac, l));
     const sites = !can.sites ? (can.sched ? d.sites.map((x) => ({ ...x, schedOnly: true })) : []) : (wide("site.view") ? d.sites : d.sites.slice(0, 2));
     return json({
       today: today(),
-      leads: leads.map((l) => ({ id: l.id, area: l.area, name: l.name, phone: wide("cust.pii") ? l.phone : "", status: l.status, source: l.source ?? "web", createdAt: l.createdAt, updatedAt: l.updatedAt, wantDate: l.wantDate, total: l.quote?.total ?? 0, type: l.quote?.type ?? "", siteId: l.siteId })),
+      leads: leads.map((l) => ({ id: l.id, area: l.area, name: l.name, phone: seePii(ac, l) ? l.phone : "", status: l.status, source: l.source ?? "web", createdAt: l.createdAt, updatedAt: l.updatedAt, wantDate: l.wantDate, total: l.quote?.total ?? 0, type: l.quote?.type ?? "", siteId: l.siteId, ...(l.visitAt && l.status === "visit" ? { visitAt: l.visitAt } : {}) })),
       sites: sites.map((s) => ({ id: s.id, title: s.title, customer: s.customer, status: s.status, startDate: s.startDate, endDate: s.endDate, completedAt: s.completedAt, crewName: s.crewName ?? "", done: (s.checklist ?? []).filter((c) => c.done).length, total: (s.checklist ?? []).length, plan: s.plan ?? [], ...("schedOnly" in s ? { schedOnly: true } : {}) })),
       jobs: [], // 예시 업체 일감은 '시험' 업체 것이라 실제 서버처럼 오늘 화면에는 안 넣는다
       ptn: can.ptn && ac.root ? ptnTodos(d.ptn, []).map((t) => ({ id: t.id, tone: t.tone, title: t.title, detail: t.detail, href: ptnTodoHref(t) })) : [],
@@ -108,18 +116,24 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
   }
   if (parts[0] === "me" && method === "PUT") return json({ error: "예시 화면에서는 비밀번호를 바꿀 수 없어요." }, 400);
   if (parts[0] === "leads") {
-    if (!parts[1] && method === "GET") return json(d.leads);
+    const ac = demoActor();
+    if (!parts[1] && method === "GET") return json(d.leads.filter((l) => seeLead(ac, l)).map((l) => maskL(ac, l)));
     if (!parts[1] && method === "POST") {
       if (!LEAD_SOURCES.includes(b.source as LeadSource) || b.source === "web") return json({ error: "어디서 온 문의인지 골라 주세요." }, 400);
       if (String(b.area ?? "").trim().length < 2) return json({ error: "현장 지역(시·구·동)을 적어 주세요." }, 400);
       const now = new Date().toISOString();
-      const l: Lead = { id: `LDemoNew${Date.now()}`.slice(0, 24).padEnd(24, "x"), createdAt: now, updatedAt: now, name: String(b.name ?? ""), phone: String(b.phone ?? ""), area: String(b.area), wantDate: String(b.wantDate ?? ""), memo: String(b.memo ?? ""), photos: [], quote: null, consentAt: "", source: b.source as LeadSource, status: b.status === "contacted" ? "contacted" : "new", note: "", siteId: "" };
+      const l: Lead = { id: `LDemoNew${Date.now()}`.slice(0, 24).padEnd(24, "x"), createdAt: now, updatedAt: now, name: String(b.name ?? ""), phone: String(b.phone ?? ""), area: String(b.area), wantDate: String(b.wantDate ?? ""), memo: String(b.memo ?? ""), photos: [], quote: null, consentAt: "", source: b.source as LeadSource, status: b.status === "contacted" ? "contacted" : "new", note: "", siteId: "", ...(!ac.root && bestScope(ac, "inq.edit") === "own" ? { assignee: ac.id } : {}) };
       d.leads.unshift(l);
       return json({ id: l.id }, 201);
     }
     const l = d.leads.find((x) => x.id === parts[1]);
     if (l && !parts[2] && method === "PUT") {
-      Object.assign(l, typeof b.status === "string" ? { status: b.status } : {}, typeof b.note === "string" ? { note: b.note } : {}, { updatedAt: new Date().toISOString() });
+      const ed = (b.edits && typeof b.edits === "object" ? b.edits : {}) as Record<string, unknown>;
+    const edPick = Object.fromEntries(["name", "phone", "area", "memo"].filter((k) => typeof ed[k] === "string").map((k) => [k, String(ed[k])]));
+    Object.assign(l, typeof b.status === "string" ? { status: b.status } : {}, typeof b.note === "string" ? { note: b.note } : {},
+      typeof b.visitAt === "string" ? { visitAt: b.visitAt || undefined } : {},
+      "quoteAmount" in b ? { quoteAmount: typeof b.quoteAmount === "number" ? b.quoteAmount : undefined } : {},
+      edPick, { updatedAt: new Date().toISOString() });
       return json(l);
     }
   }
@@ -260,6 +274,9 @@ function partners(parts: string[], method: string, b: Record<string, unknown>, u
 function install() {
   if (db || typeof window === "undefined") return;
   db = { leads: demoLeads(), sites: demoSites(), ptn: demoPartners(), log: {}, org: demoOrg(), sales: demoSales() };
+  // 계약된 예시 상담(고객E) ↔ 예시 동탄 현장 연결
+  const won = db.leads.find((l) => l.status === "won");
+  if (won && db.sites[0]) won.siteId = db.sites[0].id;
   const orig = window.fetch.bind(window);
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -306,16 +323,17 @@ export default function DemoShell({ path, siteData }: { path: string[]; siteData
     if (!a) screen = <AdminToday />;
     else if (a === "leads" && !b) screen = <LeadsInbox base={BASE} />;
     else if (a === "leads" && b) {
-      const l = db.leads.find((x) => x.id === b);
-      screen = l ? <LeadDetail key={b} initial={l} /> : <p className="p-6">없는 예시 상담이에요.</p>;
+      const l = db.leads.find((x) => x.id === b && seeLead(asActor, x));
+      screen = l ? <LeadDetail key={b} initial={maskL(asActor, l)} /> : <p className="p-6">없는 예시 상담이에요.</p>;
     } else if (a === "sites" && !b) {
       const addSite = canAt(asActor, "site.edit", { company: "dada", branch: "dada-main", team: null, owner: null });
       screen = <SitesList canAdd={addSite} crew={addSite ? null : myCrewName(asActor)} linked={!asActor.root && Boolean(asActor.appName)} />;
     }
     else if (a === "sites" && b) {
       const s = db.sites.find((x) => x.id === b);
-      screen = s ? <FieldLogEditor key={b} initial={s} canTeam={canAt(asActor, "site.edit", { company: "dada", branch: "dada-main", team: null, owner: null })} crew={canAt(asActor, "site.edit", { company: "dada", branch: "dada-main", team: null, owner: null }) ? null : myCrewName(asActor)} /> : <p className="p-6">없는 예시 현장이에요.</p>;
-    } else if (a === "schedule") screen = <ScheduleView logs={db.sites.map(summary)} today={today()} crew={canAt(asActor, "site.edit", { company: "dada", branch: "dada-main", team: null, owner: null }) ? null : myCrewName(asActor)} />;
+      screen = s ? <FieldLogEditor key={b} initial={s} canTeam={canAt(asActor, "site.edit", { company: "dada", branch: "dada-main", team: null, owner: null })} crew={canAt(asActor, "site.edit", { company: "dada", branch: "dada-main", team: null, owner: null }) ? null : myCrewName(asActor)}
+        lead={(() => { const l = db.leads.find((x) => x.siteId === s.id && seeLead(asActor, x)); return l ? { id: l.id, area: l.area, phone: seePii(asActor, l) ? l.phone : "" } : null; })()} /> : <p className="p-6">없는 예시 현장이에요.</p>;
+    } else if (a === "schedule") screen = <ScheduleView logs={db.sites.map(summary)} today={today()} visits={hasAny(asActor, "inq.view") ? db.leads.filter((l) => l.status === "visit" && l.visitAt && seeLead(asActor, l)).map((l) => ({ id: l.id, area: l.area, name: l.name, visitAt: l.visitAt as string })) : []} crew={canAt(asActor, "site.edit", { company: "dada", branch: "dada-main", team: null, owner: null }) ? null : myCrewName(asActor)} />;
     else if (a === "more") {
       const ac = demoActor();
       const groups = MORE_GROUPS.map((g) => ({ ...g, links: g.links.filter((l) => allowed(ac, l.perm ?? routePerm(l.href))) })).filter((g) => g.links.length);

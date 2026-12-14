@@ -40,6 +40,12 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
   const input: Record<string, unknown> = a.root ? body : rest;
   void _c;
   void _b;
+  // 손님 연락처를 볼 수 없는 사람은 이름·전화를 고칠 수 없다(지역·메모만)
+  if (input.edits && typeof input.edits === "object" && maskLead(a, lead).piiHidden) {
+    const { name: _n, phone: _p, ...e } = input.edits as Record<string, unknown>;
+    void _n; void _p;
+    input.edits = e;
+  }
   const wantAssignee = typeof input.assignee === "string" ? input.assignee : undefined;
   if (wantAssignee !== undefined && wantAssignee !== (lead.assignee ?? "")) {
     if (!canAssignLead(a, lead)) return NextResponse.json({ error: "담당자를 바꿀 권한이 없어요." }, { status: 403 });

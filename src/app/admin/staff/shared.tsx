@@ -158,6 +158,13 @@ export function PersonForm({ d, draft, onSaved, submitLabel }: { d: OrgData; dra
       setBusy(false);
     }
   }
+  // 역할 범위가 '우리 팀'·'우리 지점'인데 팀·지점이 비어 있으면 볼 게 없다 → 저장 전에 알려 준다
+  const picked = roles.find((r) => r.id === f.role);
+  const scopes = Object.values(picked?.perms ?? {});
+  const scopeGap = !picked ? null
+    : scopes.includes("team") && !f.team ? `${picked.name} 역할은 '우리 팀' 것만 봐요. 팀을 고르지 않으면 이 사람 화면에 현장·상담이 거의 안 보여요.`
+    : scopes.includes("branch") && !f.branch ? `${picked.name} 역할은 '우리 지점' 것만 봐요. 지점을 고르지 않으면 이 사람 화면에 보이는 게 거의 없어요.`
+    : null;
   return (
     <div className="grid gap-4">
       <label className={label}>이름<input className={input} value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="예: 김지은" autoComplete="off" /></label>
@@ -198,6 +205,7 @@ export function PersonForm({ d, draft, onSaved, submitLabel }: { d: OrgData; dra
           </label>
         ))}
       </fieldset>
+      {scopeGap && <p className="rounded-xl bg-[#fff8e6] p-3 text-[14px] leading-relaxed text-[#8a5a00]" role="status">{scopeGap}</p>}
       {err && <p className="rounded-xl bg-[#ffeeee] p-3 text-[14px] text-[#d22030]" role="alert">{err}</p>}
       <button type="button" className={btnBlock} disabled={busy || !f.name.trim() || f.login.length < 3 || !f.role} onClick={() => void submit()}>{busy ? "저장하는 중" : submitLabel}</button>
     </div>

@@ -5,7 +5,7 @@ import type { FieldLog } from "@/lib/fieldLog";
 import { crewHas } from "@/lib/orgShared";
 import EntryComposer, { KINDS, type NewEntry } from "@/components/fieldlog/EntryComposer";
 import { SITE_STAGE, siteRange } from "../SitesList";
-import { Chip, crewText, DetailLayout, Group, Slot, Icon, MoreMenu, NextCard, Notice, Page, PageHead, Row, Sheet, btn, btnBlock, ghost, ghostOnWhite, input as dsInput, label as dsLabel, textarea, type ChipTone, ask, useNotice, NoticeLine, whenText } from "../../ds";
+import { Chip, callBtn, crewText, DetailLayout, Group, Slot, Icon, MoreMenu, NextCard, Notice, Page, PageHead, Row, Sheet, btn, btnBlock, ghost, ghostOnWhite, input as dsInput, label as dsLabel, textarea, type ChipTone, ask, useNotice, NoticeLine, whenText } from "../../ds";
 
 const ST_TEXT = SITE_STAGE;
 const ST_CHIP: Record<string, ChipTone> = { scheduled: "warn", working: "accent", done: "neutral" };
@@ -32,7 +32,7 @@ async function shareOrCopy(title: string, text: string, setMsg: { ok: (m: string
   }
 }
 
-export default function FieldLogEditor({ initial, initialMsg, canEdit = true, canTeam = true, crew = null }: { initial: FieldLog; initialMsg?: string; canEdit?: boolean; canTeam?: boolean; /** 팀장: 계약서 앱 일정의 내 이름 */ crew?: string | null }) {
+export default function FieldLogEditor({ initial, initialMsg, canEdit = true, canTeam = true, crew = null, lead = null }: { initial: FieldLog; initialMsg?: string; canEdit?: boolean; canTeam?: boolean; /** 팀장: 계약서 앱 일정의 내 이름 */ crew?: string | null; /** 이 현장으로 이어진 상담(볼 수 있을 때만). phone은 연락처를 볼 수 있을 때만 */ lead?: { id: string; phone: string; area: string } | null }) {
   const [log, setLog] = useState<FieldLog>(initial);
   const [teams, setTeams] = useState<{ id: string; name: string }[]>([]);
   // 맡은 팀 고르기: 팀이 있고, 팀을 정할 수 있는 사람에게만 보인다
@@ -181,7 +181,7 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
         main={<>
           <Slot n={1}>
       {late && canEdit && (
-        <NextCard tone="urgent" title="먼저 하세요" text={`완료 예정 ${md(log.endDate)}이 지났어요. 공사가 끝났으면 완료 처리해 주세요.`}
+        <NextCard tone="urgent" title="먼저 하세요" text={`완료 예정일(${md(log.endDate)})이 지났어요. 공사가 끝났으면 완료 처리해 주세요.`}
           action={<button type="button" onClick={() => void complete()} disabled={busy} className={btn}>완료 처리하기</button>} />
       )}
 
@@ -278,6 +278,8 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
         <Row title="날짜" right={<span className="text-[15px] font-medium text-[#4e5968]">{siteRange(log.startDate, log.endDate)}</span>} onClick={canEdit ? () => setInfoOpen(true) : undefined} />
         <Row title="공사 계획" right={<span className="text-[15px] font-medium text-[#4e5968]">{(log.plan ?? []).length ? `${(log.plan ?? []).length}일 적음` : "안 적음"}</span>} onClick={canEdit ? () => setInfoOpen(true) : undefined} />
         {log.scope ? <Row title="작업 범위" sub={log.scope} /> : null}
+        {lead && <Row title="처음 상담" sub={lead.area || undefined} href={`/admin/leads/${lead.id}`}
+          action={lead.phone ? <a href={`tel:${lead.phone.replace(/[^0-9+]/g, "")}`} className={callBtn} aria-label="고객님께 전화">전화</a> : undefined} />}
       </Group>
       {log.status !== "done" && canEdit && !late && <button type="button" onClick={() => void complete()} disabled={busy} className={`${ghostOnWhite} w-full`}>공사 완료 처리 (완료 확인서 열기)</button>}
 

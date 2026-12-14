@@ -115,7 +115,10 @@ async function assemble(files: BlobItem[]): Promise<Lead | null> {
   const states = stateFiles(files);
   const [submission, state] = await Promise.all([readJson<LeadSubmission>(sub.url), states.length ? readJson<LeadState>(states[states.length - 1].url) : Promise.resolve(null)]);
   if (!submission) return null;
-  return { ...submission, ...(state ?? { status: "new", note: "", siteId: "", updatedAt: submission.createdAt }) };
+  const st = state ?? { status: "new" as LeadStatus, note: "", siteId: "", updatedAt: submission.createdAt };
+  // 직원이 고친 손님 정보는 처음 신청 위에 덮어 보여 준다(처음 신청 파일은 그대로)
+  const e = st.edits ?? {};
+  return { ...submission, ...(e.name !== undefined ? { name: e.name } : {}), ...(e.phone !== undefined ? { phone: e.phone } : {}), ...(e.area ? { area: e.area } : {}), ...(e.memo !== undefined ? { memo: e.memo } : {}), ...st };
 }
 
 export async function getLead(id: string): Promise<Lead | null> {
@@ -141,8 +144,29 @@ export async function updateLeadState(id: string, input: unknown): Promise<Lead 
   const branch = unit(r.branch, prev.branch);
   if (company) state.company = company;
   if (branch) state.branch = branch;
+  // 방문 약속: 'YYYY-MM-DDTHH:mm' 또는 ""(지우기). 안 보내면 그대로
+  const visitAt = r.visitAt === "" ? "" : typeof r.visitAt === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(r.visitAt) ? r.visitAt : prev.visitAt;
+  if (visitAt) state.visitAt = visitAt;
+  const qa = r.quoteAmount === null ? undefined : typeof r.quoteAmount === "number" && Number.isFinite(r.quoteAmount) && r.quoteAmount >= 0 && r.quoteAmount < 1e10 ? Math.round(r.quoteAmount) : prev.quoteAmount;
+  if (qa !== undefined) state.quoteAmount = qa;
+  // 손님 정보 고치기(이름·전화·지역·메모): 보낸 칸만 바꾸고 나머지는 이전 고친 값 그대로
+  const pe = prev.edits ?? {};
+  const ne = (r.edits && typeof r.edits === "object" ? r.edits : {}) as Record<string, unknown>;
+  const str = (v: unknown, n: number) => (typeof v === "string" ? v.trim().slice(0, n) : undefined);
+  const edits = {
+    ...pe,
+    ...(str(ne.name, 40) !== undefined ? { name: str(ne.name, 40) } : {}),
+    ...(str(ne.phone, 20) !== undefined ? { phone: (str(ne.phone, 20) as string).replace(/[^0-9-]/g, "") } : {}),
+    ...(str(ne.area, 60) ? { area: str(ne.area, 60) } : {}),
+    ...(str(ne.memo, 2000) !== undefined ? { memo: str(ne.memo, 2000) } : {}),
+  };
+  if (Object.keys(edits).length) state.edits = edits;
   await putJson(`${ROOT}${id}/s-${String(Date.now()).padStart(13, "0")}-${token(6)}.json`, state);
-  return { ...prev, ...state };
+  const e = state.edits ?? {};
+  // prev에는 지난 값이 덮여 있고 지운 값(visitAt·quoteAmount)도 남아 있으니, 그 둘은 state 기준으로 다시 맞춘다
+  const { visitAt: _v, quoteAmount: _q, ...base } = prev;
+  void _v; void _q;
+  return { ...base, ...(e.name !== undefined ? { name: e.name } : {}), ...(e.phone !== undefined ? { phone: e.phone } : {}), ...(e.area ? { area: e.area } : {}), ...(e.memo !== undefined ? { memo: e.memo } : {}), ...state };
 }
 
 export async function deleteLead(id: string): Promise<void> {

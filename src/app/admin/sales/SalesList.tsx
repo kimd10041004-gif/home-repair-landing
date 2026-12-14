@@ -1,7 +1,7 @@
 "use client";
 
 // 영업 연락: 먼저 연락할 업체·고객사 목록. 첫 칸은 '오늘 연락할 곳'(다음 연락일이 오늘이거나 지난 곳).
-import { AddButton, FilterChips, ListLayout, Page, SearchBox, fmtPhone, phoneOk, Skeleton } from "../ds";
+import { AddButton, callBtn, FilterChips, ListLayout, Page, SearchBox, fmtPhone, phoneOk, Skeleton } from "../ds";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SALES_KIND_LABEL, SALES_STATUS_LABEL, type SalesKind, type SalesTarget } from "@/lib/orgShared";
@@ -89,7 +89,8 @@ export default function SalesList({ base = "/admin" }: { base?: string }) {
               <Row key={x.id} href={`${base}/sales/${x.id}`} tone={x.dnc ? "none" : d.tone}
                 title={x.name}
                 sub={[SALES_KIND_LABEL[x.kind], x.region, SALES_STATUS_LABEL[x.status], x.ownerName ? (x.ownerName === myName ? "" : `담당 ${x.ownerName}`) : "담당 없음"].filter(Boolean).join(" · ")}
-                right={x.dnc ? "거절" : x.status === "won" ? "거래 중" : <span className={d.tone === "urgent" ? "text-[#d22030]" : undefined}>{d.text}</span>} rightSub={x.touches ? `연락 ${x.touches}번` : "아직 연락 전"} />
+                right={x.dnc ? "거절" : x.status === "won" ? "거래 중" : <span className={d.tone === "urgent" ? "text-[#d22030]" : undefined}>{d.text}</span>} rightSub={x.touches ? `연락 ${x.touches}번` : "아직 연락 전"}
+                action={tab === "today" && x.phone && !x.dnc ? <a href={`tel:${x.phone.replace(/[^0-9+]/g, "")}`} className={callBtn} aria-label={`${x.name}에 전화`}>전화</a> : undefined} />
             );
           }) : <li><Empty title={tab === "today" ? "오늘 연락할 곳이 없어요" : "해당하는 곳이 없어요"} text={tab === "today" ? "새 연락처를 넣거나 '전체'에서 다음 연락일을 정해 보세요." : undefined} /></li>}
         </Group>

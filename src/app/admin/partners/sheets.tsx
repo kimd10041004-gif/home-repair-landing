@@ -3,6 +3,7 @@
 // 업체 화면의 시트 내용 (첫 화면과 업체 상세가 같이 씀)
 
 import { useState } from "react";
+import { josa } from "@/lib/josa";
 import { KIND_LABEL, calcLabel, monthCalc, monthLabel, seoulMonth, stmtMessage, stmtUrl, type PtnPartner } from "@/lib/ptnShared";
 import { PaidPanel, StatementMaker, copy, date, ghost } from "./parts";
 import { Group, Row, wonText, type Tone } from "./ui";
@@ -58,7 +59,7 @@ export function MonthSheetBody({ p, month, onDone }: { p: PtnPartner; month: str
       {signed && over && s && !remake && s.status !== "confirmed" && (
         <button type="button" className="text-[13px] font-medium text-[#6b7684] underline" onClick={() => setRemake(true)}>정산서 다시 만들기</button>
       )}
-      {!signed && <p className="px-1 text-[13px] text-[#6b7684]">{KIND_LABEL[p.kind]} {p.name}은(는) 가입 서명을 받은 뒤에 정산서를 만들 수 있어요.</p>}
+      {!signed && <p className="px-1 text-[13px] text-[#6b7684]">{KIND_LABEL[p.kind]} {josa(p.name, "은")} 가입 서명을 받은 뒤에 정산서를 만들 수 있어요.</p>}
       {signed && !over && <p className="px-1 text-[13px] text-[#6b7684]">{monthLabel(month)}은 아직 끝나지 않았어요. 달이 끝난 뒤 정산서를 만들 수 있어요.</p>}
     </div>
   );

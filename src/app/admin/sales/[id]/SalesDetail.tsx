@@ -3,6 +3,7 @@
 // 영업 연락할 곳 하나: 전화·문자 → 결과 기록(다음 연락일 같이) → 기록 목록. 담당 바꾸기, 연락 거절, 거래 시작.
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { josa } from "@/lib/josa";
 import { CHANNEL_LABEL, RESULT_LABEL, SALES_KIND_LABEL, SALES_STATUS_LABEL, type SalesTarget, type SalesTouch, type TouchChannel, type TouchResult } from "@/lib/orgShared";
 import { Empty, Group, NextCard, PageHead, Row, Sheet } from "../../partners/ui";
 import { btnBlock, ghost, input, label } from "../../partners/parts";
@@ -81,7 +82,7 @@ export default function SalesDetail({ id, base = "/admin" }: { id: string; base?
           { label: "정보 고치기", sub: "이름·종류·연락처·지역·메모", onClick: () => setSheet("edit") },
           t.status !== "paused" ? { label: "잠시 보류", sub: "오늘 목록에서 빼요. 언제든 다시 열 수 있어요", onClick: () => void patch({ status: "paused", next_at: "" }, "보류했어요.") } : null,
           (t.status === "paused" || t.status === "refused") ? { label: "다시 연락하기", sub: "오늘 연락할 곳에 다시 넣어요", onClick: () => void patch({ status: "new", next_at: today }, "다시 연락 목록에 넣었어요.") } : null,
-          { label: "연락 거절로 표시", sub: "다시 연락하지 말라고 한 곳. 목록에서 빠져요", danger: true, onClick: async () => { if (await ask({ title: `${t.name}을(를) 연락 거절로 표시할까요?`, text: "목록에서 빠지고, 다시 연락할 수 없어요.", ok: "거절로 표시", danger: true })) void patch({ dnc: true, status: "refused", next_at: "" }, "연락 거절로 표시했어요."); } },
+          { label: "연락 거절로 표시", sub: "다시 연락하지 말라고 한 곳. 목록에서 빠져요", danger: true, onClick: async () => { if (await ask({ title: `${josa(t.name, "을")} 연락 거절로 표시할까요?`, text: "목록에서 빠지고, 다시 연락할 수 없어요.", ok: "거절로 표시", danger: true })) void patch({ dnc: true, status: "refused", next_at: "" }, "연락 거절로 표시했어요."); } },
         ]} /> : undefined} />
       {msg && <p className="rounded-xl bg-[#ffeeee] p-3 text-[14px] text-[#b0182a]" role="alert">{msg}</p>}
 

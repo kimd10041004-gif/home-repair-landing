@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { josa } from "@/lib/josa";
 import { siteTextOn, stages, todos, type TodayData } from "@/lib/todayShared";
 import { crewHas } from "@/lib/orgShared";
+import { visitText } from "@/lib/leadShared";
 import { CONTRACT_APP } from "./adminLinks";
 import { Chip, Empty, Group, Icon, Notice, Page, PageHead, Row, Skeleton, callBtn, crewText, type Tone } from "./ds";
 
@@ -82,6 +84,8 @@ export default function AdminToday() {
   const leader = Boolean(me.leader && me.crew);
   const isMine = (s: { crewName: string }) => leader && crewHas(s.crewName, me.crew ?? null);
   const mineFirst = <T extends { s: { crewName: string } }>(xs: T[]) => [...xs].sort((a, b) => Number(isMine(b.s)) - Number(isMine(a.s)));
+  // 상담 방문 약속(그날 시각 순)
+  const visitsOn = (day: string) => data.leads.filter((l) => l.visitAt?.startsWith(day)).sort((a, b) => (a.visitAt ?? "").localeCompare(b.visitAt ?? ""));
   const todaySites = mineFirst(onDay(data.today));
   const tomorrowSites = mineFirst(onDay(tomorrow));
   const myOpen = data.sites.filter((s) => !s.schedOnly && s.status !== "done" && isMine(s));
@@ -90,8 +94,8 @@ export default function AdminToday() {
   const salesFirst = can.sales && !can.sites;
   const lateSales = due.filter((x) => daysLate(x.next_at) > 0).sort((a, b) => a.next_at.localeCompare(b.next_at));
   const heroSales = salesFirst ? lateSales[0] : undefined;
-  // 팀장: 급한 일이 아니면 '오늘 내 현장'을 맨 위에
-  const heroSite = !heroSales && leader && myToday && list[0]?.tone !== "urgent" ? myToday : undefined;
+  // 팀장: 오늘 내 현장이 있으면 그 현장을 맨 위에(급한 서류 일은 바로 아래 목록에)
+  const heroSite = !heroSales && leader && myToday ? myToday : undefined;
   const top = heroSales || heroSite ? undefined : list[0];
   const rest = heroSales || heroSite ? list : list.slice(1);
   const dueShown = heroSales ? due.filter((x) => x.id !== heroSales.id) : due;
@@ -216,15 +220,18 @@ export default function AdminToday() {
       )}
 
       {/* 6. 오늘·내일 현장 */}
-      {(can.sites || can.sched) && (
-        todaySites.length === 0 && tomorrowSites.length === 0
+      {(can.sites || can.sched || can.leads) && (
+        todaySites.length === 0 && tomorrowSites.length === 0 && visitsOn(data.today).length === 0 && visitsOn(tomorrow).length === 0
           ? <Group title="오늘·내일 현장" aside={can.sched ? <SeeAll href="/admin/schedule">2주 일정</SeeAll> : undefined}><Row title="잡힌 현장이 없어요" sub="오늘과 내일 모두 비어 있어요" /></Group>
           : [
             { day: data.today, rows: todaySites, label: "오늘" },
             { day: tomorrow, rows: tomorrowSites, label: "내일" },
           ].map(({ day, rows, label }, i) => (
-            <Group key={day} title={<>{label} 현장 <span className="font-medium text-[#8b95a1]">{dayTitle(day)}</span></>} aside={i === 0 && can.sched ? <SeeAll href="/admin/schedule">2주 일정</SeeAll> : undefined}>
-              {rows.length === 0 ? <Row title={<span className="font-medium text-[#8b95a1]">일정 없음</span>} />
+            <Group key={day} title={<>{label} 일정 <span className="font-medium text-[#8b95a1]">{dayTitle(day)}</span></>} aside={i === 0 && can.sched ? <SeeAll href="/admin/schedule">2주 일정</SeeAll> : undefined}>
+              {visitsOn(day).map((l) => (
+                <Row key={`v-${l.id}`} title={`${l.area} 방문`} sub={[visitText(l.visitAt).replace(/^\d+\/\d+ /, ""), l.name].filter(Boolean).join(" · ")} href={`/admin/leads/${l.id}`} right={<Chip tone="info">방문</Chip>} />
+              ))}
+              {rows.length === 0 && visitsOn(day).length === 0 ? <Row title={<span className="font-medium text-[#8b95a1]">일정 없음</span>} />
                 : rows.map(({ s, text }) => (
                   <Row key={s.id} title={s.title} sub={text} href={s.schedOnly ? undefined : `/admin/sites/${s.id}`}
                     right={isMine(s) ? <Chip tone="accent">내 현장</Chip> : s.crewName ? <span className="text-[14px] font-medium text-[#4e5968]">{crewText(s.crewName)}</span> : <Chip tone="danger">팀장 미정</Chip>} />
@@ -253,7 +260,7 @@ export default function AdminToday() {
       />
 
       {denied && <Notice>그 화면은 내 역할로 열 수 없어요. 필요하면 관리자에게 권한을 부탁해 주세요.</Notice>}
-      {data.errors.length > 0 && <Notice tone="warn">{data.errors.map((e) => ERR_TEXT[e] ?? e).join(", ")}을(를) 불러오지 못해 빠진 내용이 있어요.</Notice>}
+      {data.errors.length > 0 && <Notice tone="warn">{josa(data.errors.map((e) => ERR_TEXT[e] ?? e).join(", "), "을")} 불러오지 못해 빠진 내용이 있어요.</Notice>}
 
       {/* 휴대폰: 한 줄로. PC: 왼쪽(먼저 할 일·승인·단계·바로 하기) / 오른쪽(할 일 목록·연락·현장) */}
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">

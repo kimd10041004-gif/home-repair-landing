@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CLIENT_KIND, PROOF, PROOF_WHEN, SITE_TYPE, VAT_LABEL, num, quoteAutoTitle, quoteSum, won, type DocMeta, type QuoteBody, type QuoteDetail, type QuoteItem } from "@/lib/docsShared";
-import { ask, ghostOnWhite, Icon, Notice, Page, PageHead, Sheet, Skeleton, smallGhost, toast, SearchBox } from "../../ds";
+import { ask, DetailLayout, ghostOnWhite, Slot, Icon, Notice, Page, PageHead, Sheet, Skeleton, smallGhost, toast, SearchBox } from "../../ds";
 import { Area, Card, Field, Num, Pick, rid, SaveBar, Text, Toggle, useBase, useLeaveGuard, withAs, Won } from "../form";
 
 const UNITS = ["식", "EA", "평", "m", "m2", "자", "set", "대", "면", "개"];
@@ -126,8 +126,8 @@ export default function QuoteEditor({ id }: { id?: string }) {
       {head}
       {approved && <Notice tone="warn">대표 승인된 견적서예요. 내용을 바꿔 저장하면 승인이 풀려요.</Notice>}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-8">
-        <div className="grid min-w-0 gap-6">
+      <DetailLayout main={<>
+        <Slot n={1}>
           <Card title="손님">
             <Field k="구분" wide><Pick labelText="손님 구분" value={q.customerType === "biz" ? "biz" : "person"} onChange={(k) => set({ customerType: k })} items={[{ key: "person", label: CLIENT_KIND.person }, { key: "biz", label: CLIENT_KIND.biz }]} /></Field>
             <Field k={biz ? "상호" : "이름"}><Text value={q.customer} onChange={(v) => set({ customer: v })} placeholder={biz ? "예: 다다식당" : "예: 김민수"} max={60} /></Field>
@@ -155,6 +155,8 @@ export default function QuoteEditor({ id }: { id?: string }) {
             <Field k="일정"><Text value={q.schedule} onChange={(v) => set({ schedule: v })} placeholder="예: 1월 둘째 주, 2일" max={60} /></Field>
           </Card>
 
+        </Slot>
+        <Slot n={3}>
           <section className="grid gap-2">
             <div className="flex items-center justify-between px-1">
               <h2 className="text-[15px] font-bold text-[#191f28]">항목 <span className="font-medium text-[#8b95a1]">{items.length}개</span></h2>
@@ -202,6 +204,8 @@ export default function QuoteEditor({ id }: { id?: string }) {
             <button type="button" className={`${ghostOnWhite} w-full`} onClick={() => set({ items: [...items, newItem()] })}><Icon name="plus" size={18} />항목 더하기</button>
           </section>
 
+        </Slot>
+        <Slot n={5}>
           <Card title="대금 나눠 받기" aside={<span className={`text-[13px] font-semibold ${pctSum === 100 ? "text-[#0e7a3e]" : "text-[#d22030]"}`}>합 {pctSum}%</span>}
             note="손님께 보내는 견적서에 단계별 비율로 적혀요.">
             {stages.map((s, i) => (
@@ -220,9 +224,9 @@ export default function QuoteEditor({ id }: { id?: string }) {
             <Field k="제외" wide><Area value={q.exclude} onChange={(v) => set({ exclude: v })} placeholder="예: 전기 공사" /></Field>
             <Field k="비고" wide><Area value={q.remarks} onChange={(v) => set({ remarks: v })} /></Field>
           </Card>
-        </div>
-
-        <div className="grid min-w-0 gap-6 lg:sticky lg:top-24">
+        </Slot>
+      </>} side={<>
+        <Slot n={4}>
           <Card title="금액">
             <div className="grid gap-2 sm:col-span-2">
               <p className="flex justify-between text-[14px] text-[#6b7684]"><span>항목 합</span><span className="tabular-nums">{won(t.sum)}</span></p>
@@ -243,6 +247,8 @@ export default function QuoteEditor({ id }: { id?: string }) {
             </div>
           </Card>
 
+        </Slot>
+        <Slot n={6}>
           <Card title="견적 조건">
             <Field k="제목" wide hint={!q.title?.trim() ? `비워 두면 '${quoteAutoTitle(q)}'` : undefined}><Text value={q.title} onChange={(v) => set({ title: v })} placeholder={quoteAutoTitle(q)} max={80} /></Field>
             <Field k="견적일"><Text type="date" value={q.date} onChange={(v) => set({ date: v })} /></Field>
@@ -255,10 +261,10 @@ export default function QuoteEditor({ id }: { id?: string }) {
             </Field>
             <Field k="입금 계좌" wide hint="비우면 견적서 도구 설정을 따라요"><Text value={q.account} onChange={(v) => set({ account: v })} placeholder="예: ○○은행 000-0000-0000 다다철거" max={80} /></Field>
           </Card>
-        </div>
-      </div>
+        </Slot>
+      </>} />
 
-      <SaveBar left={won(t.total)} sub={dirty ? "저장하지 않은 변경이 있어요" : `${VAT_LABEL[q.vat === "incl" ? "incl" : "excl"]} · 항목 ${items.filter((x) => x.name).length}개`} onSave={() => void save()} saving={saving} disabled={!dirty && Boolean(id)} label={id ? "저장" : "견적서 만들기"} />
+      <SaveBar left={won(t.total)} sub={id && dirty ? "저장하지 않은 변경이 있어요" : `${VAT_LABEL[q.vat === "incl" ? "incl" : "excl"]} · 항목 ${items.filter((x) => x.name).length}개`} onSave={() => void save()} saving={saving} disabled={!dirty && Boolean(id)} label={id ? "저장" : "견적서 만들기"} />
 
       <Sheet open={picker} title="지난 견적서에서 고르기" onClose={() => setPicker(false)}>
         <div className="grid gap-3">

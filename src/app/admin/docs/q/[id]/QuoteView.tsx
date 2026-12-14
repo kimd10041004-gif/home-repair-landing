@@ -137,7 +137,7 @@ export default function QuoteView({ id }: { id: string }) {
             <Group title="현장">
               <KV k="주소" v={q.site || d.site} />
               <KV k="유형" v={(() => { const t = q.siteType || d.siteType; return t ? SITE_TYPE[t] ?? t : undefined; })()} />
-              <KV k="면적" v={q.area} />
+              <KV k="면적" v={q.area ? (/^[0-9.]+$/.test(q.area) ? `${q.area}평` : q.area) : undefined} />
               <KV k="층" v={q.floor} />
               <KV k="엘리베이터" v={q.elevator} />
               <KV k="주차" v={q.parking} />

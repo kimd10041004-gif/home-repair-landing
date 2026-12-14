@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CHECK_LABEL, CLIENT_KIND, CONTRACT_SITE_TYPES, VAT_LABEL, WASTE, contractFromQuote, contractSum, num, won, type ContractData, type ContractDetail, type ContractItem, type DocMeta, type QuoteDetail } from "@/lib/docsShared";
-import { ask, ghostOnWhite, Icon, Notice, Page, PageHead, Sheet, Skeleton, smallGhost, toast } from "../../ds";
+import { ask, DetailLayout, ghostOnWhite, Slot, Icon, Notice, Page, PageHead, Sheet, Skeleton, smallGhost, toast } from "../../ds";
 import { Area, Card, Field, Num, Pick, SaveBar, Text, Toggle, useBase, useLeaveGuard, withAs, Won } from "../form";
 
 type Editable = Pick<ContractData, "title" | "client" | "site" | "work" | "items" | "vat" | "discount" | "pay" | "waste" | "wasteNote" | "keep" | "special" | "check" | "staff" | "schedMemo"> & { quoteId?: string };
@@ -130,8 +130,8 @@ export default function ContractEditor({ id }: { id?: string }) {
       {head}
       {hasReq && <Notice tone="warn">손님께 서명 링크를 보낸 계약서예요. 고쳐서 저장하면 그 링크는 취소되고, 계약서 앱에서 다시 보내야 해요.</Notice>}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-8">
-        <div className="grid min-w-0 gap-6">
+      <DetailLayout main={<>
+        <Slot n={1}>
           <Card title="손님(도급인)" note={pii ? "생년월일·이름이 비어 있으면 손님이 본인인증할 때 인증한 정보로 채워져요." : "손님 연락처 권한이 없어 전화·생년월일·사업자번호는 보이지 않고, 저장해도 바뀌지 않아요."}>
             <Field k="구분" wide><Pick labelText="손님 구분" value={biz ? "biz" : "person"} onChange={(k) => set({ client: { ...client, kind: k } })} items={[{ key: "person", label: CLIENT_KIND.person }, { key: "biz", label: CLIENT_KIND.biz }]} /></Field>
             {biz && <Field k="상호"><Text value={client.bizname} onChange={(v) => set({ client: { ...client, bizname: v } })} max={60} /></Field>}
@@ -161,6 +161,8 @@ export default function ContractEditor({ id }: { id?: string }) {
             <Field k="작업 끝 시각"><Text type="time" value={c.work?.tTo} onChange={(v) => set({ work: { ...c.work, tTo: v } })} /></Field>
           </Card>
 
+        </Slot>
+        <Slot n={3}>
           <section className="grid gap-2">
             <div className="flex items-center justify-between px-1">
               <h2 className="text-[15px] font-bold text-[#191f28]">작업 범위 <span className="font-medium text-[#8b95a1]">{items.length}개</span></h2>
@@ -190,6 +192,8 @@ export default function ContractEditor({ id }: { id?: string }) {
             <button type="button" className={`${ghostOnWhite} w-full`} onClick={() => set({ items: [...items, { name: "", desc: "", qty: "1", unit: "식", price: 0, waste: "" }] })}><Icon name="plus" size={18} />작업 더하기</button>
           </section>
 
+        </Slot>
+        <Slot n={5}>
           <Card title="특약" note="한 칸에 한 조항씩 적어요. 계약서에 그대로 들어가요.">
             {special.map((s, i) => (
               <div key={i} className="flex items-start gap-2 sm:col-span-2">
@@ -211,9 +215,9 @@ export default function ContractEditor({ id }: { id?: string }) {
               <Toggle key={k} on={c.check?.[k] === true} onChange={(v) => set({ check: { ...(c.check ?? {}), [k]: v } })} text={CHECK_LABEL[k]} />
             ))}
           </Card>
-        </div>
-
-        <div className="grid min-w-0 gap-6 lg:sticky lg:top-24">
+        </Slot>
+      </>} side={<>
+        <Slot n={4}>
           <Card title="금액">
             <div className="grid gap-2 sm:col-span-2">
               <p className="flex justify-between text-[14px] text-[#6b7684]"><span>작업 금액 합</span><span className="tabular-nums">{won(items.reduce((s, it) => s + num(it.price as unknown as string), 0))}</span></p>
@@ -236,6 +240,8 @@ export default function ContractEditor({ id }: { id?: string }) {
             {pctSum !== 100 && <button type="button" className={`${smallGhost} sm:col-span-2`} onClick={() => set({ pay: { ...pay, bal: Math.max(0, 100 - num(pay.dep) - num(pay.mid)) } })}>잔금을 {Math.max(0, 100 - num(pay.dep) - num(pay.mid))}%로 맞추기</button>}
           </Card>
 
+        </Slot>
+        <Slot n={6}>
           <Card title="작업자·일정">
             {crew.length > 0 ? (
               <div className="flex flex-wrap gap-1.5 sm:col-span-2" role="group" aria-label="작업자">
@@ -250,14 +256,14 @@ export default function ContractEditor({ id }: { id?: string }) {
             <Field k="일정 메모" wide><Area rows={2} value={c.schedMemo} onChange={(v) => set({ schedMemo: v })} /></Field>
           </Card>
 
-          <Card title="계약 조건" note="취소·지체·하자 같은 조건은 기본값 그대로 들어가요. 바꿔야 하면 계약서 앱에서 고쳐요.">
+          <Card title="계약 조건" note="취소·지체·하자 같은 조건을 바꿔야 하면 계약서 앱에서 고쳐요.">
             <p className="text-[13px] leading-relaxed text-[#4e5968] sm:col-span-2">
               {full ? "이 계약서에 저장된 조건 그대로예요." : "가장 최근 계약서와 같은 조건이 들어가요. 지체·지연 비율은 계약서 앱 설정을 따라요."}
               {" "}공급자(다다철거) 정보는 계약서 앱 설정에서 가져와요.
             </p>
           </Card>
-        </div>
-      </div>
+        </Slot>
+      </>} />
 
       <SaveBar left={won(amount)} sub={dirty || !id ? `${VAT_LABEL[c.vat === "incl" ? "incl" : "excl"]} · 저장하면 '작성 중' 계약서로 남아요` : "모두 저장됐어요"} onSave={() => void save()} saving={saving} disabled={!dirty && Boolean(id)} label={id ? "저장" : "계약서 만들기"} />
 

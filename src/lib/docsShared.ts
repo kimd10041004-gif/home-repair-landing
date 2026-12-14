@@ -173,12 +173,13 @@ export function contractFromQuote(qid: string, d: QuoteData): ContractData & { q
   const dep = num(stage(/계약/)?.pct), mid = num(stage(/중도/)?.pct), bal = num(stage(/잔금/)?.pct);
   const okPay = dep + mid + bal === 100;
   const biz = q.customerType === "biz";
+  const name = (q.title || d.title || "").replace(/\s*견적(서)?$/, "");
   return {
     quoteId: qid,
-    title: q.title || d.title || "",
+    title: name,
     client: { kind: biz ? "biz" : "person", name: biz ? q.custCeo || "" : q.customer || d.customer || "", bizname: biz ? q.customer || "" : "", bizno: q.custRegno || "", phone: q.phone || "", addr: "" },
     site: { addr: q.site || d.site || "", type: q.siteType ? SITE_TYPE[q.siteType] ?? "기타" : "", py: q.area || "" },
-    work: { name: q.title || "", start: "", end: "" },
+    work: { name, start: "", end: "" },
     items: (q.items ?? []).filter((it) => (it.name ?? "").trim()).map((it) => ({
       name: it.name ?? "", desc: it.spec ?? "", qty: it.qty ?? "", unit: it.unit ?? "", price: Math.round(num(it.price) * num(it.qty)), waste: "",
     })),

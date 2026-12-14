@@ -14,10 +14,11 @@ import FieldLogEditor from "../admin/sites/[id]/FieldLogEditor";
 import ScheduleView from "../admin/schedule/ScheduleView";
 import AdminMore from "../admin/more/AdminMore";
 import PartnersAdmin from "../admin/partners/PartnersAdmin";
+import PartnerDetail from "../admin/partners/[id]/PartnerDetail";
 import { LEAD_SOURCES, type Lead, type LeadSource } from "@/lib/leadShared";
 import type { FieldLog } from "@/lib/fieldLog";
 import { demoKinds, demoLeads, demoPartners, demoSites } from "./fixtures";
-import { KIND_LABEL, PARTNER_SITE, type PtnKind, type PtnList } from "@/lib/ptnShared";
+import { KIND_LABEL, PARTNER_SITE, ptnTodoHref, ptnTodos, type PtnKind, type PtnList } from "@/lib/ptnShared";
 
 const BASE = "/admin-demo";
 type Db = { leads: Lead[]; sites: FieldLog[]; ptn: PtnList; log: Record<string, { at: string; ev: string }[]> };
@@ -37,6 +38,7 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
       leads: d.leads.map((l) => ({ id: l.id, area: l.area, name: l.name, phone: l.phone, status: l.status, source: l.source ?? "web", createdAt: l.createdAt, updatedAt: l.updatedAt, wantDate: l.wantDate, total: l.quote?.total ?? 0, type: l.quote?.type ?? "", siteId: l.siteId })),
       sites: d.sites.map((s) => ({ id: s.id, title: s.title, customer: s.customer, status: s.status, startDate: s.startDate, endDate: s.endDate, completedAt: s.completedAt, crewName: s.crewName ?? "", done: (s.checklist ?? []).filter((c) => c.done).length, total: (s.checklist ?? []).length, plan: s.plan ?? [] })),
       jobs: [{ id: "J1", org: "예시 인테리어", status: "requested", title: "예시 상가 원상복구", addr: "예시 강남구", createdAt: new Date().toISOString() }],
+      ptn: ptnTodos(d.ptn, []).map((t) => ({ id: t.id, tone: t.tone, title: t.title, detail: t.detail, href: ptnTodoHref(t) })),
       errors: [],
     });
   if (parts[0] === "leads") {
@@ -109,6 +111,8 @@ function partners(parts: string[], method: string, b: Record<string, unknown>, u
     const lines = (Array.isArray(b.lines) ? b.lines : []) as { amount: number }[];
     const amount = lines.reduce((a, x) => a + x.amount, 0);
     p.stmts = { count: (p.stmts?.count ?? 0) + 1, waiting: 1, objected: 0, last_month: String(b.month) };
+    const calc = Math.round((amount * (p.settle.rate ?? 0)) / 100);
+    p.stmt_months = { ...(p.stmt_months ?? {}), [String(b.month)]: { status: "sent", due_at: new Date(Date.now() + 7 * 864e5).toISOString(), deemed: false, token: "demo", calc, amount, answered_at: null } };
     log(p.id, "stmt.make");
     return json({ ok: true, url: `${PARTNER_SITE}/ps/?t=DEMO-예시라-열리지-않아요`, totals: { count: lines.length, amount, calc: Math.round((amount * (p.settle.rate ?? 0)) / 100) }, objectDays: p.settle.objectDays ?? 7 });
   }
@@ -193,7 +197,8 @@ export default function DemoShell({ path }: { path: string[] }) {
       screen = s ? <FieldLogEditor key={b} initial={s} /> : <p className="p-6">없는 예시 현장이에요.</p>;
     } else if (a === "schedule") screen = <ScheduleView logs={db.sites.map(summary)} today={today()} />;
     else if (a === "more") screen = <AdminMore />;
-    else if (a === "partners") screen = <PartnersAdmin />;
+    else if (a === "partners" && b) screen = <PartnerDetail key={b} id={b} base={BASE} />;
+    else if (a === "partners") screen = <PartnersAdmin base={BASE} />;
     else screen = <p className="mx-auto max-w-2xl px-4 py-6 text-slate-600">홈페이지 내용 편집 화면은 예시에 없어요. 지금과 같아요.</p>;
   }
   return (

@@ -93,7 +93,19 @@ language sql stable security definer set search_path = public as $$
           'locked', u.locked_until is not null and u.locked_until > now()) order by u.created_at) from public.partner_users u where u.org_id = p.id), '[]'::jsonb),
        'open_jobs', (select count(*) from public.partner_jobs pj where pj.org_id = p.id and pj.status not in ('done','canceled')),
        'stmts', (select jsonb_build_object('count', count(*), 'waiting', count(*) filter (where s.status = 'sent' and s.due_at >= now()),
-          'objected', count(*) filter (where s.status = 'objected'), 'last_month', max(s.month)) from public.ptn_statements s where s.partner_id = p.id and s.status <> 'void'))
+          'objected', count(*) filter (where s.status = 'objected'), 'last_month', max(s.month)) from public.ptn_statements s where s.partner_id = p.id and s.status <> 'void'),
+       /* 최근 6개월 일정 속 일감(월별 건수·금액·받은 금액) — 월 정산 모아 보기용 */
+       'months', coalesce((select jsonb_agg(jsonb_build_object('month', m, 'count', n, 'amount', amt, 'paid', pd) order by m desc) from (
+          select left(e.data->>'start', 7) m, count(*) n, sum(coalesce((e.data->'job'->>'amount')::numeric, 0)) amt,
+            sum(case when coalesce((e.data->'job'->>'paid')::boolean, false) then coalesce((e.data->'job'->>'amount')::numeric, 0) else 0 end) pd
+          from public.events e where e.data ? 'job' and coalesce(e.data->>'start', '') ~ '^\d{4}-\d{2}'
+            and left(e.data->>'start', 7) >= to_char((now() at time zone 'Asia/Seoul') - interval '6 months', 'YYYY-MM')
+            and public._ptn_norm(e.data->'job'->>'co') = any(array(select public._ptn_norm(x) from unnest(array[p.name] || p.aliases) x))
+          group by 1) mm), '[]'::jsonb),
+       /* 달마다 가장 최근 정산서 상태 */
+       'stmt_months', coalesce((select jsonb_object_agg(s.month, jsonb_build_object('status', s.status, 'due_at', s.due_at, 'deemed', s.status = 'sent' and s.due_at < now(),
+          'token', s.token, 'calc', s.snapshot->'totals'->'calc', 'amount', s.snapshot->'totals'->'amount', 'answered_at', s.answered_at))
+          from (select distinct on (month) * from public.ptn_statements where partner_id = p.id and status <> 'void' order by month, created_at desc) s), '{}'::jsonb))
        order by p.is_test, p.kind, p.name) from public.ptn_partners p), '[]'::jsonb),
     'found', coalesce((select jsonb_agg(jsonb_build_object('co', co, 'jobs', n, 'amount', amt) order by amt desc) from (
         select e.data->'job'->>'co' co, count(*) n, sum(coalesce((e.data->'job'->>'amount')::numeric, 0)) amt from public.events e

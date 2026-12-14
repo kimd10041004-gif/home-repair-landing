@@ -1,7 +1,7 @@
 // 예시 화면(/admin-demo) 전용 가짜 데이터. 실제 손님·업체 정보가 아니다. 날짜는 오늘 기준으로 만든다.
 import type { Lead } from "@/lib/leadShared";
 import type { FieldCheckItem, FieldLog } from "@/lib/fieldLog";
-import type { PtnList, PtnPartner, PtnKind, Settle } from "@/lib/ptnShared";
+import { addMonth, seoulMonth, type PtnList, type PtnPartner, type PtnKind, type Settle } from "@/lib/ptnShared";
 
 // fieldLog.ts는 서버 저장소 코드를 같이 불러오므로 체크리스트 기본값만 여기 둔다(같은 이름).
 const defaultChecklist = (): FieldCheckItem[] => ["엘리베이터·복도 보양", "철거 작업", "폐기물 반출", "현장 청소·정리", "철거 후 사진"].map((label, i) => ({ id: `c${i + 1}`, label, done: false }));
@@ -58,6 +58,7 @@ export const demoKinds = SETTLE;
 export function demoPartners(): PtnList {
   const now = Date.now();
   const iso = (d: number) => new Date(now - d * 864e5).toISOString();
+  const m = (k: number) => addMonth(seoulMonth(), -k);
   const base = (id: string, kind: PtnKind, name: string, extra: Partial<PtnPartner>): PtnPartner => ({
     id, kind, kindLabel: "", name, aliases: [], bizno: null, rep: null, phone: null, email: null, settle: SETTLE[kind], status: "invited",
     joined_at: null, test: false, memo: null, join: null, jobs: 0, jobs_amount: 0, portal: kind === "jobgiver" || kind === "client", users: [], open_jobs: 0,
@@ -68,12 +69,18 @@ export function demoPartners(): PtnList {
     kinds: SETTLE,
     found: [{ co: "예시 새벽인테리어", jobs: 1, amount: 500000 }],
     data: [
-      base("pDemoJob01", "jobgiver", "예시 일감업체 가", { aliases: ["예시가", "가 컴퍼니"], jobs: 3, jobs_amount: 1000000, memo: "일정 기록에 이름이 세 가지로 적혀 있음" }),
-      base("pDemoJob02", "jobgiver", "예시 디자인 나", { jobs: 1, jobs_amount: 340000 }),
+      base("pDemoJob01", "jobgiver", "예시 일감업체 가", { aliases: ["예시가", "가 컴퍼니"], jobs: 3, jobs_amount: 1000000, memo: "일정 기록에 이름이 세 가지로 적혀 있음",
+        months: [{ month: m(0), count: 1, amount: 300000, paid: 0 }, { month: m(1), count: 2, amount: 700000, paid: 0 }] }),
+      base("pDemoJob02", "jobgiver", "예시 디자인 나", { jobs: 1, jobs_amount: 340000, months: [{ month: m(1), count: 1, amount: 340000, paid: 0 }] }),
       base("pDemoJob03", "jobgiver", "예시 시험 일감업체", { test: true, status: "active", joined_at: iso(1),
         join: { token: "demo", status: "signed", signed_at: iso(1), expires_at: iso(-13), views: 2, idv: true, biz: "계속사업자" },
         users: [{ id: "u1", login: "demojob", name: "예시 담당", active: true, last_login: iso(0), locked: false }], open_jobs: 1,
-        stmts: { count: 1, waiting: 1, objected: 0, last_month: "2026-12" } }),
+        stmts: { count: 2, waiting: 0, objected: 0, last_month: m(1) },
+        months: [{ month: m(1), count: 3, amount: 1500000, paid: 0 }, { month: m(2), count: 2, amount: 800000, paid: 0 }],
+        stmt_months: {
+          [m(1)]: { status: "sent", due_at: iso(-5), deemed: false, token: "demo", calc: 150000, amount: 1500000, answered_at: null },
+          [m(2)]: { status: "confirmed", due_at: iso(25), deemed: false, token: "demo", calc: 80000, amount: 800000, answered_at: iso(28) },
+        } }),
       base("pDemoCli01", "client", "예시 상가관리 다", { phone: "010-0000-0001", users: [{ id: "u2", login: "democli", name: "예시 실장", active: true, last_login: null, locked: false }],
         join: { token: "demo2", status: "pending", signed_at: null, expires_at: iso(-12), views: 0, idv: false, biz: null } }),
       base("pDemoSub01", "subcon", "예시 설비 라", { status: "review" }),

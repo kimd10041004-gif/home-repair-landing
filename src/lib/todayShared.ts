@@ -32,7 +32,9 @@ export type TodaySite = {
   plan: FieldPlanItem[];
 };
 export type TodayJob = { id: string; org: string; status: string; title: string; addr: string; createdAt: string };
-export type TodayData = { today: string; leads: TodayLead[]; sites: TodaySite[]; jobs: TodayJob[]; errors: string[] };
+/** 업체 쪽 할 일 (가입 승인, 정산서, 이의 등). 업체 상세 화면 주소를 들고 온다. */
+export type TodayPtn = { id: string; tone: "urgent" | "normal" | "info"; title: string; detail: string; href: string };
+export type TodayData = { today: string; leads: TodayLead[]; sites: TodaySite[]; jobs: TodayJob[]; ptn?: TodayPtn[]; errors: string[] };
 
 export type StageKey = "new" | "talk" | "quoted" | "ready" | "working" | "done";
 export type Stage = { key: StageKey; label: string; count: number; href: string; hint: string };
@@ -97,6 +99,7 @@ export function todos(d: TodayData, now = Date.now()): Todo[] {
   for (const j of d.jobs.filter((x) => x.status === "requested")) {
     out.push({ id: `job-${j.id}`, tone: "normal", title: `${j.org} 견적 요청`, detail: [j.title, j.addr].filter(Boolean).join(" · "), href: "/admin/partners" });
   }
+  for (const t of d.ptn ?? []) out.push({ id: `ptn-${t.id}`, tone: t.tone, title: t.title, detail: t.detail, href: t.href });
   const rank = { urgent: 0, normal: 1, info: 2 } as const;
   return out.sort((a, b) => rank[a.tone] - rank[b.tone]);
 }

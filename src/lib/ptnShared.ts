@@ -70,6 +70,8 @@ export type PtnPartner = {
   users?: PtnUser[];
   open_jobs?: number;
   stmts?: { count: number; waiting: number; objected: number; last_month: string | null } | null;
+  months?: MonthJobs[];
+  stmt_months?: Record<string, StmtState>;
 };
 
 export type PtnFound = { co: string; jobs: number; amount: number };
@@ -154,4 +156,107 @@ export const PTN_ERROR_TEXT: Record<string, string> = {
 
 export function ptnErrorText(code: string | undefined): string {
   return (code && PTN_ERROR_TEXT[code]) || "잠시 연결이 안 돼요. 조금 뒤 다시 해 주세요.";
+}
+
+// ── 화면에서 쓰는 계산: 진행 단계, 다음 할 일, 할 일 목록, 월 정산 ──────────────────
+
+export type MonthJobs = { month: string; count: number; amount: number; paid: number };
+export type StmtState = { status: "sent" | "confirmed" | "objected"; due_at: string; deemed: boolean; token: string; calc: number | null; amount: number | null; answered_at: string | null };
+
+/** 지금 달(서울 기준) "2026-12" */
+export function seoulMonth(d = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit" }).format(d).slice(0, 7);
+}
+export function addMonth(m: string, n: number): string {
+  const [y, mo] = m.split("-").map(Number);
+  const t = new Date(Date.UTC(y, mo - 1 + n, 1));
+  return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+export const monthLabel = (m: string) => `${Number(m.slice(5, 7))}월`;
+
+/** 업체 진행 단계: 등록 → 가입 링크 → 가입 서명 → (업체 화면 쓰는 종류만) 업체 계정 → 거래 중 */
+export type StepKey = "registered" | "invited" | "signed" | "account" | "active";
+export type Step = { key: StepKey; label: string; done: boolean };
+export function partnerSteps(p: PtnPartner): Step[] {
+  const signed = p.join?.status === "signed";
+  const portal = PORTAL_KINDS.includes(p.kind);
+  const steps: Step[] = [
+    { key: "registered", label: "등록", done: true },
+    { key: "invited", label: "가입 링크", done: !!p.join },
+    { key: "signed", label: "가입 서명", done: signed },
+  ];
+  if (portal) steps.push({ key: "account", label: "업체 계정", done: (p.users ?? []).some((u) => u.active) });
+  steps.push({ key: "active", label: "거래 중", done: p.status === "active" });
+  return steps;
+}
+
+export type NextAction =
+  | { kind: "approve"; text: string }
+  | { kind: "invite"; text: string; locked: boolean }
+  | { kind: "reinvite"; text: string; locked: boolean }
+  | { kind: "wait_sign"; text: string }
+  | { kind: "account"; text: string }
+  | { kind: "statement"; text: string; month: string }
+  | { kind: "objection"; text: string; month: string }
+  | { kind: "stopped"; text: string }
+  | { kind: "none"; text: string };
+
+/** 업체 한 곳의 다음 할 일 하나 */
+export function nextAction(p: PtnPartner, idvLive: boolean, now = new Date()): NextAction {
+  const locked = !p.test && !idvLive;
+  if (p.status === "stopped") return { kind: "stopped", text: "거래 중지된 업체예요." };
+  if (p.status === "review") return { kind: "approve", text: "직접 가입 신청이 들어왔어요. 확인하고 승인해 주세요." };
+  const obj = Object.entries(p.stmt_months ?? {}).find(([, s]) => s.status === "objected");
+  if (obj) return { kind: "objection", text: `${monthLabel(obj[0])} 정산서에 이의가 들어왔어요. 내용을 보고 연락해 주세요.`, month: obj[0] };
+  const j = p.join;
+  if (!j) return { kind: "invite", text: locked ? "본인인증이 열리면 가입 링크를 보낼 수 있어요." : "가입 링크를 만들어 업체에 보내 주세요.", locked };
+  if (j.status === "pending") {
+    if (new Date(j.expires_at).getTime() < now.getTime()) return { kind: "reinvite", text: "가입 링크 기한(14일)이 지났어요. 새로 만들어 보내 주세요.", locked };
+    return { kind: "wait_sign", text: j.views ? `업체가 링크를 ${j.views}번 열었고, 아직 서명 전이에요.` : "업체가 아직 가입 링크를 열지 않았어요." };
+  }
+  if (PORTAL_KINDS.includes(p.kind) && !(p.users ?? []).some((u) => u.active)) return { kind: "account", text: "업체 담당자 계정을 만들어 주면 업체가 직접 현장을 맡길 수 있어요." };
+  const last = addMonth(seoulMonth(now), -1);
+  const lastJobs = (p.months ?? []).find((m) => m.month === last);
+  if (lastJobs && lastJobs.count > 0 && !(p.stmt_months ?? {})[last]) return { kind: "statement", text: `${monthLabel(last)} 일감 ${lastJobs.count}건 정산서를 만들어 보내 주세요.`, month: last };
+  return { kind: "none", text: "지금 할 일이 없어요." };
+}
+
+export type PtnTodo = { id: string; tone: "urgent" | "normal" | "info"; title: string; detail: string; partnerId?: string; action: NextAction["kind"] | "job" | "found"; month?: string };
+
+/** 업체 쪽 할 일 전체 (관리 화면 '할 일'과 오늘 화면이 같이 씀). 시험 업체는 뺀다. */
+export function ptnTodos(list: PtnList, jobs: { id: string; status: string; org_name: string; org_is_test?: boolean; data?: { title?: string } }[], now = new Date()): PtnTodo[] {
+  const out: PtnTodo[] = [];
+  for (const j of jobs.filter((x) => x.status === "requested" && !x.org_is_test))
+    out.push({ id: `job-${j.id}`, tone: "urgent", title: `${j.org_name} 견적 요청`, detail: j.data?.title ?? "", action: "job" });
+  for (const p of list.data.filter((x) => !x.test)) {
+    const a = nextAction(p, !!list.idv_live, now);
+    if (a.kind === "none" || a.kind === "stopped" || a.kind === "wait_sign") continue;
+    if ((a.kind === "invite" || a.kind === "reinvite") && a.locked) continue; // 본인인증 열리기 전엔 할 수 없는 일이라 따로 한 줄로 알림
+    out.push({ id: `p-${p.id}-${a.kind}`, tone: a.kind === "objection" || a.kind === "approve" ? "urgent" : "normal", title: p.name, detail: a.text, partnerId: p.id, action: a.kind, month: "month" in a ? a.month : undefined });
+  }
+  for (const f of list.found)
+    out.push({ id: `found-${f.co}`, tone: "info", title: `미분류: ${f.co}`, detail: `일정에 일감 ${f.jobs}건이 있는데 명부에 없어요. 종류를 골라 등록해 주세요.`, action: "found" });
+  return out;
+}
+
+/** 할 일 한 줄을 눌렀을 때 갈 곳 (업체 상세, 해당 칸) */
+export function ptnTodoHref(t: PtnTodo, base = "/admin"): string {
+  if (!t.partnerId) return `${base}/partners`;
+  const q = t.action === "approve" ? "" : `?do=${t.action}${t.month ? `&m=${t.month}` : ""}`;
+  return `${base}/partners/${t.partnerId}${q}`;
+}
+
+/** 가입 링크를 업체에 보낼 때 같이 보내는 문구 */
+export function joinMessage(name: string, url: string): string {
+  return `[다다철거] ${name} 업체 가입 안내입니다.\n아래 링크에서 사업자 확인, 대표자 본인인증, 거래·정산 약관 서명을 해 주세요. 링크는 14일 동안 열려요.\n${url}`;
+}
+
+/** 월 정산에서 정산 금액의 뜻 */
+export function calcLabel(s: Settle | null | undefined): { label: string; dir: "pay" | "receive" | "none" } {
+  switch (s?.mode) {
+    case "fee": return { label: "줄 수수료", dir: "pay" };
+    case "referral": return { label: "줄 소개 수수료", dir: "pay" };
+    case "discount": return { label: "할인액", dir: "none" };
+    default: return { label: "건별 단가", dir: "none" };
+  }
 }

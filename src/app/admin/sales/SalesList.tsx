@@ -82,7 +82,7 @@ export default function SalesList({ base = "/admin" }: { base?: string }) {
               <Row key={x.id} href={`${base}/sales/${x.id}`} tone={x.dnc ? "none" : d.tone}
                 title={x.name}
                 sub={[SALES_KIND_LABEL[x.kind], x.region, SALES_STATUS_LABEL[x.status], x.ownerName ? `담당 ${x.ownerName}` : "담당 없음"].filter(Boolean).join(" · ")}
-                right={x.dnc ? "거절" : x.status === "won" ? "거래 중" : d.text} rightSub={x.touches ? `연락 ${x.touches}번` : "아직 연락 전"} />
+                right={x.dnc ? "거절" : x.status === "won" ? "거래 중" : <span className={d.tone === "urgent" ? "text-red-600" : undefined}>{d.text}</span>} rightSub={x.touches ? `연락 ${x.touches}번` : "아직 연락 전"} />
             );
           }) : <li><Empty title={tab === "today" ? "오늘 연락할 곳이 없어요" : "해당하는 곳이 없어요"} text={tab === "today" ? "연락할 곳을 추가하거나 '전체'에서 다음 연락일을 정해 보세요." : undefined} /></li>}
         </Group>

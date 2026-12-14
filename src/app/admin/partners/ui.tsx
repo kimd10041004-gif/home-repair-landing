@@ -11,7 +11,6 @@ import Link from "next/link";
 
 export type Tone = "urgent" | "wait" | "done" | "none";
 const DOT: Record<Tone, string> = { urgent: "bg-red-500", wait: "bg-amber-400", done: "bg-emerald-500", none: "bg-slate-300" };
-const TONE_TEXT: Record<Tone, string> = { urgent: "text-red-600", wait: "text-amber-700", done: "text-emerald-700", none: "text-slate-500" };
 
 export function PageHead({ title, sub, back, right }: { title: string; sub?: React.ReactNode; back?: { href: string; label: string }; right?: React.ReactNode }) {
   return (
@@ -51,7 +50,7 @@ export function Row({ title, sub, right, rightSub, tone, href, onClick, strong }
       {tone && <span aria-hidden className={`mt-[7px] h-2 w-2 shrink-0 self-start rounded-full ${DOT[tone]}`} />}
       <span className="min-w-0 flex-1">
         <span className={`block truncate text-[15px] ${strong ? "font-semibold" : "font-medium"} text-slate-900`}>{title}</span>
-        {sub && <span className={`mt-0.5 block text-[13px] leading-snug ${tone && tone !== "none" ? TONE_TEXT[tone] : "text-slate-500"}`}>{sub}</span>}
+        {sub && <span className="mt-0.5 block text-[13px] leading-snug text-slate-500">{sub}</span>}
       </span>
       {(right || rightSub) && (
         <span className="shrink-0 text-right">

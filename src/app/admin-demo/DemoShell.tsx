@@ -38,8 +38,18 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
   const d = db!;
   const parts = u.pathname.replace(/^\/api\/admin\/?/, "").split("/").filter(Boolean);
   const b = (body ?? {}) as Record<string, unknown>;
-  if (parts[0] === "today" && method === "GET")
+  if (parts[0] === "today" && method === "GET") {
+    const staff = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("as") === "outbound";
+    const due = d.sales.filter((x) => !x.dnc && x.next_at && x.next_at <= today() && !["won", "refused", "paused"].includes(x.status))
+      .map((x) => ({ id: x.id, name: x.name, next_at: x.next_at as string, status: x.status, kind: x.kind }));
+    if (staff) return json({
+      today: today(), sites: [], jobs: [], ptn: [], errors: [], sales: due, approvals: 0, myRequests: 1,
+      leads: d.leads.slice(0, 2).map((l) => ({ id: l.id, area: l.area, name: l.name, phone: "", status: l.status, source: l.source ?? "web", createdAt: l.createdAt, updatedAt: l.updatedAt, wantDate: l.wantDate, total: l.quote?.total ?? 0, type: l.quote?.type ?? "", siteId: l.siteId })),
+      me: { root: false, name: "정예시", can: { leads: true, addLead: true, sites: false, addSite: false, sched: false, ptn: false, sales: true, addSales: true, contractApp: false } },
+    });
     return json({
+      sales: due, approvals: 1, myRequests: 0,
+      me: { root: true, name: "사장님", can: { leads: true, addLead: true, sites: true, addSite: true, sched: true, ptn: true, sales: true, addSales: true, contractApp: true } },
       today: today(),
       leads: d.leads.map((l) => ({ id: l.id, area: l.area, name: l.name, phone: l.phone, status: l.status, source: l.source ?? "web", createdAt: l.createdAt, updatedAt: l.updatedAt, wantDate: l.wantDate, total: l.quote?.total ?? 0, type: l.quote?.type ?? "", siteId: l.siteId })),
       sites: d.sites.map((s) => ({ id: s.id, title: s.title, customer: s.customer, status: s.status, startDate: s.startDate, endDate: s.endDate, completedAt: s.completedAt, crewName: s.crewName ?? "", done: (s.checklist ?? []).filter((c) => c.done).length, total: (s.checklist ?? []).length, plan: s.plan ?? [] })),
@@ -47,6 +57,7 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
       ptn: ptnTodos(d.ptn, []).map((t) => ({ id: t.id, tone: t.tone, title: t.title, detail: t.detail, href: ptnTodoHref(t) })),
       errors: [],
     });
+  }
   if (parts[0] === "leads") {
     if (!parts[1] && method === "GET") return json(d.leads);
     if (!parts[1] && method === "POST") {

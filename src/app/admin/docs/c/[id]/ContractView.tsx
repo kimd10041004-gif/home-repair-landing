@@ -45,7 +45,10 @@ export default function ContractView({ id }: { id: string }) {
       const x = await fetch(`/api/admin/docs/c/${id}/body`, { cache: "no-store" });
       const d = await x.json().catch(() => ({}));
       if (!x.ok) { setDoc({ kind, blocks: null, err: d.error ?? "본문을 불러오지 못했어요." }); return; }
-      setDoc({ kind, blocks: contractBlocks(d.data, d.settings, kind === "done" ? { only: "done" } : undefined) });
+      // 오래된 계약서에 빠진 칸이 있어도 본문이 그려지게(계약서 앱 newContract 처음 값으로 빈 칸만 채움, 있는 내용은 그대로)
+      const base = { client: {}, site: {}, work: {}, items: [], special: [], check: {}, pay: { dep: 0, mid: 0, bal: 0, midWhen: "", balDays: 0 }, cancel: { days: 3, before: 5, after: 10, refund: 7 }, wasteNote: "", keep: "" };
+      const data = { ...base, ...d.data, work: { name: "", ...(d.data?.work ?? {}) } };
+      setDoc({ kind, blocks: contractBlocks(data, d.settings, kind === "done" ? { only: "done" } : undefined) });
     } catch { setDoc({ kind, blocks: null, err: "본문을 불러오지 못했어요. 인터넷 연결을 확인해 주세요." }); }
   }
   const say = useNotice();

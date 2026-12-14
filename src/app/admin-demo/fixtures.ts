@@ -187,7 +187,7 @@ export function demoApprovals(): Approval[] {
 export type DemoContract = { id: string; status: string; updated: number; data: ContractData; extra: Omit<ContractDetail, "ok" | "role" | "status" | "updated" | "data"> };
 const msAgo = (h: number) => Date.now() - h * 3600000;
 const SUP = { name: "다다워크", brand: "다다철거", rep: "예시대표", bizno: "000-00-00000", addr: "예시시 예시구", phone: "010-0000-0000", lic: "실내건축공사업(예시)", ins: "영업배상", insCo: "예시화재", insLimit: "1억", bank: "예시은행", acct: "000-0000-0000", holder: "다다워크" };
-const COND = { tv: 3, tol: 5, kind: "demo", cancel: { days: 3, before: 5, after: 10, refund: 7 }, late: 6, delay: 0.5, defectM: 1, confirmDays: 3, noticeDays: 7, waste: "sep", wasteNote: "1톤 차량 1대당 예시 금액", keep: "창호·현관문" };
+const COND = { tv: 3, tol: 5, kind: "demo", cancel: { days: 3, before: 5, after: 10, refund: 7 }, late: 6, delay: 0.5, defectM: 1, confirmDays: 3, noticeDays: 7, waste: "sep", wasteNote: "1톤 차량 1대당 예시 금액", keep: "창호·현관문", plumb: { who: "other", co: "" }, check: { mgmt: true, elev: true, wall: false, year: true, photo: true, util: true, keep: true, waste: "2", breaker: false, license: false } };
 
 export function demoContracts(): DemoContract[] {
   return [
@@ -197,7 +197,7 @@ export function demoContracts(): DemoContract[] {
         work: { name: "아파트 전체 철거", start: ymd(0), end: ymd(2), tFrom: "09:00", tTo: "17:00" },
         items: [{ name: "주방 철거", desc: "상하부장·타일", qty: "1", unit: "식", price: 1200000, waste: "포함" }, { name: "욕실 철거", desc: "2곳, 방수층 남김", qty: "2", unit: "곳", price: 700000 }, { name: "바닥재 철거", desc: "강마루", qty: "33", unit: "평", price: 30000 }],
         pay: { dep: 30, mid: 0, bal: 70, midWhen: "", balDays: 3 }, payments: [{ id: "p1", kind: "dep", date: ymd(-3), amount: 1077000, method: "계좌이체", payer: "예시 고객E", memo: "" }],
-        special: ["철거 중 발견되는 배관 누수는 따로 상의해요.", "엘리베이터 보양은 다다철거가 해요."], check: { elev: true, mgmt: true, util: true, breaker: false, photo: true, waste: "3" }, ...COND,
+        special: ["철거 중 발견되는 배관 누수는 따로 상의해요.", "엘리베이터 보양은 다다철거가 해요."], ...COND, check: { elev: true, mgmt: true, util: true, breaker: false, photo: true, waste: "3" },
         staff: ["예시팀장"], schedMemo: "첫날 보양 먼저", sup: SUP, costs: [{ id: "k1", label: "폐기물 처리", amount: 600000, memo: "1톤 2대" }], crewWage: { 예시팀장: 250000 },
         signedAt: msAgo(70), signer: "예시 고객E", reqLink: "https://sign.example/s/?t=예시", idv: { at: new Date(msAgo(71)).toISOString(), test: true } },
       extra: { requests: [{ status: "signed", created: msAgo(74), viewed: msAgo(72), signed: msAgo(70), expires: msAgo(-600), signer: "예시 고객E" }],

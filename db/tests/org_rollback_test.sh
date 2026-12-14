@@ -11,3 +11,8 @@ mk orb1; $P -d orb1 -f $D/org_v1_rollback.sql
 $P -d orb1 -f $D/org_v1.sql && echo "PASS R3 다시 깔 수 있음"
 mk orb2; $P -d orb2 -f $D/tests/org_v1_test.sql >/dev/null 2>&1
 if $P -d orb2 -f $D/org_v1_rollback.sql >/dev/null 2>&1; then echo "FAIL R4"; else echo "PASS R4 직원이 쓰기 시작하면 멈춤"; fi
+# 2단계 되돌리기
+mk orb3; $P -d orb3 -f $D/org_v2.sql; $P -d orb3 -f $D/org_v2_rollback.sql
+[ "$($P -d orb3 -At -c "select count(*) from pg_tables where tablename in ('sales_targets','sales_touches','org_approvals')")" = 0 ] && echo "PASS R5 2단계 깨끗이 지워짐(1단계는 남음)"
+[ "$($P -d orb3 -At -c "select count(*) from org_roles")" = 7 ] && echo "PASS R6 1단계 그대로"
+$P -d orb3 -f $D/org_v2.sql && echo "PASS R7 2단계 다시 깔 수 있음"

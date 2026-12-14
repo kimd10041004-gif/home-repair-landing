@@ -17,14 +17,17 @@ import PartnersAdmin from "../admin/partners/PartnersAdmin";
 import PartnerDetail from "../admin/partners/[id]/PartnerDetail";
 import { LEAD_SOURCES, type Lead, type LeadSource } from "@/lib/leadShared";
 import type { FieldLog } from "@/lib/fieldLog";
-import { demoKinds, demoLeads, demoOrg, demoOrgLog, demoPartners, demoSites } from "./fixtures";
+import { demoApprovals, demoKinds, demoLeads, demoOrg, demoOrgLog, demoPartners, demoSales, demoSalesLog, demoSites } from "./fixtures";
+import SalesList from "../admin/sales/SalesList";
+import SalesDetail from "../admin/sales/[id]/SalesDetail";
+import ApprovalsInbox from "../admin/approvals/ApprovalsInbox";
 import StaffAdmin from "../admin/staff/StaffAdmin";
 import StaffPerson from "../admin/staff/[id]/StaffPerson";
-import type { OrgData } from "@/lib/orgShared";
+import type { OrgData, SalesTarget } from "@/lib/orgShared";
 import { KIND_LABEL, PARTNER_SITE, ptnTodoHref, ptnTodos, type PtnKind, type PtnList } from "@/lib/ptnShared";
 
 const BASE = "/admin-demo";
-type Db = { leads: Lead[]; sites: FieldLog[]; ptn: PtnList; log: Record<string, { at: string; ev: string }[]>; org: OrgData };
+type Db = { leads: Lead[]; sites: FieldLog[]; ptn: PtnList; log: Record<string, { at: string; ev: string }[]>; org: OrgData; sales: SalesTarget[] };
 let db: Db | null = null;
 
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json" } });
@@ -78,6 +81,12 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
     if (parts[1] && method === "POST" && b.action === "link") return json({ ok: true, setupUrl: `${window.location.origin}/admin/setup?t=S예시링크-실제로는-한-번만-보여요` });
   }
   if (parts[0] === "me") return json({ root: true, name: "사장님" });
+  if (parts[0] === "sales") {
+    if (!parts[1] && method === "GET") return json({ ok: true, items: d.sales });
+    const t = d.sales.find((x) => x.id === parts[1]);
+    if (t && method === "GET") return json({ ok: true, item: t, log: t.id === "sDemo00001" ? demoSalesLog() : [] });
+  }
+  if (parts[0] === "approvals" && !parts[1] && method === "GET") return json({ ok: true, items: demoApprovals(), canApprove: { pay: true, "lead.delete": true } });
   if (parts[0] === "push" && method === "GET") return json({ publicKey: null, devices: 0 });
   return json({ error: "예시 화면이라 저장되지 않아요." }, 400);
 }
@@ -174,7 +183,7 @@ function partners(parts: string[], method: string, b: Record<string, unknown>, u
 
 function install() {
   if (db || typeof window === "undefined") return;
-  db = { leads: demoLeads(), sites: demoSites(), ptn: demoPartners(), log: {}, org: demoOrg() };
+  db = { leads: demoLeads(), sites: demoSites(), ptn: demoPartners(), log: {}, org: demoOrg(), sales: demoSales() };
   const orig = window.fetch.bind(window);
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -227,6 +236,9 @@ export default function DemoShell({ path }: { path: string[] }) {
     } else if (a === "schedule") screen = <ScheduleView logs={db.sites.map(summary)} today={today()} />;
     else if (a === "more") screen = <AdminMore />;
     else if (a === "partners" && b) screen = <PartnerDetail key={b} id={b} base={BASE} />;
+    else if (a === "sales" && b) screen = <SalesDetail key={b} id={b} base={BASE} />;
+    else if (a === "sales") screen = <SalesList base={BASE} />;
+    else if (a === "approvals") screen = <ApprovalsInbox base={BASE} />;
     else if (a === "staff" && b) screen = <StaffPerson key={b} id={b} base={BASE} />;
     else if (a === "staff") screen = <StaffAdmin base={BASE} />;
     else if (a === "partners") screen = <PartnersAdmin base={BASE} />;

@@ -2,6 +2,9 @@
 -- 사장님 로그인(홈페이지 환경 설정 계정)은 이 표들과 상관없이 그대로 된다.
 -- 직원 계정이 이미 쓰이고 있으면(사장님 말고 로그인한 사람이 있으면) 멈춘다.
 do $$ begin
+  if to_regclass('public.sales_targets') is not null or to_regclass('public.org_approvals') is not null then
+    raise exception '2단계(영업 연락·승인)가 깔려 있어요. db/org_v2_rollback.sql을 먼저 실행하세요.';
+  end if;
   if exists(select 1 from public.org_people where not is_root and last_login_at is not null) then
     raise exception '직원이 이미 로그인해 쓰고 있어요. 되돌리면 직원 계정과 기록이 사라집니다. 정말 지우려면 이 검사를 빼고 실행하세요.';
   end if;

@@ -357,9 +357,12 @@ export function PaidPanel({ p, month, s, onDone }: { p: PtnPartner; month: strin
     catch (e) { setMsg(errMsg(e)); } finally { setBusy(false); }
   }
   if (!open) return (
-    <div className="flex flex-wrap items-center gap-2">
-      <button type="button" className={ready ? btn : ghost} onClick={() => setOpen(true)}>{receive ? "입금 확인 기록" : "지급 완료 기록"}</button>
-      {!ready && <span className="text-[13px] text-slate-500">업체 확인 전이에요. 확인 서명이나 이의 기간이 지난 뒤 {verb}하는 게 안전해요.</span>}
+    <div className="grid gap-2">
+      {!receive && <PayApproval p={p} month={month} expected={expected} onApproved={(n) => setAmount(String(n))} />}
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className={ready ? btn : ghost} onClick={() => setOpen(true)}>{receive ? "입금 확인 기록" : "지급 완료 기록"}</button>
+        {!ready && <span className="text-[13px] text-slate-500">업체 확인 전이에요. 확인 서명이나 이의 기간이 지난 뒤 {verb}하는 게 안전해요.</span>}
+      </div>
     </div>
   );
   return (
@@ -372,6 +375,51 @@ export function PaidPanel({ p, month, s, onDone }: { p: PtnPartner; month: strin
       <p className="text-[13px] text-slate-500">정산서 금액 {won(expected)}. 계좌번호는 적지 마세요.</p>
       <div className="flex gap-2"><button type="button" className={btn} disabled={busy} onClick={save}>기록하기</button><button type="button" className={ghost} onClick={() => setOpen(false)}>닫기</button></div>
       {msg && <p className="text-[15px] text-red-700">{msg}</p>}
+    </div>
+  );
+}
+
+// ── 지급 승인(지급 승인 권한이 없는 직원) ────────────────────────────────────
+type PayAppr = { id: number; status: string; amount: number | null; requester: string | null; decider: string | null; decisionNote: string; mine: boolean };
+/** 지급 승인 권한이 없으면: 승인 요청 → 승인되면 그 금액으로 지급 기록. 사장님·승인 권한자에게는 아무것도 안 보인다. */
+function PayApproval({ p, month, expected, onApproved }: { p: PtnPartner; month: string; expected: number; onApproved: (amount: number) => void }) {
+  const [st, setSt] = useState<{ can: boolean; items: PayAppr[] } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [note, setNote] = useState("");
+  const load = useCallback(async () => {
+    try {
+      const r = await fetch(`/api/admin/approvals?kind=pay&target=${encodeURIComponent(`${p.id}:${month}`)}`, { cache: "no-store" });
+      const d = (await r.json()) as { canApprove?: { pay?: boolean }; items?: PayAppr[] };
+      if (!r.ok) return setSt(null);
+      setSt({ can: Boolean(d.canApprove?.pay), items: d.items ?? [] });
+      const ok = (d.items ?? []).find((x) => x.status === "approved");
+      if (ok?.amount != null) onApproved(Number(ok.amount));
+    } catch {
+      setSt(null);
+    }
+  }, [p.id, month, onApproved]);
+  useEffect(() => {
+    let live = true;
+    void (async () => { if (live) await load(); })();
+    return () => { live = false; };
+  }, [load]);
+  if (!st || st.can) return null;
+  const open = st.items.find((x) => x.status === "pending" || x.status === "approved");
+  const last = st.items[0];
+  async function request() {
+    setBusy(true); setMsg("");
+    try { await call("/api/admin/approvals", "POST", { kind: "pay", partner: p.id, month, amount: expected, note }); await load(); }
+    catch (e) { setMsg(errMsg(e)); } finally { setBusy(false); }
+  }
+  if (open?.status === "approved") return <p className="rounded-xl bg-emerald-50 p-3 text-[14px] text-emerald-800">지급 승인됨 · {won(open.amount)}{open.decider ? ` · ${open.decider}` : ""}. 돈을 보낸 뒤 아래에서 지급 완료를 기록해 주세요.</p>;
+  if (open?.status === "pending") return <p className="rounded-xl bg-amber-50 p-3 text-[14px] text-amber-800">지급 승인 기다림 · {won(open.amount)}. 승인되면 알림이 가요.</p>;
+  return (
+    <div className="grid gap-2 rounded-xl bg-slate-50 p-3">
+      <p className="text-[14px] text-slate-700">지급은 승인을 받은 뒤 해요. 정산서 금액 {won(expected)}으로 요청해요.{last?.status === "rejected" ? ` 지난 요청은 거절됐어요${last.decisionNote ? `: ${last.decisionNote}` : ""}.` : ""}</p>
+      <input className={input} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="메모 (선택)" />
+      <button type="button" className={btn} disabled={busy || expected <= 0} onClick={() => void request()}>{busy ? "보내는 중" : "지급 승인 요청"}</button>
+      {msg && <p className="text-[14px] text-red-700">{msg}</p>}
     </div>
   );
 }

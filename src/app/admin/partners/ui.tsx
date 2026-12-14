@@ -73,13 +73,13 @@ export function Row({ title, sub, right, rightSub, tone, href, onClick, strong }
 }
 
 /** 위쪽 탭 (2~4개) */
-export function Segmented<T extends string>({ items, value, onChange, label }: { items: { key: T; label: string; count?: number }[]; value: T; onChange: (k: T) => void; label: string }) {
+export function Segmented<T extends string>({ items, value, onChange, label }: { items: { key: T; label: string; count?: number; quiet?: boolean }[]; value: T; onChange: (k: T) => void; label: string }) {
   return (
     <div role="tablist" aria-label={label} className="grid rounded-xl bg-slate-200/70 p-1" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
       {items.map((t) => (
         <button key={t.key} type="button" role="tab" aria-selected={value === t.key} onClick={() => onChange(t.key)}
           className={`h-9 rounded-lg text-[14px] font-semibold ${value === t.key ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"}`}>
-          {t.label}{t.count ? <span className="ml-1 tabular-nums text-red-600">{t.count}</span> : null}
+          {t.label}{t.count ? <span className={`ml-1 tabular-nums ${t.quiet ? "text-slate-400" : "text-red-600"}`}>{t.count}</span> : null}
         </button>
       ))}
     </div>

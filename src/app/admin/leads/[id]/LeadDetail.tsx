@@ -103,6 +103,19 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
     else setMsg("삭제하지 못했습니다.");
   }
 
+  // 지울 권한이 없으면 승인 요청(중복·장난 문의 등). 승인되면 바로 지워진다.
+  async function requestRemove() {
+    const note = window.prompt("지우려는 이유를 한 줄 적어 주세요. (예: 중복 문의, 장난 문의)");
+    if (note === null) return;
+    try {
+      const r = await fetch("/api/admin/approvals", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "lead.delete", lead: lead.id, note }) });
+      const d = await r.json().catch(() => ({}));
+      setMsg(r.ok ? "지우기 요청을 보냈어요. 승인되면 지워지고 알림이 가요." : (d.error ?? "요청하지 못했어요."));
+    } catch {
+      setMsg("요청하지 못했어요.");
+    }
+  }
+
   async function copyPhone() {
     try {
       await navigator.clipboard.writeText(lead.phone);
@@ -233,7 +246,8 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
         )}
       </section>
 
-      {canDelete ? <button type="button" onClick={remove} className="mt-10 text-sm text-red-600 underline">이 신청 삭제 (개인정보 함께 삭제)</button> : null}
+      {canDelete ? <button type="button" onClick={remove} className="mt-10 text-sm text-red-600 underline">이 신청 삭제 (개인정보 함께 삭제)</button>
+        : canEdit ? <button type="button" onClick={requestRemove} className="mt-10 text-sm text-slate-500 underline">지우기 요청 (승인 뒤 삭제)</button> : null}
     </div>
   );
 }

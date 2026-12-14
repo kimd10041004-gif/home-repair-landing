@@ -2,7 +2,7 @@
 import type { Lead } from "@/lib/leadShared";
 import type { FieldCheckItem, FieldLog } from "@/lib/fieldLog";
 import { addMonth, seoulMonth, type PtnList, type PtnPartner, type PtnKind, type Settle } from "@/lib/ptnShared";
-import type { LogItem, OrgData, Perms, Role } from "@/lib/orgShared";
+import type { Approval, LogItem, OrgData, Perms, Role, SalesTarget, SalesTouch } from "@/lib/orgShared";
 import { PERM_KEYS } from "@/lib/orgShared";
 
 // fieldLog.ts는 서버 저장소 코드를 같이 불러오므로 체크리스트 기본값만 여기 둔다(같은 이름).
@@ -138,5 +138,36 @@ export function demoOrgLog(): LogItem[] {
     x(5, 40, "pDemoKim01", "김예시", "login.ok", "person", "pDemoKim01"),
     x(4, 120, "pDemoLee01", "이예시", "login.fail", "person", "pDemoLee01"),
     x(3, 3000, "p-root", "사장님", "team.add", "team", "tm-field1", { name: "현장 1팀" }),
+  ];
+}
+
+// ── 영업 연락·승인 예시 ───────────────────────────────────────────────────
+const ymdAfter = (n: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date(Date.now() + n * 86400000));
+export function demoSales(): SalesTarget[] {
+  const t = (id: string, name: string, kind: SalesTarget["kind"], status: SalesTarget["status"], next: number | null, region: string, touches: number, extra: Partial<SalesTarget> = {}): SalesTarget => ({
+    id, company_id: "dada", branch_id: "dada-main", owner: "pDemoNew01", ownerName: "정예시", name, kind, contact_name: "김예시", phone: "01000000009",
+    region, source: "네이버 지도", status, next_at: next === null ? null : ymdAfter(next), dnc: false, partner_id: null, note: "", touches,
+    lastAt: touches ? at(60 * 24 * 3) : null, canEdit: true, canAssign: true, piiHidden: false, created_at: at(6000), updated_at: at(100), ...extra,
+  });
+  return [
+    t("sDemo00001", "예시 인테리어", "interior", "interested", -2, "마포·서대문", 3, { note: "상가 원상복구 자주 함" }),
+    t("sDemo00002", "예시 부동산", "realty", "contacted", 0, "은평", 1),
+    t("sDemo00003", "예시 상가관리", "mall", "new", 0, "강서", 0),
+    t("sDemo00004", "예시 건설", "builder", "meeting", 5, "고양", 4),
+    t("sDemo00005", "예시 프랜차이즈", "franchise", "won", null, "전국", 6),
+    t("sDemo00006", "예시 공인중개", "realty", "refused", null, "마포", 2, { dnc: true }),
+  ];
+}
+export function demoSalesLog(): SalesTouch[] {
+  return [
+    { id: 3, at: at(60 * 24 * 3), by: "정예시", channel: "call", result: "interested", memo: "다음 주 상가 철거 견적 보내 달라고 함", next_at: ymdAfter(-2) },
+    { id: 2, at: at(60 * 24 * 8), by: "정예시", channel: "sms", result: "talked", memo: "회사 소개 문자 보냄", next_at: ymdAfter(-5) },
+    { id: 1, at: at(60 * 24 * 10), by: "정예시", channel: "call", result: "no_answer", memo: "", next_at: ymdAfter(-9) },
+  ];
+}
+export function demoApprovals(): Approval[] {
+  return [
+    { id: 2, company: "dada", kind: "pay", target: "pExample01:2026-11", title: "예시업체 11월 지급 150,000원", amount: 150000, payload: {}, note: "11월분 정산서 확인 끝", status: "pending", requestedAt: at(40), requestedBy: "pDemoKim01", requester: "김예시", decidedAt: null, decider: null, decisionNote: "", doneAt: null, canDecide: true, mine: false },
+    { id: 1, company: "dada", kind: "lead.delete", target: "LDemo9", title: "상담 지우기 · 예시구 예시동", amount: null, payload: {}, note: "중복 문의", status: "done", requestedAt: at(3000), requestedBy: "pDemoPark1", requester: "박예시", decidedAt: at(2900), decider: "사장님", decisionNote: "", doneAt: at(2900), canDecide: false, mine: false },
   ];
 }

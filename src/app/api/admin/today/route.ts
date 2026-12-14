@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { actorOf } from "@/lib/actor";
 import { canSeeLead, maskLead } from "@/lib/leadAccess";
 import { canSeeSite, maskSite } from "@/lib/siteAccess";
-import { hasAny } from "@/lib/orgShared";
+import { canAt, DEFAULT_BRANCH, DEFAULT_COMPANY, hasAny } from "@/lib/orgShared";
+import { orgRpc } from "@/lib/orgApi";
+import { actorArg } from "@/lib/actor";
+import type { TodaySales } from "@/lib/todayShared";
 import { listLeads } from "@/lib/leads";
 import { listFieldLogs } from "@/lib/fieldLog";
 import { partnerAdminRpc } from "@/lib/partnerApi";
@@ -17,8 +20,11 @@ export async function GET(req: NextRequest) {
   if (!a) return NextResponse.json({ error: "다시 로그인해 주세요." }, { status: 401 });
   const seeLeads = hasAny(a, "inq.view");
   const seeSites = hasAny(a, "site.view");
-  const seePtn = hasAny(a, "ptn.view");
+  const seePtn = canAt(a, "ptn.view", { company: DEFAULT_COMPANY, branch: null, team: null, owner: null });
+  const seeSales = hasAny(a, "sales.view");
+  const home = { company: DEFAULT_COMPANY, branch: DEFAULT_BRANCH, team: null, owner: null };
   const errors: string[] = [];
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
   const [leads, sites, jobs, ptn] = await Promise.all([
     (seeLeads ? listLeads() : Promise.resolve([])).then((all) => all.filter((l) => canSeeLead(a, l)).map((l) => maskLead(a, l))).catch((e) => {
       console.error("[api/admin/today] leads", e);
@@ -53,8 +59,18 @@ export async function GET(req: NextRequest) {
       return ptnTodos(list, []).map((t) => ({ id: t.id, tone: t.tone, title: t.title, detail: t.detail, href: ptnTodoHref(t) }));
     }),
   ]);
+  // 영업: 오늘까지 연락할 곳(연락 거절·거래 시작·거절 빼고). 승인: 내가 승인할 것, 내 요청 중 기다리는 것.
+  const [sales, appr] = await Promise.all([
+    seeSales ? orgRpc("oa_sales_list", { p_actor: actorArg(a), p_filter: {} }) : Promise.resolve({ ok: true, items: [] }),
+    orgRpc("oa_approval_list", { p_actor: actorArg(a), p_filter: { open: true } }),
+  ]);
+  if (seeSales && !sales.ok) errors.push("sales");
+  const salesDue: TodaySales[] = ((sales.items as (TodaySales & { dnc: boolean })[]) ?? [])
+    .filter((x) => !x.dnc && x.next_at && x.next_at <= today && !["won", "refused", "paused"].includes(x.status))
+    .map((x) => ({ id: x.id, name: x.name, next_at: x.next_at, status: x.status, kind: x.kind }));
+  const items = (appr.items as { canDecide: boolean; mine: boolean; status: string }[]) ?? [];
   const data: TodayData = {
-    today: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date()),
+    today,
     leads: leads.map((l) => ({
       id: l.id,
       area: l.area,
@@ -85,6 +101,17 @@ export async function GET(req: NextRequest) {
     jobs,
     ptn,
     errors,
+    me: {
+      root: a.root,
+      name: a.name,
+      can: {
+        leads: seeLeads, addLead: hasAny(a, "inq.edit"), sites: seeSites, addSite: canAt(a, "site.edit", { ...home }), sched: hasAny(a, "sched.view"),
+        ptn: seePtn, sales: seeSales, addSales: hasAny(a, "sales.edit"), contractApp: a.root,
+      },
+    },
+    sales: salesDue,
+    approvals: items.filter((x) => x.canDecide).length,
+    myRequests: items.filter((x) => x.mine && x.status === "pending").length,
   };
   return NextResponse.json(data, { headers: { "Cache-Control": "no-store" } });
 }

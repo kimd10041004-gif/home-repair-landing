@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
+import { notifyPeople } from "@/lib/push";
 import { deleteLead, getLead, isValidLeadId, updateLeadState } from "@/lib/leads";
 import { actorOf, actorArg } from "@/lib/actor";
 import { canAssignLead, canEditLead, canSeeLead, leadCtx, logLead, maskLead } from "@/lib/leadAccess";
@@ -54,7 +55,11 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
   try {
     const updated = await updateLeadState(id, input);
     if (!updated) return NOT_FOUND();
-    if (wantAssignee !== undefined && wantAssignee !== (lead.assignee ?? "")) await logLead(a, "lead.assign", lead, { from: lead.assignee ?? "", to: wantAssignee });
+    if (wantAssignee !== undefined && wantAssignee !== (lead.assignee ?? "")) {
+      await logLead(a, "lead.assign", lead, { from: lead.assignee ?? "", to: wantAssignee });
+      // 맡은 사람에게 알림(자기가 자기에게 맡긴 것은 빼고)
+      if (wantAssignee && wantAssignee !== a.id && wantAssignee !== "p-root") after(() => notifyPeople([wantAssignee], { title: "상담을 맡았어요", body: lead.area, url: `/admin/leads/${lead.id}`, tag: `lead-${lead.id}` }));
+    }
     return NextResponse.json({ ...maskLead(a, updated), canEdit: canEditLead(a, updated), canAssign: canAssignLead(a, updated) });
   } catch (error) {
     console.error("[api/admin/leads/:id] update failed", error);

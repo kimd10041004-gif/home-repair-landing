@@ -34,7 +34,11 @@ export type TodaySite = {
 export type TodayJob = { id: string; org: string; status: string; title: string; addr: string; createdAt: string };
 /** 업체 쪽 할 일 (가입 승인, 정산서, 이의 등). 업체 상세 화면 주소를 들고 온다. */
 export type TodayPtn = { id: string; tone: "urgent" | "normal" | "info"; title: string; detail: string; href: string };
-export type TodayData = { today: string; leads: TodayLead[]; sites: TodaySite[]; jobs: TodayJob[]; ptn?: TodayPtn[]; errors: string[] };
+/** 로그인한 사람이 할 수 있는 일(오늘 화면에서 무엇을 보여 줄지) */
+export type TodayMe = { root: boolean; name: string; can: { leads: boolean; addLead: boolean; sites: boolean; addSite: boolean; sched: boolean; ptn: boolean; sales: boolean; addSales: boolean; contractApp: boolean } };
+/** 오늘(또는 지난) 연락할 영업처 */
+export type TodaySales = { id: string; name: string; next_at: string; status: string; kind: string };
+export type TodayData = { today: string; leads: TodayLead[]; sites: TodaySite[]; jobs: TodayJob[]; ptn?: TodayPtn[]; errors: string[]; me?: TodayMe; sales?: TodaySales[]; approvals?: number; myRequests?: number };
 
 export type StageKey = "new" | "talk" | "quoted" | "ready" | "working" | "done";
 export type Stage = { key: StageKey; label: string; count: number; href: string; hint: string };

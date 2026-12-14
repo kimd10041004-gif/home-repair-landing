@@ -1,6 +1,7 @@
 import { after, NextRequest, NextResponse } from "next/server";
 import { isValidLeadId, sanitizeSubmission, saveSubmission } from "@/lib/leads";
-import { notifyOwner } from "@/lib/push";
+import { notifyWho } from "@/lib/notify";
+import { DEFAULT_BRANCH, DEFAULT_COMPANY } from "@/lib/orgShared";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { manwon } from "@/lib/pricing";
 
@@ -26,8 +27,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "접수 중 오류가 났습니다. 전화나 카톡으로 연락 주세요." }, { status: 500 });
   }
   const l = parsed.lead;
+  // 사장님 + 맡기기 전 상담을 볼 수 있는 직원(회사·지점 범위)에게
   after(() =>
-    notifyOwner({
+    notifyWho("inq.view", { company: DEFAULT_COMPANY, branch: DEFAULT_BRANCH, team: null, owner: null }, {
       title: l.memo.startsWith("[업체 신청]") ? "새 업체 계정 신청" : "새 상담 신청",
       body: [l.area, l.quote?.type, l.quote ? `예상 ${manwon(l.quote.total)}` : "", l.photos.length ? `사진 ${l.photos.length}장` : ""].filter(Boolean).join(" · "),
       url: `/admin/leads/${l.id}`,

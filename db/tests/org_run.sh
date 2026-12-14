@@ -6,3 +6,8 @@ D=$(cd "$(dirname "$0")/.." && pwd)
 psql -h /tmp -p 5544 -U postgres -q -c "drop database if exists ot" -c "create database ot" 2>/dev/null
 for f in $D/tests/local_stubs.sql $D/partner_accounts_v1.sql $D/partner_accounts_v2_register_key.sql $D/partner_accounts_v3_claim_key.sql $D/org_v1.sql; do $P -d ot -f $f; done
 $P -d ot -f $D/tests/org_v1_test.sql 2>&1 | sed -n 's/.*NOTICE:  //p'
+# 2단계: 새 DB에 v1 + v2
+psql -h /tmp -p 5544 -U postgres -q -c "drop database if exists ot2" -c "create database ot2" 2>/dev/null
+for f in $D/tests/local_stubs.sql $D/partner_accounts_v1.sql $D/partner_accounts_v2_register_key.sql $D/partner_accounts_v3_claim_key.sql $D/org_v1.sql $D/org_v2.sql; do $P -d ot2 -f $f; done
+$P -d ot2 -c "insert into partner_admin_keys(key_hash,label) select encode(extensions.digest(repeat('k',40),'sha256'),'hex'),'t' on conflict do nothing"
+$P -d ot2 -f $D/tests/org_v2_test.sql 2>&1 | sed -n 's/.*NOTICE:  /2단계 /p'

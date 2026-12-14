@@ -43,12 +43,11 @@ export default function AdminMore({ groups = MORE_GROUPS, root = true, name = "�
           </ul>
         </section>
       ))}
-      {root ? (
-        <section className="mt-6">
-          <h2 className="text-sm font-bold text-slate-500">이 휴대폰</h2>
-          <PushToggle />
-        </section>
-      ) : null}
+      <section className="mt-6">
+        <h2 className="text-sm font-bold text-slate-500">이 휴대폰</h2>
+        <PushToggle />
+        {!root && <p className="mt-2 text-xs leading-5 text-slate-500">내가 볼 수 있는 일만 알려요(맡은 상담, 승인 요청 결과 등).</p>}
+      </section>
       <button type="button" onClick={() => void logout()} className="mt-8 min-h-12 w-full rounded-xl border border-slate-300 bg-white font-semibold text-slate-700">로그아웃</button>
     </div>
   );

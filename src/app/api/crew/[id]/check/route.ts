@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import { getFieldLog, publicLog, sameKey, toggleCheck } from "@/lib/fieldLog";
-import { notifyOwner } from "@/lib/push";
+import { notifyWho } from "@/lib/notify";
+import { siteCtx } from "@/lib/siteAccess";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 // 팀장용: 공정 체크리스트 체크/해제. 체크하면 고객 화면에 소식이 한 줄 남고 사장님 휴대폰에 알림이 간다.
@@ -21,7 +22,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
     const item = log.checklist?.find((c) => c.id === body.itemId);
     if (body.done && item) {
       const doneCount = log.checklist?.filter((c) => c.done).length ?? 0;
-      after(() => notifyOwner({ title: `✓ ${item.label} · ${log.title}`, body: `${log.crewName ? `${log.crewName} 팀장` : "팀장"} 체크 · 공정 ${doneCount}/${log.checklist?.length ?? 0}`, url: `/admin/sites/${id}`, tag: `site-${id}` }).catch(() => {}));
+      after(() => notifyWho("site.view", siteCtx(log), { title: `✓ ${item.label} · ${log.title}`, body: `${log.crewName ? `${log.crewName} 팀장` : "팀장"} 체크 · 공정 ${doneCount}/${log.checklist?.length ?? 0}`, url: `/admin/sites/${id}`, tag: `site-${id}` }));
     }
     return NextResponse.json(publicLog(log));
   } catch (error) {

@@ -146,6 +146,8 @@ export const PTN_ERROR_TEXT: Record<string, string> = {
   NO_PORTAL: "외주 협력업체와 소개처는 업체 화면(현장 요청)을 쓰지 않아요.",
   NO_CONTRACT: "그 계약서를 찾을 수 없어요. 목록에서 다시 골라 주세요.",
   NO_STMT: "그 달 정산서가 없어요. 정산서를 먼저 만들어 주세요.",
+  NEED_APPROVAL: "지급은 승인을 받은 뒤 기록할 수 있어요. 먼저 지급 승인을 요청해 주세요.",
+  AMOUNT_DIFF: "승인받은 금액과 달라요. 승인받은 금액으로 기록하거나 다시 요청해 주세요.",
   BAD_DATE: "날짜를 다시 골라 주세요.",
   BAD_AMOUNT: "금액을 숫자로 넣어 주세요.",
   NOT_FOUND: "업체를 찾을 수 없어요.",

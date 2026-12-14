@@ -5,6 +5,7 @@ import { canAt, DEFAULT_BRANCH, DEFAULT_COMPANY, maskName, maskPhone, scopeRank,
 import { listLeads, updateLeadState } from "./leads";
 import { orgRpc } from "./orgApi";
 import { actorArg } from "./actor";
+import { notifyPeople } from "./push";
 
 export const leadCtx = (l: Pick<Lead, "company" | "branch" | "assignee">): Ctx => ({
   company: l.company ?? DEFAULT_COMPANY,
@@ -62,5 +63,6 @@ export async function handoverLeads(a: Actor, from: string, to: string): Promise
     await logLead(a, "lead.handover", l, { from, to });
     moved++;
   }
+  if (moved && to !== "p-root") await notifyPeople([to], { title: `상담 ${moved}건을 넘겨받았어요`, body: "맡은 상담 목록에서 확인해 주세요.", url: "/admin/leads?who=me", tag: "handover" });
   return { moved, skipped: mine.length - moved };
 }

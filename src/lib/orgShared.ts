@@ -104,9 +104,13 @@ export function routePerm(pathname: string, method = "GET"): string {
   if (p.startsWith("/admin/partners")) return `ptn.view@${DEFAULT_COMPANY}`;
   if (p === "/admin/site") return `web.view@${DEFAULT_COMPANY}`;
   if (p.startsWith("/admin/staff")) return "staff.view";
+  if (p.startsWith("/admin/sales")) return "sales.view";
+  if (p === "/admin/approvals") return "any"; // 승인함: 볼 것은 DB가 거른다(내 요청 + 내가 승인할 것)
   // API
   if (p === "/api/admin/today" || p === "/api/admin/me" || p === "/api/admin/logout") return "any";
-  if (p === "/api/admin/push") return "root"; // 새 문의 알림은 모든 상담을 알려서 지금은 사장님만
+  if (p === "/api/admin/push") return "any"; // 기기는 사람별로 저장, 볼 수 있는 일만 알린다
+  if (p.startsWith("/api/admin/approvals")) return "any"; // 요청·승인 권한은 DB가 확인한다
+  if (p.startsWith("/api/admin/sales")) return read ? "sales.view" : "sales.edit";
   if (p === "/api/admin/staff/people") return "any"; // 배정할 사람 고르기(이름만, 권한 범위 안)
   if (p.startsWith("/api/admin/leads")) {
     if (/\/(contract|convert)$/.test(p)) return "site.edit";
@@ -137,7 +141,9 @@ export function allowed(actor: Actor, perm: string): boolean {
 
 /** 주 메뉴 중 이 사람이 열 수 있는 것 */
 export function allowedTabs(actor: Actor): string[] {
-  return ["/admin", "/admin/leads", "/admin/sites", "/admin/schedule", "/admin/more"].filter((h) => allowed(actor, routePerm(h)));
+  // 영업 칸은 영업을 하는 직원에게만 아래 탭으로(사장님은 더보기·오늘 화면에서 연다. 탭이 6개면 좁다)
+  const tabs = ["/admin", "/admin/leads", ...(actor.root ? [] : ["/admin/sales"]), "/admin/sites", "/admin/schedule", "/admin/more"];
+  return tabs.filter((h) => allowed(actor, routePerm(h)));
 }
 
 /** 손님 전화번호 가리기: 010-1234-5678 → 010-****-5678 */
@@ -208,5 +214,46 @@ export const LOG_LABEL: Record<string, string> = {
   "person.paused": "잠시 막음", "person.active": "다시 열음", "person.left": "그만둠 처리",
   "role.add": "역할 만듦", "role.edit": "역할 고침",
   "company.add": "회사 추가", "company.edit": "회사 고침", "branch.add": "지점 추가", "branch.edit": "지점 고침", "team.add": "팀 추가", "team.edit": "팀 고침",
+  "sales.add": "영업 연락할 곳 추가", "sales.assign": "영업 담당 바꿈", "sales.dnc": "연락 거절 표시",
+  "approval.request": "승인 요청", "approval.approve": "승인", "approval.reject": "거절", "approval.cancel": "요청 취소", "approval.done": "승인한 일 처리",
   "lead.view": "상담 열어 봄", "lead.assign": "상담 담당자 바꿈", "lead.handover": "맡은 상담 넘김", "lead.delete": "상담 지움",
 };
+
+// ── 영업 연락 ──────────────────────────────────────────────────────────────
+export type SalesKind = "interior" | "realty" | "mall" | "builder" | "franchise" | "etc";
+export const SALES_KIND_LABEL: Record<SalesKind, string> = { interior: "인테리어", realty: "부동산", mall: "상가·건물 관리", builder: "건설·시공사", franchise: "프랜차이즈 본사", etc: "기타" };
+export type SalesStatus = "new" | "contacted" | "interested" | "meeting" | "won" | "paused" | "refused";
+export const SALES_STATUS_LABEL: Record<SalesStatus, string> = { new: "연락 전", contacted: "연락함", interested: "관심 있음", meeting: "미팅 잡음", won: "거래 시작", paused: "보류", refused: "거절" };
+export type TouchChannel = "call" | "sms" | "kakao" | "visit" | "email" | "etc";
+export const CHANNEL_LABEL: Record<TouchChannel, string> = { call: "전화", sms: "문자", kakao: "카톡", visit: "방문", email: "메일", etc: "기타" };
+export type TouchResult = "no_answer" | "talked" | "interested" | "meeting" | "refused" | "won" | "etc";
+export const RESULT_LABEL: Record<TouchResult, string> = { no_answer: "안 받음", talked: "통화함", interested: "관심 있음", meeting: "미팅 잡음", refused: "거절", won: "거래 시작", etc: "기타" };
+export type SalesTarget = {
+  id: string; company_id: string; branch_id: string | null; owner: string | null; ownerName: string | null;
+  name: string; kind: SalesKind; contact_name: string; phone: string; region: string; source: string;
+  status: SalesStatus; next_at: string | null; dnc: boolean; partner_id: string | null; note: string;
+  touches: number; lastAt: string | null; canEdit: boolean; canAssign: boolean; piiHidden: boolean; created_at: string; updated_at: string;
+};
+export type SalesTouch = { id: number; at: string; by: string | null; channel: TouchChannel; result: TouchResult; memo: string; next_at: string | null };
+
+// ── 승인 ──────────────────────────────────────────────────────────────────
+export type ApprovalKind = "pay" | "lead.delete";
+export const APPROVAL_KIND_LABEL: Record<ApprovalKind, string> = { pay: "업체 지급", "lead.delete": "상담 지우기" };
+export type ApprovalStatus = "pending" | "approved" | "rejected" | "cancelled" | "done";
+export const APPROVAL_STATUS_LABEL: Record<ApprovalStatus, string> = { pending: "승인 기다림", approved: "승인됨", rejected: "거절됨", cancelled: "취소함", done: "처리 끝" };
+export type Approval = {
+  id: number; company: string; kind: ApprovalKind; target: string; title: string; amount: number | null; payload: Record<string, unknown>; note: string;
+  status: ApprovalStatus; requestedAt: string; requestedBy: string; requester: string | null; decidedAt: string | null; decider: string | null; decisionNote: string; doneAt: string | null;
+  canDecide: boolean; mine: boolean;
+};
+Object.assign(ORG_ERROR, {
+  DNC: "연락 거절한 곳이에요. 다시 연락하지 않아요.",
+  BAD_OWNER: "담당자를 다시 골라 주세요.",
+  BAD_DATE: "날짜를 확인해 주세요.",
+  BAD_INPUT: "입력값을 확인해 주세요.",
+  BAD_AMOUNT: "금액을 확인해 주세요.",
+  ALREADY: "같은 일에 대한 요청이 이미 있어요. 승인함에서 확인해 주세요.",
+  OWN_REQUEST: "자기 요청은 자기가 승인할 수 없어요. 다른 승인 권한자에게 부탁해 주세요.",
+  NOT_PENDING: "이미 처리된 요청이에요.",
+  NOT_APPROVED: "승인된 요청이 아니에요.",
+});

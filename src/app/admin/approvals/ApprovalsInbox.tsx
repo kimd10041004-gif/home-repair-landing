@@ -1,0 +1,117 @@
+"use client";
+
+// 승인함: 내가 승인할 요청 + 내가 보낸 요청. 자기 요청은 자기가 승인하지 못한다.
+import { useCallback, useEffect, useState } from "react";
+import { APPROVAL_KIND_LABEL, APPROVAL_STATUS_LABEL, type Approval } from "@/lib/orgShared";
+import { Empty, Group, PageHead, Row, Segmented, Sheet, type Tone } from "../partners/ui";
+import { btnBlock, ghost, input, label } from "../partners/parts";
+import { call, errText } from "../staff/shared";
+
+type Tab = "todo" | "mine" | "done";
+const won = (n: number | null) => (n == null ? "" : `${Math.round(n).toLocaleString("ko-KR")}원`);
+const when = (s: string | null) => (s ? new Date(s).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
+const TONE: Record<Approval["status"], Tone> = { pending: "wait", approved: "done", rejected: "urgent", cancelled: "none", done: "none" };
+
+export default function ApprovalsInbox({ base = "/admin" }: { base?: string }) {
+  const [items, setItems] = useState<Approval[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("todo");
+  const [open, setOpen] = useState<Approval | null>(null);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setItems((await call<{ items: Approval[] }>("/api/admin/approvals", "GET")).items);
+    } catch (e) {
+      setErr(errText(e));
+    }
+  }, []);
+  useEffect(() => {
+    let live = true;
+    call<{ items: Approval[] }>("/api/admin/approvals", "GET")
+      .then((r) => {
+        if (!live) return;
+        setItems(r.items);
+        if (!r.items.some((x) => x.canDecide)) setTab(r.items.some((x) => x.mine && x.status === "pending") ? "mine" : "todo");
+      })
+      .catch((e) => live && setErr(errText(e)));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  async function decide(decision: "approve" | "reject" | "cancel") {
+    if (!open) return;
+    if (decision === "reject" && !note.trim()) return setMsg("거절 이유를 한 줄 적어 주세요. 요청한 사람에게 보여요.");
+    setBusy(true);
+    setMsg(null);
+    try {
+      await call(`/api/admin/approvals/${open.id}`, "POST", { decision, note });
+      setOpen(null);
+      setNote("");
+      await load();
+    } catch (e) {
+      setMsg(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const todo = (items ?? []).filter((x) => x.canDecide);
+  const mine = (items ?? []).filter((x) => x.mine && (x.status === "pending" || x.status === "approved"));
+  const done = (items ?? []).filter((x) => !x.canDecide && !(x.mine && (x.status === "pending" || x.status === "approved")));
+  const list = tab === "todo" ? todo : tab === "mine" ? mine : done;
+  const what = (x: Approval) => (x.kind === "pay" ? "지급" : "상담 지우기");
+
+  return (
+    <div className="mx-auto grid max-w-2xl gap-4 px-4 py-6 pb-32 text-slate-900">
+      <PageHead title="승인함" back={{ href: `${base}/more`, label: "더보기" }} sub="돈이 나가거나 되돌릴 수 없는 일은 요청 → 승인 뒤에 해요. 누가 요청하고 승인했는지 남아요." />
+      <Segmented label="승인함 칸" value={tab} onChange={setTab} items={[{ key: "todo", label: "승인할 것", count: todo.length }, { key: "mine", label: "내 요청", count: mine.length, quiet: true }, { key: "done", label: "끝난 것" }]} />
+      {err && <p className="rounded-2xl bg-red-50 p-4 text-[15px] text-red-700">{err}</p>}
+      {!items && !err && <p className="text-[15px] text-slate-500">불러오는 중…</p>}
+      {items && (
+        <Group>
+          {list.length ? list.map((x) => (
+            <Row key={x.id} onClick={() => { setOpen(x); setNote(""); setMsg(null); }} tone={TONE[x.status]} title={x.title}
+              sub={`${APPROVAL_KIND_LABEL[x.kind]} · ${x.requester ?? "직원"} · ${when(x.requestedAt)}${x.note ? ` · ${x.note}` : ""}`}
+              right={APPROVAL_STATUS_LABEL[x.status]} />
+          )) : <li><Empty title={tab === "todo" ? "승인할 요청이 없어요" : tab === "mine" ? "기다리는 요청이 없어요" : "아직 없어요"} /></li>}
+        </Group>
+      )}
+      <Sheet open={open !== null} title={open ? `${what(open)} 요청` : ""} onClose={() => setOpen(null)}>
+        {open && (
+          <div className="grid gap-4">
+            <Group>
+              <Row title="무엇을" sub={open.title} />
+              {open.amount != null && <Row title="금액" right={won(open.amount)} />}
+              <Row title="요청한 사람" right={open.requester ?? "직원"} rightSub={when(open.requestedAt)} />
+              {open.note && <Row title="요청 메모" sub={open.note} />}
+              <Row title="상태" right={APPROVAL_STATUS_LABEL[open.status]} rightSub={open.decider ? `${open.decider} · ${when(open.decidedAt)}` : undefined} />
+              {open.decisionNote && <Row title="승인·거절 메모" sub={open.decisionNote} />}
+            </Group>
+            {open.canDecide && (
+              <>
+                <p className="text-[14px] leading-relaxed text-slate-600">{open.kind === "pay" ? "승인하면 요청한 사람이 이 금액으로 돈을 보내고 지급 기록을 남길 수 있어요. 돈은 시스템이 보내지 않아요." : "승인하면 이 상담과 손님 연락처·사진이 바로 지워져요. 되돌릴 수 없어요."}</p>
+                <label className={label}>메모 <span className="text-slate-400">(거절할 때는 이유)</span><input className={input} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} /></label>
+                {msg && <p className="rounded-xl bg-red-50 p-3 text-[14px] text-red-700" role="alert">{msg}</p>}
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" className={ghost} disabled={busy} onClick={() => void decide("reject")}>거절</button>
+                  <button type="button" className={btnBlock} disabled={busy} onClick={() => void decide("approve")}>승인</button>
+                </div>
+              </>
+            )}
+            {open.mine && open.status === "pending" && (
+              <>
+                {msg && <p className="rounded-xl bg-red-50 p-3 text-[14px] text-red-700" role="alert">{msg}</p>}
+                <button type="button" className={ghost} disabled={busy} onClick={() => void decide("cancel")}>요청 취소</button>
+              </>
+            )}
+            {open.mine && open.status === "approved" && open.kind === "pay" && <p className="rounded-xl bg-emerald-50 p-3 text-[14px] text-emerald-800">승인됐어요. 돈을 보낸 뒤 업체 화면의 월 정산에서 지급 완료를 기록해 주세요.</p>}
+          </div>
+        )}
+      </Sheet>
+    </div>
+  );
+}

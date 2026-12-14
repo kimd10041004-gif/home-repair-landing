@@ -10,6 +10,7 @@ export const CONTRACT_APP = {
 export const MAIN_TABS = [
   { href: "/admin", label: "오늘", icon: "today" },
   { href: "/admin/leads", label: "상담", icon: "leads" },
+  { href: "/admin/sales", label: "영업", icon: "sales" },
   { href: "/admin/sites", label: "현장", icon: "sites" },
   { href: "/admin/schedule", label: "일정", icon: "schedule" },
   { href: "/admin/more", label: "더보기", icon: "more" },
@@ -28,6 +29,13 @@ export const MORE_GROUPS: MoreGroup[] = [
       { href: CONTRACT_APP.quote, label: "견적서 만들기", desc: "단가표로 견적서를 만들고 대표 승인", external: true, perm: "root" },
       { href: CONTRACT_APP.home, label: "계약서·서명", desc: "계약서 보내기, 변경계약, 완료 확인서", external: true, perm: "root" },
       { href: CONTRACT_APP.prices, label: "단가표", desc: "철거·설비 단가", external: true, perm: "root" },
+    ],
+  },
+  {
+    title: "영업·승인",
+    links: [
+      { href: "/admin/sales", label: "영업 연락", desc: "먼저 연락할 업체·고객사, 통화 기록, 다음 연락일" },
+      { href: "/admin/approvals", label: "승인함", desc: "지급·상담 지우기 요청과 승인" },
     ],
   },
   {
@@ -58,6 +66,7 @@ export const MORE_GROUPS: MoreGroup[] = [
 export function activeTab(path: string): string {
   if (path === "/admin") return "/admin";
   if (path.startsWith("/admin/leads")) return "/admin/leads";
+  if (path.startsWith("/admin/sales")) return "/admin/sales";
   if (path.startsWith("/admin/sites")) return "/admin/sites";
   if (path.startsWith("/admin/schedule")) return "/admin/schedule";
   return "/admin/more"; // 업체·홈페이지 내용·더보기

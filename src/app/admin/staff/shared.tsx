@@ -61,7 +61,7 @@ export function personTone(p: Person): { tone: "urgent" | "wait" | "done" | "non
   if (p.status === "paused") return { tone: "none", text: "잠시 막음" };
   if (p.locked) return { tone: "urgent", text: "비밀번호 5번 틀려 잠김(15분)" };
   if (p.status === "invited") return { tone: "wait", text: p.setupOpen ? "비밀번호 정하기 기다림" : "링크가 지났어요. 새 링크를 보내 주세요." };
-  return { tone: "done", text: p.lastLogin ? `마지막 로그인 ${new Date(p.lastLogin).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric" })}` : "아직 로그인 안 함" };
+  return { tone: "none", text: p.lastLogin ? `마지막 로그인 ${new Date(p.lastLogin).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric" })}` : "아직 로그인 안 함" };
 }
 
 /** 권한표: 기능마다 보기·하기·승인 범위를 고른다. readOnly면 글로만 보여 준다. */
@@ -75,8 +75,12 @@ export function PermMatrix({ perms, onChange, readOnly, allowAll }: { perms: Per
   };
   const actLabel = (a: string) => (a === "pii" ? "보기" : ({ view: "보기", edit: "하기", approve: "승인" } as Record<Action, string>)[a as Action]);
   return (
+    <div className="grid gap-3">
+    {PERM_GROUPS.map((g) => (
+    <div key={g.title} className="grid gap-1.5">
+    <h3 className="px-1 text-[13px] font-semibold text-slate-500">{g.title}</h3>
     <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white">
-      {AREAS.map((area) => {
+      {AREAS.filter((a) => (g.areas as readonly string[]).includes(a.id)).map((area) => {
         const on = area.actions.some((x) => perms[`${area.id}.${x}`]);
         return (
           <li key={area.id} className="px-4 py-3">
@@ -107,8 +111,18 @@ export function PermMatrix({ perms, onChange, readOnly, allowAll }: { perms: Per
         );
       })}
     </ul>
+    </div>
+    ))}
+    </div>
   );
 }
+
+/** 권한표 묶음: 손님 일 / 업체·돈 / 사람·설정 */
+const PERM_GROUPS = [
+  { title: "손님 일", areas: ["inq", "sales", "quote", "contract", "site", "sched", "cust"] },
+  { title: "업체·돈", areas: ["ptn", "settle", "pay", "money"] },
+  { title: "사람·설정", areas: ["staff", "org", "web", "audit"] },
+] as const;
 
 /** 역할이 할 수 있는 일을 한 줄로 */
 export function roleSummary(r: Role): string {

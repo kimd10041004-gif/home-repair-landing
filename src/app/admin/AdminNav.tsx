@@ -48,7 +48,7 @@ export default function AdminNav({ path: pathProp, tabs, staffName, menus }: { p
           </Link>
           <span className="flex min-w-0 items-center gap-1.5 text-[16px] font-bold" style={{ color: here.color }}>
             <Icon name={here.icon} size={18} />
-            <span className={`truncate transition-opacity duration-200 ${scrolled || !topLevel ? "opacity-100" : "opacity-0"}`} aria-hidden={!scrolled && topLevel}>{here.label}</span>
+            {(scrolled || !topLevel) && <span className="ds-fade truncate">{here.label}</span>}
           </span>
           {staffName ? <span className="truncate rounded-md bg-white/80 px-2 py-0.5 text-[12px] font-semibold text-[#4e5968]">{staffName}</span> : null}
           <nav aria-label="관리자 메뉴" className="ml-auto hidden gap-1 md:flex">

@@ -77,7 +77,7 @@ export default function CrewPoster({ initial, crewKey, addr = "" }: { initial: F
       )}
       {msg && <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm" role="status">{msg}</p>}
       {todayPlan.length > 0 && (
-        <p className="mt-4 rounded-lg bg-[#23392f] p-3 text-sm text-white"><b className="mr-2">오늘 할 일</b>{todayPlan.map((p) => p.text).join(" · ")}</p>
+        <p className="mt-4 rounded-lg bg-[#23392f] p-3 text-sm text-white"><b className="mr-2">오늘 할 일</b>{" "}{todayPlan.map((p) => p.text).join(" · ")}</p>
       )}
       {checklist.length > 0 && log.status !== "done" && (
         <section className="mt-5 rounded-xl border border-slate-300 bg-white p-4" aria-labelledby="crew-ck">
@@ -102,7 +102,7 @@ export default function CrewPoster({ initial, crewKey, addr = "" }: { initial: F
       {log.status === "done" ? (
         <p className="mt-6 rounded-lg bg-slate-100 p-4 text-sm">공사 완료 처리된 현장이라 더 올릴 수 없습니다. 추가할 내용은 사장님께 말씀해 주세요.</p>
       ) : (
-        <div className="mt-5"><EntryComposer upload={upload} post={post} allowTimeEdit={false} /></div>
+        <div className="mt-5 min-w-0"><EntryComposer upload={upload} post={post} allowTimeEdit={false} /></div>
       )}
       <section className="mt-8">
         <h2 className="text-base font-bold">올라간 소식 ({log.entries.length})</h2>

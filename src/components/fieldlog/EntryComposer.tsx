@@ -87,7 +87,7 @@ export default function EntryComposer({ upload, post, allowTimeEdit = true }: Pr
   const [spotOwn, setSpotOwn] = useState(false);
 
   return (
-    <section className="rounded-2xl bg-white p-4">
+    <section className="min-w-0 rounded-2xl bg-white p-4">
       <h2 className="text-[17px] font-bold text-[#191f28]">현장 소식 올리기</h2>
       <div className="mt-3 flex flex-wrap gap-2">
         {KINDS.map((k) => (
@@ -110,7 +110,7 @@ export default function EntryComposer({ upload, post, allowTimeEdit = true }: Pr
         </div>
       )}
 
-      <div className="mt-4 rounded-xl bg-[#f7f8fa] p-3">
+      <div className="mt-4 min-w-0 overflow-hidden rounded-xl bg-[#f7f8fa] p-3">
         <p className="text-[15px] font-bold">사진</p>
         <p className="mt-0.5 text-[13px] text-[#8b95a1]">언제·어디 사진인지 고르고 찍어요</p>
         <div className="mt-2 flex flex-wrap gap-2">{PHASES.map((p) => <button key={p.value} type="button" className={chip(phase === p.value)} onClick={() => setPhase(p.value)}>{p.label}</button>)}</div>

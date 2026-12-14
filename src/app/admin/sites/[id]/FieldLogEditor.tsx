@@ -174,7 +174,7 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
   useEffect(() => { if (window.location.hash === "#post") document.getElementById("post")?.scrollIntoView({ block: "start" }); }, []);
   const late = log.status !== "done" && Boolean(log.endDate) && log.endDate < todayKst();
   const composer = log.status !== "done" ? (
-    <div id="post" className="scroll-mt-28"><EntryComposer upload={upload} post={post} /></div>
+    <div id="post" className="min-w-0 scroll-mt-28"><EntryComposer upload={upload} post={post} /></div>
   ) : (
     <Notice>공사 완료된 현장이에요. 소식을 더 올리려면 현장 정보에서 상태를 &lsquo;공사 중&rsquo;으로 바꿔요.</Notice>
   );
@@ -263,7 +263,7 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
           </div>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#f2f4f6]"><div className="h-2 rounded-full bg-[#23392f]" style={{ width: `${pct}%` }} /></div>
           <p className="mt-2 text-[14px] text-[#6b7684]">{log.crewName ? crewText(log.crewName) : <b className="font-semibold text-[#d22030]">팀장 미정</b>}{log.status !== "done" && log.endDate ? ` · 완료 예정 ${md(log.endDate)}` : ""}</p>
-          {todayPlan.length > 0 && log.status !== "done" && <p className="mt-3 rounded-xl bg-[#f3f6f1] px-3.5 py-2.5 text-[15px] text-[#23392f]"><b className="mr-2 font-bold">오늘 할 일</b>{todayPlan.map((p) => p.text).join(" · ")}</p>}
+          {todayPlan.length > 0 && log.status !== "done" && <p className="mt-3 rounded-xl bg-[#f3f6f1] px-3.5 py-2.5 text-[15px] text-[#23392f]"><b className="mr-2 font-bold">오늘 할 일</b>{" "}{todayPlan.map((p) => p.text).join(" · ")}</p>}
         </div>
         <div className={`grid gap-2 ${leaderView ? "" : "grid-cols-2"}`}>
           <button type="button" onClick={shareCustomer} className={ghost}><Icon name="user" size={18} />고객님께 링크</button>

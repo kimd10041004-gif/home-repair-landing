@@ -80,8 +80,8 @@ export function activeTab(path: string): string {
 }
 
 /** 찾기(위 막대)에 넣을 메뉴: 열 수 있는 주 메뉴 + 더보기 메뉴. 같은 주소는 한 번만 */
-export function menuEntries(tabs: string[], groups: MoreGroup[]): { label: string; desc?: string; href: string; external?: boolean }[] {
-  const out: { label: string; desc?: string; href: string; external?: boolean }[] = [];
+export function menuEntries(tabs: string[], groups: MoreGroup[]): { label: string; desc?: string; href: string; external?: boolean; icon?: string; section?: string }[] {
+  const out: { label: string; desc?: string; href: string; external?: boolean; icon?: string; section?: string }[] = [];
   const seen = new Set<string>();
   for (const t of MAIN_TABS) if (tabs.includes(t.href) && t.href !== "/admin/more") { out.push({ label: t.label, href: t.href, desc: TAB_DESC[t.href] }); seen.add(t.href); }
   for (const g of groups) for (const l of g.links) {
@@ -89,7 +89,7 @@ export function menuEntries(tabs: string[], groups: MoreGroup[]): { label: strin
     if (!l.external && seen.has(l.href)) continue;
     if (seen.has(k)) continue;
     seen.add(k); seen.add(l.href);
-    out.push({ label: l.label, desc: l.desc, href: l.href, external: l.external });
+    out.push({ label: l.label, desc: l.desc, href: l.href, external: l.external, icon: l.icon, section: l.section });
   }
   out.push({ label: ACCOUNT_LINK.label, desc: ACCOUNT_LINK.desc, href: ACCOUNT_LINK.href });
   out.push({ label: "전체", desc: "모든 메뉴·알림·로그아웃", href: "/admin/more" });

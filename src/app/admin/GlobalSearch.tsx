@@ -5,10 +5,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Icon, SectionBadge, sectionOf, type SectionKey } from "./ds";
+import { crewText, Icon, SECTIONS, sectionOf, type IconName, type SectionKey } from "./ds";
+import { STATUS_LABEL as PTN_STATUS } from "@/lib/ptnShared";
 
-export type MenuEntry = { label: string; desc?: string; href: string; external?: boolean };
-type Hit = { key: string; label: string; sub: string; href: string; external?: boolean; section: SectionKey };
+export type MenuEntry = { label: string; desc?: string; href: string; external?: boolean; icon?: string; section?: string };
+type Hit = { key: string; label: string; sub: string; href: string; external?: boolean; section: SectionKey; icon?: IconName };
 
 const norm = (v: string) => v.toLowerCase().replace(/[\s\-·.,()]/g, "");
 
@@ -68,7 +69,7 @@ export default function GlobalSearch({ open, onClose, menus }: { open: boolean; 
     const out: { title: string; rows: Hit[] }[] = [];
     const menuRows: Hit[] = menus
       .filter((m) => !k || norm(`${m.label}${m.desc ?? ""}`).includes(k))
-      .map((m) => ({ key: `m-${m.href}-${m.label}`, label: m.label, sub: m.desc ?? "", href: m.href, external: m.external, section: m.external ? "contract" : sectionOf(m.href) }));
+      .map((m) => ({ key: `m-${m.href}-${m.label}`, label: m.label, sub: m.desc ?? "", href: m.href, external: m.external, section: (m.section as SectionKey) ?? (m.external ? "contract" : sectionOf(m.href)), icon: m.icon as IconName | undefined }));
     if (menuRows.length) out.push({ title: "메뉴", rows: menuRows });
     if (!k || !data) return out;
     const pick = (title: string, list: Rec[], f: (r: Rec) => Hit | null) => {
@@ -76,8 +77,8 @@ export default function GlobalSearch({ open, onClose, menus }: { open: boolean; 
       if (rows.length) out.push({ title, rows: rows.slice(0, 6) });
     };
     pick("상담", data.leads, (r) => (norm([str(r.area), str(r.name), str(r.phone), str(r.memo)].join(" ")).includes(k) ? { key: `l-${r.id}`, label: str(r.area) || "상담", sub: [str(r.name), str(r.phone)].filter(Boolean).join(" · "), href: `/admin/leads/${r.id}`, section: "leads" } : null));
-    pick("현장", data.sites, (r) => (norm([str(r.title), str(r.customer), str(r.crewName), str(r.contractNo)].join(" ")).includes(k) ? { key: `s-${r.id}`, label: str(r.title) || "현장", sub: [str(r.customer), str(r.crewName) && `${str(r.crewName)} 팀장`].filter(Boolean).join(" · "), href: `/admin/sites/${r.id}`, section: "sites" } : null));
-    pick("업체", data.partners, (r) => (norm([str(r.name), ...(Array.isArray(r.aliases) ? (r.aliases as string[]) : []), str(r.phone), str(r.rep)].join(" ")).includes(k) ? { key: `p-${r.id}`, label: str(r.name), sub: [str(r.kindLabel), str(r.phone)].filter(Boolean).join(" · "), href: `/admin/partners/${r.id}`, section: "partners" } : null));
+    pick("현장", data.sites, (r) => (norm([str(r.title), str(r.customer), str(r.crewName), str(r.contractNo)].join(" ")).includes(k) ? { key: `s-${r.id}`, label: str(r.title) || "현장", sub: [str(r.customer), str(r.crewName) && crewText(str(r.crewName))].filter(Boolean).join(" · "), href: `/admin/sites/${r.id}`, section: "sites" } : null));
+    pick("업체", data.partners, (r) => (norm([str(r.name), ...(Array.isArray(r.aliases) ? (r.aliases as string[]) : []), str(r.phone), str(r.rep)].join(" ")).includes(k) ? { key: `p-${r.id}`, label: str(r.name), sub: [str(r.kindLabel), PTN_STATUS[str(r.status) as keyof typeof PTN_STATUS] ?? "", str(r.phone)].filter(Boolean).join(" · "), href: `/admin/partners/${r.id}`, section: "partners" } : null));
     pick("영업", data.sales, (r) => (norm([str(r.name), str(r.contact_name), str(r.phone), str(r.region)].join(" ")).includes(k) ? { key: `a-${r.id}`, label: str(r.name), sub: [str(r.contact_name), str(r.region)].filter(Boolean).join(" · "), href: `/admin/sales/${r.id}`, section: "sales" } : null));
     return out;
   }, [q, data, menus]);
@@ -112,7 +113,7 @@ export default function GlobalSearch({ open, onClose, menus }: { open: boolean; 
                 {g.rows.map((h) => {
                   const inner = (
                     <>
-                      <SectionBadge section={h.section} size={36} />
+                      <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-xl" style={{ background: (SECTIONS[h.section] ?? SECTIONS.more).tint, color: (SECTIONS[h.section] ?? SECTIONS.more).color }}><Icon name={h.icon ?? (SECTIONS[h.section] ?? SECTIONS.more).icon} size={20} /></span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[16px] font-semibold text-[#191f28]">{h.label}</span>
                         {h.sub && <span className="block truncate text-[13px] text-[#8b95a1]">{h.sub}</span>}

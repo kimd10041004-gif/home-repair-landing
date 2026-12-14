@@ -4,9 +4,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { APPROVAL_STATUS_LABEL, type Approval } from "@/lib/orgShared";
 import { Empty, Group, PageHead, Row, Segmented, Sheet, type Tone } from "../partners/ui";
-import { btnBlock, ghost, input, label } from "../partners/parts";
+import { btnBlock, input, label } from "../partners/parts";
 import { call, errText } from "../staff/shared";
-import { Skeleton } from "../ds";
+import { Skeleton, ghostOnWhite } from "../ds";
 
 type Tab = "todo" | "mine" | "done";
 const won = (n: number | null) => (n == null ? "" : `${Math.round(n).toLocaleString("ko-KR")}원`);
@@ -67,7 +67,7 @@ export default function ApprovalsInbox({ base = "/admin" }: { base?: string }) {
   const what = (x: Approval) => (x.kind === "pay" ? "지급" : x.kind === "ptn.terms" ? "정산 조건" : "상담 지우기");
 
   return (
-    <div className="mx-auto grid max-w-2xl gap-4 px-4 py-6 pb-32 text-[#191f28]">
+    <div className="mx-auto grid max-w-2xl gap-6 px-4 pb-32 pt-5 text-[#191f28]">
       <PageHead section="approvals" title="승인함" back={{ href: `${base}/more`, label: "전체" }} sub="돈이 나가거나 되돌릴 수 없는 일은 요청 → 승인 뒤에 해요. 누가 요청하고 승인했는지 남아요." />
       <Segmented label="승인함 칸" value={tab} onChange={setTab} items={[{ key: "todo", label: "승인할 것", count: todo.length }, { key: "mine", label: "내 요청", count: mine.length, quiet: true }, { key: "done", label: "끝난 것" }]} />
       {err && <p className="rounded-2xl bg-[#ffeeee] p-4 text-[15px] text-[#d22030]">{err}</p>}
@@ -85,7 +85,7 @@ export default function ApprovalsInbox({ base = "/admin" }: { base?: string }) {
         {open && (
           <div className="grid gap-4">
             <Group>
-              <Row title="무엇을" sub={open.title} />
+              <Row title="내용" sub={open.title} />
               {open.amount != null && <Row title="금액" right={won(open.amount)} />}
               <Row title="요청한 사람" right={open.requester ?? "직원"} rightSub={when(open.requestedAt)} />
               {open.note && <Row title="요청 메모" sub={open.note} />}
@@ -98,7 +98,7 @@ export default function ApprovalsInbox({ base = "/admin" }: { base?: string }) {
                 <label className={label}>메모 <span className="text-[#8b95a1]">(거절할 때는 이유)</span><input className={input} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} /></label>
                 {msg && <p className="rounded-xl bg-[#ffeeee] p-3 text-[14px] text-[#d22030]" role="alert">{msg}</p>}
                 <div className="grid grid-cols-2 gap-2">
-                  <button type="button" className={ghost} disabled={busy} onClick={() => void decide("reject")}>거절</button>
+                  <button type="button" className={ghostOnWhite} disabled={busy} onClick={() => void decide("reject")}>거절</button>
                   <button type="button" className={btnBlock} disabled={busy} onClick={() => void decide("approve")}>승인</button>
                 </div>
               </>
@@ -106,7 +106,7 @@ export default function ApprovalsInbox({ base = "/admin" }: { base?: string }) {
             {open.mine && open.status === "pending" && (
               <>
                 {msg && <p className="rounded-xl bg-[#ffeeee] p-3 text-[14px] text-[#d22030]" role="alert">{msg}</p>}
-                <button type="button" className={ghost} disabled={busy} onClick={() => void decide("cancel")}>요청 취소</button>
+                <button type="button" className={`${ghostOnWhite} w-full`} disabled={busy} onClick={() => void decide("cancel")}>요청 취소</button>
               </>
             )}
             {open.mine && open.status === "approved" && open.kind === "pay" && <p className="rounded-xl bg-[#e5f6ec] p-3 text-[14px] text-[#0e7a3e]">승인됐어요. 돈을 보낸 뒤 업체 화면의 월 정산에서 지급 완료를 기록해 주세요.</p>}

@@ -183,8 +183,9 @@ function PhotosTab({
                   />
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
-                  <div className="flex gap-2">
+                  <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-[auto_minmax(0,1fr)]">
                     <select
+                      aria-label="분류"
                       value={c.category}
                       onChange={(e) =>
                         updateWorkCase(c.id, { category: e.target.value as WorkCaseData["category"] })
@@ -199,19 +200,22 @@ function PhotosTab({
                       value={c.workType}
                       onChange={(e) => updateWorkCase(c.id, { workType: e.target.value })}
                       placeholder="작업 유형 (예: 수전교체)"
-                      className="min-h-11 flex-1 rounded-xl border border-[#e5e8eb] bg-white px-3 text-[15px] outline-none focus:border-[#23392f]"
+                      aria-label="작업 유형"
+                      className="min-h-11 w-full min-w-0 rounded-xl border border-[#e5e8eb] bg-white px-3 text-[15px] outline-none focus:border-[#23392f]"
                     />
                   </div>
                   <input
                     value={c.problemSolved}
                     onChange={(e) => updateWorkCase(c.id, { problemSolved: e.target.value })}
                     placeholder="해결한 문제"
+                    aria-label="해결한 문제"
                     className="min-h-11 rounded-xl border border-[#e5e8eb] bg-white px-3 text-[15px] text-[#191f28] outline-none focus:border-[#23392f]"
                   />
                   <textarea
                     value={c.scope}
                     onChange={(e) => updateWorkCase(c.id, { scope: e.target.value })}
                     placeholder="작업 범위"
+                    aria-label="작업 범위"
                     rows={2}
                     className="rounded-xl border border-[#e5e8eb] bg-white px-3 py-2.5 text-[15px] text-[#191f28] outline-none focus:border-[#23392f]"
                   />
@@ -219,18 +223,21 @@ function PhotosTab({
                     value={c.materials}
                     onChange={(e) => updateWorkCase(c.id, { materials: e.target.value })}
                     placeholder="사용 제품·자재"
+                    aria-label="사용 제품·자재"
                     className="min-h-11 rounded-xl border border-[#e5e8eb] bg-white px-3 text-[15px] text-[#191f28] outline-none focus:border-[#23392f]"
                   />
                   <textarea
                     value={c.siteDifference}
                     onChange={(e) => updateWorkCase(c.id, { siteDifference: e.target.value })}
                     placeholder="현장별 차이"
+                    aria-label="현장별 차이"
                     rows={2}
                     className="rounded-xl border border-[#e5e8eb] bg-white px-3 py-2.5 text-[15px] text-[#191f28] outline-none focus:border-[#23392f]"
                   />
                   <label className="flex min-h-11 items-center gap-2 text-[14px] text-[#4e5968]">
                     <input
                       type="checkbox"
+                      className="h-5 w-5 shrink-0 accent-[#23392f]"
                       checked={c.isRealCase}
                       onChange={(e) => updateWorkCase(c.id, { isRealCase: e.target.checked })}
                     />
@@ -516,6 +523,7 @@ function PricingTab({
               <label className="flex min-h-11 items-center gap-2 text-[14px] text-[#4e5968]">
                 <input
                   type="checkbox"
+                  className="h-5 w-5 shrink-0 accent-[#23392f]"
                   checked={p.priceFrom}
                   onChange={(e) => updateSmartPkg(p.id, { priceFrom: e.target.checked })}
                 />
@@ -551,6 +559,7 @@ function PricingTab({
               <label className="flex min-h-11 items-center gap-2 text-[14px] text-[#4e5968]">
                 <input
                   type="checkbox"
+                  className="h-5 w-5 shrink-0 accent-[#23392f]"
                   checked={p.priceFrom}
                   onChange={(e) => updateAirbnbPkg(p.id, { priceFrom: e.target.checked })}
                 />

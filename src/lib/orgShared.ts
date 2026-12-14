@@ -276,7 +276,7 @@ export function contractAppRole(perms: Perms): AppRole {
 }
 export const APP_ROLE_TEXT: Record<"manager" | "leader" | "none", { title: string; short: string; sub: string }> = {
   manager: { title: "실장으로 들어가요", short: "실장", sub: "계약서 작성·모든 현장·일정. 급여·세금 자료는 사장님만" },
-  leader: { title: "팀장으로 들어가요", short: "팀장", sub: "자기 이름이 현장 인원에 들어간 현장만 보여요" },
+  leader: { title: "팀장으로 들어가요", short: "팀장", sub: "연결한 인원표 이름(없으면 직원 이름)이 현장 인원에 들어간 현장만 보여요" },
   none: { title: "못 들어가요", short: "못 들어감", sub: "현장이나 계약 권한이 있어야 들어가요" },
 };
 

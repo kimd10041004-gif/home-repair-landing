@@ -167,7 +167,7 @@ export default function LeadsInbox({ base = "/admin" }: { base?: string }) {
 
   return (
     <Page>
-      <PageHead
+      <PageHead section="leads"
         title="상담"
         sub={leads ? (newCount ? <>진행 중 {openCount}건 · <b className="font-semibold text-[#d22030]">새 문의 {newCount}건</b></> : `진행 중 ${openCount}건 · 새 문의 없음`) : "홈페이지 신청과 직접 넣은 문의가 함께 모여요"}
         right={<>

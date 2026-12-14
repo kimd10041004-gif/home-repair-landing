@@ -67,7 +67,7 @@ export default function ApprovalsInbox({ base = "/admin" }: { base?: string }) {
 
   return (
     <div className="mx-auto grid max-w-2xl gap-4 px-4 py-6 pb-32 text-slate-900">
-      <PageHead title="승인함" back={{ href: `${base}/more`, label: "더보기" }} sub="돈이 나가거나 되돌릴 수 없는 일은 요청 → 승인 뒤에 해요. 누가 요청하고 승인했는지 남아요." />
+      <PageHead section="approvals" badge title="승인함" back={{ href: `${base}/more`, label: "더보기" }} sub="돈이 나가거나 되돌릴 수 없는 일은 요청 → 승인 뒤에 해요. 누가 요청하고 승인했는지 남아요." />
       <Segmented label="승인함 칸" value={tab} onChange={setTab} items={[{ key: "todo", label: "승인할 것", count: todo.length }, { key: "mine", label: "내 요청", count: mine.length, quiet: true }, { key: "done", label: "끝난 것" }]} />
       {err && <p className="rounded-2xl bg-red-50 p-4 text-[15px] text-red-700">{err}</p>}
       {!items && !err && <p className="text-[15px] text-slate-500">불러오는 중…</p>}

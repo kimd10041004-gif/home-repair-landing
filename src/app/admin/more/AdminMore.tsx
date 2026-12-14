@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import PushToggle from "../PushToggle";
 import { MORE_GROUPS, type MoreGroup } from "../adminLinks";
-import { Group, Page, PageHead, Row, ghostOnWhite } from "../ds";
+import { Group, Page, PageHead, Row, SectionBadge, ghostOnWhite, sectionOf } from "../ds";
 
 export default function AdminMore({ groups = MORE_GROUPS, root = true, name = "사장님" }: { groups?: MoreGroup[]; root?: boolean; name?: string }) {
   const router = useRouter();
@@ -14,7 +14,7 @@ export default function AdminMore({ groups = MORE_GROUPS, root = true, name = "�
   }
   return (
     <Page>
-      <PageHead title="더보기" />
+      <PageHead section="more" title="더보기" />
       <div className="flex items-center gap-3 rounded-2xl bg-white p-4">
         <span aria-hidden className="grid h-12 w-12 place-items-center rounded-full bg-[#eaf1ec] text-[18px] font-bold text-[#23392f]">{name.slice(0, 1)}</span>
         <span className="min-w-0 flex-1">
@@ -27,11 +27,12 @@ export default function AdminMore({ groups = MORE_GROUPS, root = true, name = "�
           {g.links.map((l) => l.external ? (
             <li key={l.label}>
               <a href={l.href} target="_blank" rel="noopener noreferrer" className="flex min-h-[60px] items-center gap-3 px-4 py-3 active:bg-[#f9fafb]">
+                <SectionBadge section="contract" size={36} />
                 <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold">{l.label}</span><span className="block truncate text-[14px] text-[#6b7684]">{l.desc}</span></span>
                 <span aria-hidden className="shrink-0 text-[#b0b8c1]">↗</span><span className="sr-only">(새 창)</span>
               </a>
             </li>
-          ) : <Row key={l.label} title={l.label} sub={l.desc} href={l.href} />)}
+          ) : <Row key={l.label} title={l.label} sub={l.desc} href={l.href} lead={<SectionBadge section={sectionOf(l.href)} size={36} />} />)}
         </Group>
       ))}
       <section className="grid gap-2">

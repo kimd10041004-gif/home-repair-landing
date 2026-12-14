@@ -33,7 +33,7 @@ export default function ScheduleView({ logs, today, failed }: { logs: FieldLogSu
 
   return (
     <Page>
-      <PageHead title="일정" sub={`오늘부터 2주 · 현장 있는 날 ${busyDays}일`} />
+      <PageHead section="schedule" title="일정" sub={`오늘부터 2주 · 현장 있는 날 ${busyDays}일`} />
       {failed && <Notice tone="danger">현장 목록을 불러오지 못했어요. 잠시 후 새로고침해 주세요.</Notice>}
 
       {(overdue.length > 0 || noCrew.length > 0) && (

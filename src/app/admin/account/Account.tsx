@@ -31,7 +31,7 @@ export default function Account({ base = "/admin" }: { base?: string }) {
   }
   return (
     <div className="mx-auto grid max-w-2xl gap-5 px-4 py-6 pb-32 text-slate-900">
-      <PageHead title="내 계정" back={{ href: `${base}/more`, label: "더보기" }} />
+      <PageHead section="account" badge title="내 계정" back={{ href: `${base}/more`, label: "더보기" }} />
       {err && <p className="rounded-2xl bg-red-50 p-4 text-[15px] text-red-700">{err}</p>}
       {!me && !err && <p className="text-[15px] text-slate-500">불러오는 중…</p>}
       {me?.root && (

@@ -142,7 +142,7 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
 
   return (
     <Page>
-      <PageHead
+      <PageHead section="leads"
         back={{ href: "/admin/leads", label: "상담" }}
         eyebrow={<span className="flex items-center gap-1.5"><Chip tone={STATUS_CHIP[lead.status]}>{LEAD_STATUS_LABEL[lead.status]}</Chip><Chip>{LEAD_SOURCE_LABEL[src]}</Chip></span>}
         title={lead.area}

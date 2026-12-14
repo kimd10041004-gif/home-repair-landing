@@ -72,3 +72,26 @@ export function activeTab(path: string): string {
   if (path.startsWith("/admin/schedule")) return "/admin/schedule";
   return "/admin/more"; // 업체·홈페이지 내용·더보기
 }
+
+/** 찾기(위 막대)에 넣을 메뉴: 열 수 있는 주 메뉴 + 더보기 메뉴. 같은 주소는 한 번만 */
+export function menuEntries(tabs: string[], groups: MoreGroup[]): { label: string; desc?: string; href: string; external?: boolean }[] {
+  const out: { label: string; desc?: string; href: string; external?: boolean }[] = [];
+  const seen = new Set<string>();
+  for (const t of MAIN_TABS) if (tabs.includes(t.href) && t.href !== "/admin/more") { out.push({ label: t.label, href: t.href, desc: TAB_DESC[t.href] }); seen.add(t.href); }
+  for (const g of groups) for (const l of g.links) {
+    const k = `${l.href}|${l.label}`;
+    if (!l.external && seen.has(l.href)) continue;
+    if (seen.has(k)) continue;
+    seen.add(k); seen.add(l.href);
+    out.push({ label: l.label, desc: l.desc, href: l.href, external: l.external });
+  }
+  out.push({ label: "더보기", desc: "모든 메뉴·알림·로그아웃", href: "/admin/more" });
+  return out;
+}
+const TAB_DESC: Record<string, string> = {
+  "/admin": "오늘 할 일·현장 흐름·승인",
+  "/admin/leads": "문의·상담 접수함, 직접 넣기",
+  "/admin/sales": "먼저 연락할 곳, 통화 기록",
+  "/admin/sites": "현장 일지, 공정 체크, 소식 올리기",
+  "/admin/schedule": "2주 일정, 팀장 미정·예정일 지남",
+};

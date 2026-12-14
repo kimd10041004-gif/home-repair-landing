@@ -60,7 +60,7 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
   if (!list) return <main className="mx-auto max-w-2xl px-4 pt-5 text-[15px] text-slate-500">불러오는 중…</main>;
   if (!p) return (
     <main className="mx-auto grid max-w-2xl gap-4 px-4 pb-32 pt-5">
-      <PageHead title="업체" back={{ href: `${base}/partners?tab=list`, label: "업체" }} />
+      <PageHead section="partners" title="업체" back={{ href: `${base}/partners?tab=list`, label: "업체" }} />
       {err && <p className="rounded-2xl bg-amber-50 p-4 text-[15px] text-amber-900">{err}</p>}
       {needConnect ? <ConnectCard onDone={reload} /> : !err && <p className="text-[15px] text-slate-600">업체를 찾을 수 없어요. 지워졌거나 주소가 잘못됐어요.</p>}
     </main>
@@ -147,7 +147,7 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
 
   return (
     <main className="mx-auto grid max-w-2xl gap-6 px-4 pb-32 pt-3">
-      <PageHead
+      <PageHead section="partners"
         back={{ href: `${base}/partners`, label: "업체" }}
         title={p.name}
         sub={<>{KIND_LABEL[p.kind]} · {STATUS_LABEL[p.status]}{p.test && <span className="text-amber-700"> · 시험 업체</span>}</>}

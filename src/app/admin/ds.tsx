@@ -47,11 +47,22 @@ export const textarea = "mt-1.5 block w-full rounded-xl border border-[#e5e8eb] 
 export const label = "block text-[13px] font-medium text-[#4e5968]";
 
 // ── 아이콘(선 24px) ────────────────────────────────────────────────────────
-export type IconName = "phone" | "sms" | "copy" | "plus" | "search" | "refresh" | "more" | "chev" | "check" | "clock" | "user" | "pin" | "alert" | "back" | "doc" | "lock" | "bell";
+export type IconName = "today" | "leads" | "sales" | "sites" | "schedule" | "partners" | "approvals" | "staff" | "globe" | "menu" | "close" | "phone" | "sms" | "copy" | "plus" | "search" | "refresh" | "more" | "chev" | "check" | "clock" | "user" | "pin" | "alert" | "back" | "doc" | "lock" | "bell";
 export function Icon({ name, size = 20, className = "" }: { name: IconName; size?: number; className?: string }) {
   const p = { fill: "none", stroke: "currentColor", strokeWidth: 1.9, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" className={className}>
+      {name === "today" && <><rect x="3.5" y="5" width="17" height="15" rx="2.5" {...p} /><path d="M3.5 9.5h17M8 3v4M16 3v4M8 14l2.5 2.5L16 12" {...p} /></>}
+      {name === "leads" && <><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 3.5V17A2.5 2.5 0 0 1 4 14.5z" {...p} /><path d="M8.5 9h7M8.5 12.5h4.5" {...p} /></>}
+      {name === "sales" && <><path d="M5 4.5h3l1.5 4-2 1.3a11 11 0 0 0 5.7 5.7l1.3-2 4 1.5v3a2 2 0 0 1-2 2A15.5 15.5 0 0 1 3 6.5a2 2 0 0 1 2-2z" {...p} /><path d="M15 4a5 5 0 0 1 5 5M15 7.5a1.5 1.5 0 0 1 1.5 1.5" {...p} /></>}
+      {name === "sites" && <><path d="M4 20V9.5L12 4l8 5.5V20" {...p} /><path d="M9.5 20v-6h5v6" {...p} /></>}
+      {name === "schedule" && <><rect x="3.5" y="5" width="17" height="15" rx="2.5" {...p} /><path d="M3.5 9.5h17M8 3v4M16 3v4M7.5 13h2M11 13h2M14.5 13h2M7.5 16.5h2M11 16.5h2" {...p} /></>}
+      {name === "partners" && <><path d="M4 20V7.5L10 4v16M10 20h10V10l-6-2.5" {...p} /><path d="M6.8 9h.01M6.8 12.5h.01M6.8 16h.01M13.5 12.5h3M13.5 16h3" {...p} /></>}
+      {name === "approvals" && <><path d="M12 3.5 19 6v5.5c0 4.2-3 7.4-7 9-4-1.6-7-4.8-7-9V6z" {...p} /><path d="m8.8 12 2.2 2.2 4.4-4.4" {...p} /></>}
+      {name === "staff" && <><circle cx="9" cy="8.5" r="3.2" {...p} /><path d="M3 19.5a6 6 0 0 1 12 0" {...p} /><path d="M15.5 5.6a3.2 3.2 0 0 1 0 6M17.5 14.2a6 6 0 0 1 3.5 5.3" {...p} /></>}
+      {name === "globe" && <><circle cx="12" cy="12" r="8.5" {...p} /><path d="M3.5 12h17M12 3.5c2.5 2.6 3.5 5.3 3.5 8.5s-1 5.9-3.5 8.5c-2.5-2.6-3.5-5.3-3.5-8.5s1-5.9 3.5-8.5z" {...p} /></>}
+      {name === "menu" && <path d="M4 7h16M4 12h16M4 17h16" {...p} />}
+      {name === "close" && <path d="M6 6l12 12M18 6 6 18" {...p} />}
       {name === "phone" && <path d="M5 4.5h3l1.5 4-2 1.3a11 11 0 0 0 5.7 5.7l1.3-2 4 1.5v3a2 2 0 0 1-2 2A15.5 15.5 0 0 1 3 6.5a2 2 0 0 1 2-2z" {...p} />}
       {name === "sms" && <><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 3.5V17A2.5 2.5 0 0 1 4 14.5z" {...p} /></>}
       {name === "copy" && <><rect x="8" y="8" width="12" height="12" rx="2.5" {...p} /><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8" {...p} /></>}
@@ -73,24 +84,63 @@ export function Icon({ name, size = 20, className = "" }: { name: IconName; size
   );
 }
 
+// ── 메뉴(구역)마다 고유 색·아이콘. 어느 화면에 있는지 한눈에 알게 한다 ─────────
+export type SectionKey = "contract" | "today" | "leads" | "sales" | "sites" | "schedule" | "partners" | "approvals" | "staff" | "site" | "account" | "more";
+export const SECTIONS: Record<SectionKey, { label: string; icon: IconName; color: string; tint: string }> = {
+  today: { label: "오늘", icon: "today", color: "#3182f6", tint: "#e8f3ff" },
+  leads: { label: "상담", icon: "leads", color: "#f76707", tint: "#fff0e5" },
+  sales: { label: "영업", icon: "sales", color: "#d6336c", tint: "#ffeef3" },
+  sites: { label: "현장", icon: "sites", color: "#0c8f62", tint: "#e3f6ee" },
+  schedule: { label: "일정", icon: "schedule", color: "#7048e8", tint: "#f0ebff" },
+  partners: { label: "업체", icon: "partners", color: "#4263eb", tint: "#edf1ff" },
+  approvals: { label: "승인함", icon: "approvals", color: "#e67700", tint: "#fff3e0" },
+  staff: { label: "직원·권한", icon: "staff", color: "#5c677d", tint: "#eef0f4" },
+  site: { label: "홈페이지", icon: "globe", color: "#1098ad", tint: "#e3f8fb" },
+  account: { label: "내 계정", icon: "user", color: "#5c677d", tint: "#eef0f4" },
+  more: { label: "더보기", icon: "menu", color: "#4e5968", tint: "#eef0f4" },
+  contract: { label: "계약서 앱", icon: "doc", color: "#8b6343", tint: "#f6efe6" },
+};
+export function sectionOf(path: string): SectionKey {
+  const p = path.replace(/^\/admin-demo/, "/admin");
+  if (p === "/admin" || p === "/admin/") return "today";
+  for (const k of ["leads", "sales", "sites", "schedule", "partners", "approvals", "staff", "site", "account"] as const) {
+    if (p === `/admin/${k}` || p.startsWith(`/admin/${k}/`)) return k;
+  }
+  return "more";
+}
+/** 구역 아이콘 타일(색 바탕 위 아이콘) */
+export function SectionBadge({ section, size = 40 }: { section: SectionKey; size?: number }) {
+  const sc = SECTIONS[section];
+  return (
+    <span aria-hidden className="grid shrink-0 place-items-center rounded-xl" style={{ width: size, height: size, background: sc.tint, color: sc.color }}>
+      <Icon name={sc.icon} size={Math.round(size * 0.55)} />
+    </span>
+  );
+}
+
 // ── 화면 틀 ────────────────────────────────────────────────────────────────
 /** 화면 하나를 감싼다(옆 여백 16, 묶음 사이 24, 아래 탭 높이만큼 비움) */
 export function Page({ children, narrow }: { children: React.ReactNode; narrow?: boolean }) {
   return <div className={`mx-auto grid ${narrow ? "max-w-lg" : "max-w-2xl"} gap-6 px-4 pb-32 pt-5 text-[#191f28]`}>{children}</div>;
 }
 
-/** 화면 머리: (뒤로) · 작은 머리말 · 큰 제목 · 회색 한 줄 · 오른쪽 작은 버튼 */
-export function PageHead({ title, sub, back, right, eyebrow }: { title: React.ReactNode; sub?: React.ReactNode; back?: { href: string; label: string }; right?: React.ReactNode; eyebrow?: React.ReactNode }) {
+/** 화면 머리: (뒤로) · 구역 표시 · 큰 제목 · 회색 한 줄 · 오른쪽 작은 버튼.
+ *  section을 주면 목록 화면은 큰 제목 옆에 구역 아이콘, 상세 화면(back)은 위에 구역 이름이 색으로 붙는다. */
+export function PageHead({ title, sub, back, right, eyebrow, section, badge }: { title: React.ReactNode; sub?: React.ReactNode; back?: { href: string; label: string }; right?: React.ReactNode; eyebrow?: React.ReactNode; section?: SectionKey; badge?: boolean }) {
+  const sc = section ? SECTIONS[section] : null;
   return (
     <header className="grid gap-1">
       {back && (
-        <Link href={back.href} className="-ml-2 inline-flex h-9 items-center gap-0.5 justify-self-start rounded-lg px-1.5 text-[15px] font-medium text-[#4e5968] active:bg-white">
+        <Link href={back.href} className="-ml-2 inline-flex min-h-11 items-center gap-0.5 justify-self-start rounded-lg px-1.5 text-[15px] font-semibold active:bg-white" style={{ color: sc?.color ?? "#4e5968" }}>
           <Icon name="back" size={20} />{back.label}
         </Link>
       )}
-      {eyebrow && <p className="text-[13px] font-semibold text-[#8b95a1]">{eyebrow}</p>}
+      {eyebrow && <div className="text-[13px] font-semibold text-[#8b95a1]">{eyebrow}</div>}
       <div className="flex items-center justify-between gap-3">
-        <h1 className="min-w-0 text-[26px] font-bold leading-[34px] tracking-[-0.02em]">{title}</h1>
+        <div className="flex min-w-0 items-center gap-3">
+          {sc && (badge ?? !back) && <SectionBadge section={section!} size={44} />}
+          <h1 className="min-w-0 break-keep text-[26px] font-bold leading-[34px] tracking-[-0.02em]">{title}</h1>
+        </div>
         {right && <div className="flex shrink-0 items-center gap-2">{right}</div>}
       </div>
       {sub && <p className="text-[15px] leading-snug text-[#6b7684]">{sub}</p>}
@@ -99,12 +149,12 @@ export function PageHead({ title, sub, back, right, eyebrow }: { title: React.Re
 }
 
 /** 여러 줄을 묶은 흰 카드. title은 카드 위 작은 머리말, aside는 오른쪽 작은 링크 */
-export function Group({ title, aside, footer, children, id }: { title?: React.ReactNode; aside?: React.ReactNode; footer?: React.ReactNode; children: React.ReactNode; id?: string }) {
+export function Group({ title, aside, footer, children, id, icon }: { title?: React.ReactNode; aside?: React.ReactNode; footer?: React.ReactNode; children: React.ReactNode; id?: string; icon?: SectionKey }) {
   return (
     <section id={id} className="grid scroll-mt-28 gap-2">
       {(title || aside) && (
         <div className="flex items-baseline justify-between px-1">
-          {title && <h2 className="text-[15px] font-bold text-[#191f28]">{title}</h2>}
+          {title && <h2 className="flex items-center gap-1.5 text-[15px] font-bold text-[#191f28]">{icon && <span aria-hidden style={{ color: SECTIONS[icon].color }}><Icon name={SECTIONS[icon].icon} size={18} /></span>}{title}</h2>}
           {aside && <div className="text-[14px] font-semibold text-[#4e5968]">{aside}</div>}
         </div>
       )}

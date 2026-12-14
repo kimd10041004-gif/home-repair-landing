@@ -73,7 +73,7 @@ export default function SalesDetail({ id, base = "/admin" }: { id: string; base?
 
   return (
     <Wrap>
-      <PageHead title={t.name} back={{ href: `${base}/sales`, label: "영업 연락" }}
+      <PageHead section="sales" title={t.name} back={{ href: `${base}/sales`, label: "영업 연락" }}
         sub={[SALES_KIND_LABEL[t.kind], t.region, SALES_STATUS_LABEL[t.status], t.ownerName ? `담당 ${t.ownerName}` : "담당 없음"].filter(Boolean).join(" · ")} />
       {msg && <p className="rounded-xl bg-emerald-50 p-3 text-[14px] text-emerald-800" role="status">{msg}</p>}
 

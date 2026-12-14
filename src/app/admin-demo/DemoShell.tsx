@@ -13,6 +13,8 @@ import SitesList from "../admin/sites/SitesList";
 import FieldLogEditor from "../admin/sites/[id]/FieldLogEditor";
 import ScheduleView from "../admin/schedule/ScheduleView";
 import AdminMore from "../admin/more/AdminMore";
+import AdminDashboard from "../admin/AdminDashboard";
+import type { SiteData } from "@/lib/siteData";
 import PartnersAdmin from "../admin/partners/PartnersAdmin";
 import PartnerDetail from "../admin/partners/[id]/PartnerDetail";
 import { LEAD_SOURCES, type Lead, type LeadSource } from "@/lib/leadShared";
@@ -24,7 +26,7 @@ import ApprovalsInbox from "../admin/approvals/ApprovalsInbox";
 import StaffAdmin from "../admin/staff/StaffAdmin";
 import StaffPerson from "../admin/staff/[id]/StaffPerson";
 import { allowed, allowedTabs, appRoleOf, canAt, hasAny, routePerm, type Actor, type OrgData, type SalesTarget } from "@/lib/orgShared";
-import { MORE_GROUPS } from "../admin/adminLinks";
+import { MAIN_TABS, MORE_GROUPS, menuEntries } from "../admin/adminLinks";
 import { KIND_LABEL, PARTNER_SITE, ptnTodoHref, ptnTodos, type PtnKind, type PtnList } from "@/lib/ptnShared";
 
 const BASE = "/admin-demo";
@@ -117,6 +119,7 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
     if (!parts[1] && method === "POST") return json({ ok: true, id: "pDemoAdded", setupUrl: `${window.location.origin}/admin/setup?t=S예시링크-실제로는-한-번만-보여요` }, 201);
     if (parts[1] && method === "POST" && b.action === "link") return json({ ok: true, setupUrl: `${window.location.origin}/admin/setup?t=S예시링크-실제로는-한-번만-보여요` });
   }
+  if (parts[0] === "site-data" && method === "PUT") return json(b);
   if (parts[0] === "me") return json({ root: true, name: "사장님" });
   // 휴대폰 알림: 예시에서는 켜진 서버처럼 보이게(실제 구독은 하지 않음)
   if (parts[0] === "push" && method === "GET") return json({ enabled: true, publicKey: "BDemo", devices: 0 });
@@ -238,7 +241,7 @@ function install() {
   };
 }
 
-export default function DemoShell({ path }: { path: string[] }) {
+export default function DemoShell({ path, siteData }: { path: string[]; siteData?: SiteData }) {
   const router = useRouter();
   const [ready, setReady] = useState(false);
   useEffect(() => {
@@ -260,6 +263,8 @@ export default function DemoShell({ path }: { path: string[] }) {
 
   const asActor = ready ? demoActor() : ({ root: true, id: "p-root", name: "사장님" } as Actor);
   const adminPath = "/admin" + (path.length ? `/${path.join("/")}` : "");
+  const demoTabs = asActor.root ? MAIN_TABS.map((t) => t.href).filter((h) => h !== "/admin/sales") : allowedTabs(asActor);
+  const demoMenus = menuEntries([...demoTabs, ...(allowed(asActor, routePerm("/admin/sales")) ? ["/admin/sales"] : [])], MORE_GROUPS.map((g) => ({ ...g, links: g.links.filter((l) => allowed(asActor, l.perm ?? routePerm(l.href))) })).filter((g) => g.links.length));
   const [a, b] = path;
   let screen: React.ReactNode = null;
   if (ready && db) {
@@ -285,13 +290,14 @@ export default function DemoShell({ path }: { path: string[] }) {
     else if (a === "staff" && b) screen = <StaffPerson key={b} id={b} base={BASE} />;
     else if (a === "staff") screen = <StaffAdmin base={BASE} />;
     else if (a === "partners") screen = <PartnersAdmin base={BASE} />;
+    else if (a === "site" && siteData) screen = <AdminDashboard initialData={siteData} />;
     else screen = <p className="mx-auto max-w-2xl px-4 py-6 text-slate-600">홈페이지 내용 편집 화면은 예시에 없어요. 지금과 같아요.</p>;
   }
   return (
     <div className="admin-page min-h-screen bg-[#f2f4f6]">
       <p className="bg-[#e85c2c] px-4 py-2 text-center text-sm font-bold text-white">예시 화면이에요 · 가짜 데이터라 눌러도 저장되지 않아요</p>
       <DemoAsBar />
-      <AdminNav path={adminPath} tabs={ready ? (asActor.root ? undefined : allowedTabs(asActor)) : undefined} staffName={ready && !asActor.root ? asActor.name : undefined} />
+      <AdminNav path={adminPath} tabs={ready ? (asActor.root ? undefined : allowedTabs(asActor)) : undefined} staffName={ready && !asActor.root ? asActor.name : undefined} menus={demoMenus} />
       {screen ?? <p className="mx-auto max-w-2xl px-4 py-6 text-sm text-slate-500">불러오는 중...</p>}
     </div>
   );

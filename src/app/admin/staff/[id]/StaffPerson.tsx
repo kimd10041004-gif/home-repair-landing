@@ -74,7 +74,7 @@ export default function StaffPerson({ id, base = "/admin", api = "/api/admin/sta
 
   return (
     <Wrap base={base}>
-      <PageHead title={p.name} back={{ href: `${base}/staff`, label: "직원·권한" }} sub={<>{where(p)}<br />{p.root ? "모든 권한" : `${PERSON_STATUS_LABEL[p.status]} · ${t.text}`}</>} right={p.phone && !p.root ? <a href={`tel:${p.phone}`} className={ghost}>전화</a> : undefined} />
+      <PageHead section="staff" title={p.name} back={{ href: `${base}/staff`, label: "직원·권한" }} sub={<>{where(p)}<br />{p.root ? "모든 권한" : `${PERSON_STATUS_LABEL[p.status]} · ${t.text}`}</>} right={p.phone && !p.root ? <a href={`tel:${p.phone}`} className={ghost}>전화</a> : undefined} />
       {msg && <p className="rounded-xl bg-emerald-50 p-3 text-[14px] text-emerald-800" role="status">{msg}</p>}
       {err && !sheet && <p className="rounded-xl bg-red-50 p-3 text-[14px] text-red-700" role="alert">{err}</p>}
       {next && <NextCard title="다음 할 일" text={next.text} tone={next.tone} action={<button type="button" className={btnBlock} disabled={busy} onClick={next.go}>{next.label}</button>} />}

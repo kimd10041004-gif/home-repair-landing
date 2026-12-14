@@ -154,7 +154,7 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
 
   return (
     <Page>
-      <PageHead
+      <PageHead section="sites"
         back={{ href: "/admin/sites", label: "현장" }}
         eyebrow={<span className="flex items-center gap-1.5"><Chip tone={ST_CHIP[log.status]}>{ST_TEXT[log.status]}</Chip>{log.contractNo ? <Chip>계약 {log.contractNo}</Chip> : null}</span>}
         title={log.title}

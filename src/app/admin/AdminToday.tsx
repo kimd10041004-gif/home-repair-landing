@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { siteTextOn, stages, todos, type TodayData } from "@/lib/todayShared";
 import { CONTRACT_APP } from "./adminLinks";
-import { Chip, Empty, Group, Icon, Notice, Page, PageHead, Row, Skeleton, smallBtn, btnBlock, type Tone } from "./ds";
+import { Chip, Empty, Group, Icon, SECTIONS, Notice, Page, PageHead, Row, Skeleton, smallBtn, btnBlock, type Tone } from "./ds";
 
 const ERR_TEXT: Record<string, string> = { leads: "상담 접수함", sites: "현장 일지", jobs: "업체 일감", partners: "업체 할 일", sales: "영업 연락" };
 const ALL_CAN = { leads: true, addLead: true, sites: true, addSite: true, sched: true, ptn: true, sales: false, addSales: false, contractApp: true, quote: true };
@@ -53,7 +53,7 @@ export default function AdminToday() {
   if (!data)
     return (
       <Page>
-        <PageHead title="오늘" />
+        <PageHead section="today" title="오늘" />
         {error ? <Notice tone="danger">{error}</Notice> : <Skeleton rows={4} />}
       </Page>
     );
@@ -86,7 +86,7 @@ export default function AdminToday() {
 
   return (
     <Page>
-      <PageHead
+      <PageHead section="today"
         eyebrow={dayTitle(data.today)}
         title={total ? <>할 일 <span className={urgentCount ? "text-[#d22030]" : ""}>{total}건</span></> : "급한 일 없어요"}
         sub={total ? (urgentCount ? (urgentCount === total ? "모두 오늘 꼭 봐야 해요" : `그중 ${urgentCount}건은 오늘 꼭 봐야 해요`) : "급한 건 없어요. 위에서부터 처리하면 돼요") : "새 문의·밀린 현장·승인 요청이 모두 비어 있어요"}
@@ -112,7 +112,7 @@ export default function AdminToday() {
 
       {/* 2. 승인 */}
       {(approvals > 0 || (data.myRequests ?? 0) > 0) && (
-        <Group title="승인">
+        <Group title="승인" icon="approvals">
           {approvals > 0 && <Row tone="urgent" strong title={`승인 기다림 ${approvals}건`} sub="지급·상담 지우기 요청을 확인해 주세요" href="/admin/approvals" />}
           {(data.myRequests ?? 0) > 0 && <Row tone="wait" title={`내가 보낸 요청 ${data.myRequests}건`} sub="승인을 기다리고 있어요" href="/admin/approvals" />}
         </Group>
@@ -121,14 +121,15 @@ export default function AdminToday() {
       {/* 3. 현장 흐름: 단계별 건수 */}
       {showFlow && (
         <section aria-labelledby="flow-h" className="grid gap-2">
-          <h2 id="flow-h" className="px-1 text-[15px] font-bold">현장 흐름</h2>
+          <h2 id="flow-h" className="px-1 text-[15px] font-bold">현장 흐름 <span className="text-[13px] font-medium text-[#8b95a1]">상담 3단계 → 현장 3단계</span></h2>
           <ol className="grid grid-cols-3 gap-px overflow-hidden rounded-2xl bg-[#f2f4f6] sm:grid-cols-6">
-            {st.map((x) => {
+            {st.map((x, i) => {
               const hot = Boolean(x.count && (x.key === "new" || x.key === "quoted"));
+              const sec = SECTIONS[i < 3 ? "leads" : "sites"];
               return (
                 <li key={x.key} className="bg-white">
                   <Link href={x.href} className="flex h-full flex-col px-3.5 py-3 active:bg-[#f9fafb]">
-                    <span className="text-[13px] font-semibold text-[#6b7684]">{x.label}</span>
+                    <span className="flex items-center gap-1 text-[13px] font-semibold" style={{ color: sec.color }}><Icon name={sec.icon} size={14} />{x.label}</span>
                     <span className={`mt-1 text-[24px] font-bold leading-none tabular-nums ${hot ? "text-[#d22030]" : x.count ? "text-[#191f28]" : "text-[#c9ced4]"}`}>{x.count}</span>
                     <span className="mt-1 truncate text-[12px] text-[#8b95a1]">{x.hint}</span>
                   </Link>
@@ -143,7 +144,7 @@ export default function AdminToday() {
       {(can.leads || can.sites || can.ptn) && (list.length === 0
         ? <Empty title="지금 할 일이 없어요" text="새 문의, 날짜 지난 현장, 팀장 안 정한 현장이 없어요" />
         : rest.length > 0 && (
-          <Group title="지금 할 일" aside={<span className="tabular-nums text-[#8b95a1]">{rest.length}건 더</span>}>
+          <Group icon="today" title="지금 할 일" aside={<span className="tabular-nums text-[#8b95a1]">{rest.length}건 더</span>}>
             {rest.map((t) => (
               <Row key={t.id} tone={TODO_TONE[t.tone]} title={t.title} sub={t.detail} href={t.action ? undefined : t.href}
                 action={t.action ? <span className="flex items-center gap-2"><Link href={t.href} className={`${smallBtn} bg-[#f2f4f6] text-[#191f28]`}>열기</Link><a href={t.action.href} className={smallBtn}>{t.action.label}</a></span> : undefined} />
@@ -154,9 +155,9 @@ export default function AdminToday() {
       {/* 5. 영업 연락 */}
       {can.sales && (
         due.length === 0
-          ? <Group title="오늘 연락할 곳" aside={<Link href="/admin/sales">영업 전체</Link>}><Row title="오늘 연락할 곳이 없어요" sub={can.addSales ? "새로 연락할 곳을 추가해 보세요" : undefined} /></Group>
+          ? <Group icon="sales" title="오늘 연락할 곳" aside={<Link href="/admin/sales">영업 전체</Link>}><Row title="오늘 연락할 곳이 없어요" sub={can.addSales ? "새로 연락할 곳을 추가해 보세요" : undefined} /></Group>
           : (
-            <Group title="오늘 연락할 곳" aside={<Link href="/admin/sales">영업 전체</Link>}>
+            <Group icon="sales" title="오늘 연락할 곳" aside={<Link href="/admin/sales">영업 전체</Link>}>
               {due.slice(0, 8).map((x) => {
                 const late = daysLate(x.next_at);
                 return <Row key={x.id} tone={late > 0 ? "urgent" : "wait"} title={x.name} href={`/admin/sales/${x.id}`}
@@ -170,12 +171,12 @@ export default function AdminToday() {
       {/* 6. 오늘·내일 현장 */}
       {(can.sites || can.sched) && (
         todaySites.length === 0 && tomorrowSites.length === 0
-          ? <Group title="오늘·내일 현장" aside={can.sched ? <Link href="/admin/schedule">2주 일정</Link> : undefined}><Row title="잡힌 현장이 없어요" sub="오늘과 내일 모두 비어 있어요" /></Group>
+          ? <Group icon="sites" title="오늘·내일 현장" aside={can.sched ? <Link href="/admin/schedule">2주 일정</Link> : undefined}><Row title="잡힌 현장이 없어요" sub="오늘과 내일 모두 비어 있어요" /></Group>
           : [
             { day: data.today, rows: todaySites, label: "오늘" },
             { day: tomorrow, rows: tomorrowSites, label: "내일" },
           ].map(({ day, rows, label }, i) => (
-            <Group key={day} title={<>{label} 현장 <span className="font-medium text-[#8b95a1]">{dayTitle(day)}</span></>} aside={i === 0 && can.sched ? <Link href="/admin/schedule">2주 일정</Link> : undefined}>
+            <Group key={day} icon="sites" title={<>{label} 현장 <span className="font-medium text-[#8b95a1]">{dayTitle(day)}</span></>} aside={i === 0 && can.sched ? <Link href="/admin/schedule">2주 일정</Link> : undefined}>
               {rows.length === 0 ? <Row title={<span className="font-medium text-[#8b95a1]">일정 없음</span>} />
                 : rows.map(({ s, text }) => (
                   <Row key={s.id} title={s.title} sub={text} href={s.schedOnly ? undefined : `/admin/sites/${s.id}`}

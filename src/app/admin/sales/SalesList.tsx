@@ -66,7 +66,7 @@ export default function SalesList({ base = "/admin" }: { base?: string }) {
 
   return (
     <div className="mx-auto grid max-w-2xl gap-4 px-4 py-6 pb-32 text-slate-900">
-      <PageHead title="영업 연락" sub="먼저 연락할 업체·고객사. 연락할 때마다 기록을 남기면 다음 연락일이 정해져요." right={<button type="button" className="h-10 rounded-xl bg-[#23392f] px-4 text-[14px] font-semibold text-white" onClick={() => setAdding(true)}>추가</button>} />
+      <PageHead section="sales" title="영업 연락" sub="먼저 연락할 업체·고객사. 연락할 때마다 기록을 남기면 다음 연락일이 정해져요." right={<button type="button" className="h-10 rounded-xl bg-[#23392f] px-4 text-[14px] font-semibold text-white" onClick={() => setAdding(true)}>추가</button>} />
       <Segmented label="영업 칸" value={tab} onChange={go} items={TABS.map((t) => ({ ...t, count: counts[t.key], quiet: t.key !== "today" }))} />
       <label className="block">
         <span className="sr-only">찾기</span>

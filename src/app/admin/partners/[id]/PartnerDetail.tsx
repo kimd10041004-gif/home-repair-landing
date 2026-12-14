@@ -14,7 +14,7 @@ import {
 import { AccountsPanel, ConnectCard, EditPanel, EvidencePanel, InvitePanel, JobForm, btnBlock, call, date, errMsg, ghost, usePartners, type Job } from "../parts";
 import { MonthSheetBody, monthState } from "../sheets";
 import { Group, NextCard, PageHead, Row, Sheet, wonText, type Tone } from "../ui";
-import { Skeleton, Icon, ContactBar, Page } from "../../ds";
+import { Skeleton, Icon, ContactBar, DetailLayout, Page, Slot } from "../../ds";
 
 type SheetKey = { k: "month"; month: string } | { k: "job"; job: Job } | { k: "join" } | { k: "accounts" } | { k: "settle" } | { k: "edit" } | { k: "evidence" } | { k: "info" } | null;
 
@@ -148,12 +148,15 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
   }
 
   return (
-    <Page>
+    <Page wide>
       <PageHead section="partners"
         back={{ href: `${base}/partners`, label: "업체·소개처" }}
         title={p.name}
         sub={<>{KIND_LABEL[p.kind]} · {STATUS_LABEL[p.status]}{p.test && <span className="text-[#8b95a1]"> · 연습용 업체</span>}</>}
       />
+      <DetailLayout
+        main={<>
+          <Slot n={1}>
       {p.phone && <ContactBar phone={p.phone} name={p.rep ?? undefined} />}
 
       <div className="grid gap-2">
@@ -184,13 +187,20 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
         {signed && <Row title={<span className="text-[#23392f]">다른 달 정산서 만들기</span>} onClick={() => setSheet({ k: "month", month: addMonth(cur, -1) })} />}
       </Group>
 
+          </Slot>
+        </>}
+        side={<>
+          <Slot n={2}>
       <Group title="업체 정보">
         <Row title="정산 조건" rightSub={settleLine(p.settle)} onClick={() => setSheet({ k: "settle" })} />
-        <Row title="가입" rightSub={joinText} tone={signed ? "done" : p.join ? "wait" : "none"} onClick={() => setSheet({ k: "join" })} />
+        <Row title="가입" rightSub={joinText} onClick={() => setSheet({ k: "join" })} />
         {portal && <Row title="담당자 계정" rightSub={activeUsers ? `${activeUsers}명` : "없음"} onClick={() => setSheet({ k: "accounts" })} />}
         <Row title="기본 정보" rightSub={[p.phone, p.aliases.length ? `다른 이름 ${p.aliases.length}` : ""].filter(Boolean).join(" · ") || "이름·연락처·메모"} onClick={() => setSheet({ k: "info" })} />
         <Row title="기록" rightSub="가입 서명·정산서·지급 기록" onClick={() => setSheet({ k: "evidence" })} />
       </Group>
+
+          </Slot>
+        </>} />
 
       <Sheet open={!!sheet} title={title} onClose={close}>{body}</Sheet>
     </Page>

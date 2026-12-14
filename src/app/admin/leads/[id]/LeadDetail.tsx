@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { LEAD_SOURCE_LABEL, LEAD_STAGE_LABEL, LEAD_STATUS_LABEL, leadSubStatus, leadSource, type Lead, type LeadStatus } from "@/lib/leadShared";
 import { manwon } from "@/lib/pricing";
 import { ago, STATUS_CHIP } from "../LeadsInbox";
-import { Chip, ContactBar, Group, Icon, MoreMenu, NextCard, Notice, Page, PageHead, Row, Sheet, btn, btnBlock, ghost, ghostOnWhite, input, label, ask, useNotice, NoticeLine, shortDate } from "../../ds";
+import { Chip, ContactBar, DetailLayout, Group, Slot, Icon, MoreMenu, NextCard, Notice, Page, PageHead, Row, Sheet, btn, btnBlock, ghost, ghostOnWhite, input, label, ask, useNotice, NoticeLine, shortDate } from "../../ds";
 
 const FLOW: LeadStatus[] = ["new", "contacted", "visit", "quoted", "won", "lost"];
 
@@ -143,7 +143,7 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
     : { label: "다시 진행하기", run: () => void save({ status: "contacted" }, "'연락함'으로 바꿨어요.") };
 
   return (
-    <Page>
+    <Page wide>
       <PageHead section="leads"
         back={{ href: "/admin/leads", label: "상담" }}
         eyebrow={<span className="flex items-center gap-1.5"><Chip tone={STATUS_CHIP[lead.status]}>{stageText(lead.status)}</Chip><Chip>{LEAD_SOURCE_LABEL[src]}</Chip></span>}
@@ -157,6 +157,9 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
         ]} />}
       />
 
+      <DetailLayout
+        main={<>
+          <Slot n={1}>
       {lead.piiHidden ? (
         <Notice>손님 연락처는 가려져 있어요. 연락처를 볼 권한이 있는 사람이 연락해 주세요.</Notice>
       ) : digits ? (
@@ -179,15 +182,8 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
         return <NextCard tone={lead.status === "new" || nudge ? "urgent" : "none"} text={text} action={action} />;
       })()}
 
-      <Group title="진행">
-        <Row title="진행 상태" onClick={canEdit ? () => setSheet("status") : undefined} right={<Chip tone={STATUS_CHIP[lead.status]}>{stageText(lead.status)}</Chip>} />
-        <Row title="담당" onClick={canAssign && people && people.length > 0 ? () => setSheet("assign") : undefined}
-          right={<span className={`text-[15px] font-medium ${lead.assignee ? "text-[#191f28]" : "text-[#8b95a1]"}`}>{lead.assignee ? who(lead.assignee) : "담당 없음"}</span>} />
-        {lead.siteId
-          ? <Row title="현장 일지" sub="이 상담으로 만든 현장" href={`/admin/sites/${lead.siteId}`} right={<Chip tone="accent">있음</Chip>} />
-          : <Row title="계약·현장 일지" sub="서명 링크 연결 또는 바로 만들기" onClick={() => setSheet("contract")} right={<Chip>아직</Chip>} />}
-      </Group>
-
+          </Slot>
+          <Slot n={3}>
       {lead.quote && (
         <section className="grid gap-2">
           <h2 className="px-1 text-[15px] font-bold">손님이 계산한 내용</h2>
@@ -225,6 +221,21 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
         </section>
       )}
 
+          </Slot>
+        </>}
+        side={<>
+          <Slot n={2}>
+      <Group title="진행">
+        <Row title="진행 상태" onClick={canEdit ? () => setSheet("status") : undefined} right={<Chip tone={STATUS_CHIP[lead.status]}>{stageText(lead.status)}</Chip>} />
+        <Row title="담당" onClick={canAssign && people && people.length > 0 ? () => setSheet("assign") : undefined}
+          right={<span className={`text-[15px] font-medium ${lead.assignee ? "text-[#191f28]" : "text-[#8b95a1]"}`}>{lead.assignee ? who(lead.assignee) : "담당 없음"}</span>} />
+        {lead.siteId
+          ? <Row title="현장 일지" sub="이 상담으로 만든 현장" href={`/admin/sites/${lead.siteId}`} right={<Chip tone="accent">있음</Chip>} />
+          : <Row title="계약·현장 일지" sub="서명 링크 연결 또는 바로 만들기" onClick={() => setSheet("contract")} right={<Chip>아직</Chip>} />}
+      </Group>
+
+          </Slot>
+          <Slot n={4}>
       <section className="grid gap-2">
         <label className="px-1 text-[15px] font-bold" htmlFor="lead-note">내부 메모 <span className="font-medium text-[#8b95a1]">손님에게 안 보여요</span></label>
         <div className="grid gap-2 rounded-2xl bg-white p-4">
@@ -232,6 +243,9 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
           {note !== lead.note && <button type="button" disabled={busy || !canEdit} onClick={() => save({ note }, "메모를 저장했어요.")} className={btn}>메모 저장</button>}
         </div>
       </section>
+
+          </Slot>
+        </>} />
 
       <Sheet open={sheet === "status"} title="진행 상태 바꾸기" onClose={() => setSheet(null)}>
         <ul className="divide-y divide-[#f2f4f6] overflow-hidden rounded-2xl bg-white">

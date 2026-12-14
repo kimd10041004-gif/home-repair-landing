@@ -7,7 +7,7 @@ import { Empty, Group, NextCard, PageHead, Row, Sheet } from "../../partners/ui"
 import { btnBlock, input, label } from "../../partners/parts";
 import { call, errText, PermMatrix, PersonForm, personTone, SetupLinkView, useNames, useOrg } from "../shared";
 import { LogList } from "../StaffAdmin";
-import { toast, Skeleton, ContactBar, MoreMenu, Page, smallGhost } from "../../ds";
+import { toast, Skeleton, ContactBar, DetailLayout, MoreMenu, Page, Slot } from "../../ds";
 
 type SheetKind = "edit" | "link" | "pause" | "leave" | "handover" | "perms" | "appname" | null;
 type RosterRow = { name: string; role: string; linked: { id: string; name: string } | null };
@@ -90,11 +90,25 @@ export default function StaffPerson({ id, base = "/admin", api = "/api/admin/sta
           p.status === "paused" ? { label: "다시 열기", onClick: () => void act({ action: "status", status: "active" }, "다시 열었어요.") } : null,
           { label: "그만둠 처리", sub: "로그인이 끊기고 다시 열 수 없어요. 한 일 기록은 남아요", danger: true, onClick: () => setSheet("leave") },
         ]} /> : undefined} />
+      <DetailLayout
+        main={<>
+          <Slot n={1}>
       {p.phone && !p.root && <ContactBar phone={p.phone} />}
       {msg && <p className="rounded-xl bg-[#e5f6ec] p-3 text-[14px] text-[#0e7a3e]" role="status">{msg}</p>}
       {err && !sheet && <p className="rounded-xl bg-[#ffeeee] p-3 text-[14px] text-[#d22030]" role="alert">{err}</p>}
       {next && <NextCard title="다음 할 일" text={next.text} tone={next.tone} action={<button type="button" className={btnBlock} disabled={busy} onClick={next.go}>{next.label}</button>} />}
 
+          </Slot>
+          <Slot n={3}>
+      <div className="grid gap-1.5">
+        <h2 className="px-1 text-[13px] font-semibold text-[#6b7684]">{isMe ? "내 기록" : "이 사람 기록"}</h2>
+        <LogList d={d} api={api} person={p.id} />
+      </div>
+
+          </Slot>
+        </>}
+        side={<>
+          <Slot n={2}>
       {!p.root && (
         <Group title="계정">
           <Row title="로그인 아이디" right={<span className="text-[15px] font-semibold">{p.login}</span>} />
@@ -104,17 +118,15 @@ export default function StaffPerson({ id, base = "/admin", api = "/api/admin/sta
           {app.short !== "못 들어감" && roster && (() => {
             const mine = roster.find((r) => r.linked?.id === p.id);
             return <Row title="계약서 앱 팀장 이름" sub={mine ? "이 이름이 들어간 현장이 이 사람 것으로 보여요" : `연결 안 됨 · 지금은 직원 이름(${p.name})과 같은 현장만 보여요`}
-              right={mine ? <span className="text-[15px] font-semibold text-[#191f28]">{mine.name}</span> : <span className={`${smallGhost} pointer-events-none`}>연결하기</span>}
+              right={mine ? <span className="text-[15px] font-semibold text-[#191f28]">{mine.name}</span> : <span className="text-[14px] font-semibold text-[#a35c00]">연결 안 됨</span>}
               onClick={!isMe && p.status !== "left" ? () => setSheet("appname") : undefined} />;
           })()}
           {p.status !== "left" && !isMe && <Row title={p.hasPass ? "비밀번호 다시 정하기 링크" : "비밀번호 정하기 링크"} sub={p.hasPass ? "잊어버렸을 때. 만들면 지금 로그인은 끊겨요" : "처음 로그인 전에 비밀번호를 정해요"} onClick={() => { setLink(null); setSheet("link"); }} />}
         </Group>
       )}
 
-      <div className="grid gap-1.5">
-        <h2 className="px-1 text-[13px] font-semibold text-[#6b7684]">{isMe ? "내 기록" : "이 사람 기록"}</h2>
-        <LogList d={d} api={api} person={p.id} />
-      </div>
+          </Slot>
+        </>} />
 
       <Sheet open={sheet === "edit"} title="소속·역할 바꾸기" onClose={() => setSheet(null)}>
         {sheet === "edit" && <PersonForm d={d} submitLabel="저장" draft={{ id: p.id, name: p.name, login: p.login ?? "", phone: p.phone, company: m?.company ?? "", branch: m?.branch ?? "", team: m?.team ?? "", role: m?.role ?? "" }} onSaved={async () => { await load(); setSheet(null); toast("저장했어요. 역할이 바뀌었으면 다시 로그인해야 해요."); }} />}
@@ -179,5 +191,5 @@ export default function StaffPerson({ id, base = "/admin", api = "/api/admin/sta
 
 function Wrap({ children, base }: { children: React.ReactNode; base: string }) {
   void base;
-  return <Page>{children}</Page>;
+  return <Page wide>{children}</Page>;
 }

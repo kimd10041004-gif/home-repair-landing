@@ -147,6 +147,22 @@ export function ListLayout({ side, children }: { side: React.ReactNode; children
   );
 }
 
+/** 상세 화면 PC 배치: 왼쪽(할 일·소식·내용) / 오른쪽(정보·기록, 붙어 있음).
+ *  휴대폰은 한 줄이고, 순서는 각 칸의 Slot n(1부터)대로 지금과 같게 둔다. */
+export function DetailLayout({ main, side }: { main: React.ReactNode; side: React.ReactNode }) {
+  return (
+    <div className="contents lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-8">
+      <div className="contents lg:grid lg:min-w-0 lg:gap-6">{main}</div>
+      <div className="contents lg:sticky lg:top-[72px] lg:grid lg:min-w-0 lg:gap-6">{side}</div>
+    </div>
+  );
+}
+const SLOT_ORDER = ["order-1", "order-2", "order-3", "order-4", "order-5", "order-6", "order-7", "order-8", "order-9", "order-10", "order-11", "order-12"];
+/** DetailLayout 안의 한 덩어리. n = 휴대폰에서의 순서 */
+export function Slot({ n, children }: { n: number; children: React.ReactNode }) {
+  return <div className={`${SLOT_ORDER[Math.min(Math.max(n, 1), 12) - 1]} grid min-w-0 gap-6 empty:hidden lg:order-none`}>{children}</div>;
+}
+
 /** 화면 머리: (뒤로) · 구역 표시 · 큰 제목 · 회색 한 줄 · 오른쪽 작은 버튼.
  *  버튼 강조색은 진녹 하나. 어느 메뉴인지는 구역 색·아이콘으로: 목록 화면은 큰 제목 옆 아이콘 타일, 상세 화면은 '‹ 구역' 색 칩. */
 export function PageHead({ title, sub, back, right, eyebrow, section, badge }: { title: React.ReactNode; sub?: React.ReactNode; back?: { href: string; label: string }; right?: React.ReactNode; eyebrow?: React.ReactNode; section?: SectionKey; badge?: boolean }) {

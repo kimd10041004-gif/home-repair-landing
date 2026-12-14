@@ -7,7 +7,7 @@ import { CHANNEL_LABEL, RESULT_LABEL, SALES_KIND_LABEL, SALES_STATUS_LABEL, type
 import { Empty, Group, NextCard, PageHead, Row, Sheet } from "../../partners/ui";
 import { btnBlock, ghost, input, label } from "../../partners/parts";
 import { call, errText } from "../../staff/shared";
-import { ask, toast, Skeleton, ContactBar, MoreMenu, Page, shortDate, whenText } from "../../ds";
+import { ask, toast, Skeleton, ContactBar, DetailLayout, MoreMenu, Page, Slot, shortDate, whenText } from "../../ds";
 import { dueText, SalesForm, seoulToday } from "../SalesList";
 
 const addDays = (ymd: string, n: number) => {
@@ -85,6 +85,9 @@ export default function SalesDetail({ id, base = "/admin" }: { id: string; base?
         ]} /> : undefined} />
       {msg && <p className="rounded-xl bg-[#ffeeee] p-3 text-[14px] text-[#b0182a]" role="alert">{msg}</p>}
 
+      <DetailLayout
+        main={<>
+          <Slot n={1}>
       {canCall && <ContactBar phone={t.phone} name={t.contact_name || undefined} />}
 
       {t.dnc ? (
@@ -97,6 +100,19 @@ export default function SalesDetail({ id, base = "/admin" }: { id: string; base?
           action={t.canEdit ? <button type="button" className={canCall ? `${ghost} w-full` : btnBlock} onClick={() => setSheet("touch")}>연락 결과 남기기</button> : undefined} />
       )}
 
+          </Slot>
+          <Slot n={3}>
+      <Group title={`연락 기록 ${log.length}번`}>
+        {log.length ? log.map((x) => (
+          <Row key={x.id} title={`${CHANNEL_LABEL[x.channel]} · ${RESULT_LABEL[x.result]}`} sub={[x.memo, x.next_at ? `다음 연락 ${shortDate(x.next_at)}` : ""].filter(Boolean).join(" · ") || undefined}
+            right={<span className="text-[13px] font-normal text-[#6b7684]">{when(x.at)}</span>} rightSub={x.by ?? ""} tone={x.result === "refused" ? "urgent" : x.result === "interested" || x.result === "meeting" || x.result === "won" ? "done" : undefined} />
+        )) : <li><Empty title="아직 기록이 없어요" text="연락할 때마다 남기면, 누가 언제 무엇을 이야기했는지 이어서 볼 수 있어요." /></li>}
+      </Group>
+
+          </Slot>
+        </>}
+        side={<>
+          <Slot n={2}>
       <Group title="정보" footer={t.canEdit ? "줄을 누르면 고칠 수 있어요." : undefined}>
         {(() => { const edit = t.canEdit ? () => setSheet("edit") : undefined; return (<>
         <Row title="상대 담당자" sub={t.piiHidden ? "연락처 권한이 없어 가려져 있어요" : undefined} right={t.contact_name || "없음"} onClick={edit} />
@@ -107,12 +123,8 @@ export default function SalesDetail({ id, base = "/admin" }: { id: string; base?
         </>); })()}
       </Group>
 
-      <Group title={`연락 기록 ${log.length}번`}>
-        {log.length ? log.map((x) => (
-          <Row key={x.id} title={`${CHANNEL_LABEL[x.channel]} · ${RESULT_LABEL[x.result]}`} sub={[x.memo, x.next_at ? `다음 연락 ${shortDate(x.next_at)}` : ""].filter(Boolean).join(" · ") || undefined}
-            right={<span className="text-[13px] font-normal text-[#6b7684]">{when(x.at)}</span>} rightSub={x.by ?? ""} tone={x.result === "refused" ? "urgent" : x.result === "interested" || x.result === "meeting" || x.result === "won" ? "done" : undefined} />
-        )) : <li><Empty title="아직 기록이 없어요" text="연락할 때마다 남기면, 누가 언제 무엇을 이야기했는지 이어서 볼 수 있어요." /></li>}
-      </Group>
+          </Slot>
+        </>} />
 
       <Sheet open={sheet === "touch"} title="연락 결과 남기기" onClose={() => setSheet(null)}>
         {sheet === "touch" && <TouchForm id={id} onSaved={async () => { setSheet(null); toast("기록했어요."); await load(); }} />}
@@ -185,5 +197,5 @@ function TouchForm({ id, onSaved }: { id: string; onSaved: () => void }) {
 }
 
 function Wrap({ children }: { children: React.ReactNode }) {
-  return <Page>{children}</Page>;
+  return <Page wide>{children}</Page>;
 }

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { FieldLog } from "@/lib/fieldLog";
 import EntryComposer, { KINDS, type NewEntry } from "@/components/fieldlog/EntryComposer";
 import { SITE_STAGE, siteRange } from "../SitesList";
-import { Chip, crewText, Group, Icon, MoreMenu, NextCard, Notice, Page, PageHead, Row, Sheet, btn, btnBlock, ghost, ghostOnWhite, input as dsInput, label as dsLabel, textarea, type ChipTone, ask, useNotice, NoticeLine, whenText } from "../../ds";
+import { Chip, crewText, DetailLayout, Group, Slot, Icon, MoreMenu, NextCard, Notice, Page, PageHead, Row, Sheet, btn, btnBlock, ghost, ghostOnWhite, input as dsInput, label as dsLabel, textarea, type ChipTone, ask, useNotice, NoticeLine, whenText } from "../../ds";
 
 const ST_TEXT = SITE_STAGE;
 const ST_CHIP: Record<string, ChipTone> = { scheduled: "warn", working: "accent", done: "neutral" };
@@ -162,7 +162,7 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
     <Notice>공사 완료된 현장이에요. 소식을 더 올리려면 현장 정보에서 상태를 &lsquo;공사 중&rsquo;으로 바꿔요.</Notice>
   );
   return (
-    <Page>
+    <Page wide>
       <PageHead section="sites"
         back={{ href: "/admin/sites", label: "현장" }}
         eyebrow={<span className="flex items-center gap-1.5"><Chip tone={ST_CHIP[log.status]}>{ST_TEXT[log.status]}</Chip>{log.contractNo ? <Chip>계약 {log.contractNo}</Chip> : null}</span>}
@@ -176,28 +176,16 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
         ]} />}
       />
 
+      <DetailLayout
+        main={<>
+          <Slot n={1}>
       {late && canEdit && (
         <NextCard tone="urgent" title="먼저 하세요" text={`완료 예정 ${md(log.endDate)}이 지났어요. 공사가 끝났으면 완료 처리해 주세요.`}
           action={<button type="button" onClick={() => void complete()} disabled={busy} className={btn}>완료 처리하기</button>} />
       )}
 
-      {/* 한눈에: 진행률 + 링크 보내기 */}
-      <div className="grid gap-4 rounded-2xl bg-white p-5">
-        <div>
-          <div className="flex items-baseline justify-between">
-            <p className="text-[15px] font-semibold text-[#4e5968]">공정 {doneN}/{ck.length}</p>
-            <p className="text-[24px] font-bold tabular-nums">{pct}%</p>
-          </div>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#f2f4f6]"><div className="h-2 rounded-full bg-[#23392f]" style={{ width: `${pct}%` }} /></div>
-          <p className="mt-2 text-[14px] text-[#6b7684]">{log.crewName ? crewText(log.crewName) : <b className="font-semibold text-[#d22030]">팀장 미정</b>}{log.status !== "done" && log.endDate ? ` · 완료 예정 ${md(log.endDate)}` : ""}</p>
-        </div>
-        <div className={`grid gap-2 ${leaderView ? "" : "grid-cols-2"}`}>
-          <button type="button" onClick={shareCustomer} className={ghost}><Icon name="user" size={18} />고객님께 링크</button>
-          {!leaderView && <button type="button" onClick={shareCrew} className={ghost}><Icon name="sites" size={18} />팀장에게 링크</button>}
-        </div>
-        {!leaderView && <p className="-mt-2 text-[12px] leading-5 text-[#8b95a1]">팀장용 링크로는 이 현장에 소식·사진만 올릴 수 있고, 금액·다른 현장·관리자 화면은 못 봐요.</p>}
-      </div>
-
+          </Slot>
+          <Slot n={3}>
       <NoticeLine n={note.notice} />
       {lastPosted && (
         <div className="flex items-center gap-3 rounded-2xl bg-[#eaf1ec] p-4">
@@ -207,23 +195,16 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
         </div>
       )}
 
+          </Slot>
+          <Slot n={4}>
       {leaderView && composer}
 
-      <Group title="공정 체크리스트" aside={<span className="text-[13px] font-medium text-[#8b95a1]">누르면 고객님 화면에도 바로 반영</span>}>
-        {ck.map((c) => (
-          <li key={c.id}>
-            <button type="button" disabled={busy} aria-pressed={c.done} onClick={() => void toggle(c.id, !c.done)} className="flex min-h-[56px] w-full items-center gap-3 px-4 py-3 text-left active:bg-[#f9fafb]">
-              <span aria-hidden className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${c.done ? "bg-[#23392f] text-white" : "ring-2 ring-inset ring-[#d1d6db]"}`}>{c.done ? <Icon name="check" size={15} /> : null}</span>
-              <span className={`flex-1 text-[16px] ${c.done ? "text-[#8b95a1] line-through decoration-[#c9ced4]" : "font-medium"}`}>{c.label}</span>
-              {c.done && c.doneAt && <span className="text-[12px] text-[#8b95a1]">{fmt(c.doneAt)}{c.by === "crew" ? " · 팀장" : ""}</span>}
-            </button>
-          </li>
-        ))}
-        {ck.length === 0 && <Row title={<span className="font-medium text-[#8b95a1]">체크 항목이 없어요</span>} sub="현장 정보 고치기에서 넣을 수 있어요" />}
-      </Group>
-
+          </Slot>
+          <Slot n={6}>
       {!leaderView && composer}
 
+          </Slot>
+          <Slot n={7}>
       <section className="grid gap-2">
         <div className="flex items-center justify-between px-1">
           <h2 className="text-[15px] font-bold">올라간 소식 <span className="font-medium text-[#8b95a1]">{log.entries.length}</span></h2>
@@ -252,6 +233,44 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
         )}
       </section>
 
+          </Slot>
+        </>}
+        side={<>
+          <Slot n={2}>
+      {/* 한눈에: 진행률 + 링크 보내기 */}
+      <div className="grid gap-4 rounded-2xl bg-white p-5">
+        <div>
+          <div className="flex items-baseline justify-between">
+            <p className="text-[15px] font-semibold text-[#4e5968]">공정 {doneN}/{ck.length}</p>
+            <p className="text-[24px] font-bold tabular-nums">{pct}%</p>
+          </div>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#f2f4f6]"><div className="h-2 rounded-full bg-[#23392f]" style={{ width: `${pct}%` }} /></div>
+          <p className="mt-2 text-[14px] text-[#6b7684]">{log.crewName ? crewText(log.crewName) : <b className="font-semibold text-[#d22030]">팀장 미정</b>}{log.status !== "done" && log.endDate ? ` · 완료 예정 ${md(log.endDate)}` : ""}</p>
+        </div>
+        <div className={`grid gap-2 ${leaderView ? "" : "grid-cols-2"}`}>
+          <button type="button" onClick={shareCustomer} className={ghost}><Icon name="user" size={18} />고객님께 링크</button>
+          {!leaderView && <button type="button" onClick={shareCrew} className={ghost}><Icon name="sites" size={18} />팀장에게 링크</button>}
+        </div>
+        {!leaderView && <p className="-mt-2 text-[12px] leading-5 text-[#8b95a1]">팀장용 링크로는 이 현장에 소식·사진만 올릴 수 있고, 금액·다른 현장·관리자 화면은 못 봐요.</p>}
+      </div>
+
+          </Slot>
+          <Slot n={5}>
+      <Group title="공정 체크리스트" aside={<span className="text-[13px] font-medium text-[#8b95a1]">누르면 고객님 화면에도 바로 반영</span>}>
+        {ck.map((c) => (
+          <li key={c.id}>
+            <button type="button" disabled={busy} aria-pressed={c.done} onClick={() => void toggle(c.id, !c.done)} className="flex min-h-[56px] w-full items-center gap-3 px-4 py-3 text-left active:bg-[#f9fafb]">
+              <span aria-hidden className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${c.done ? "bg-[#23392f] text-white" : "ring-2 ring-inset ring-[#d1d6db]"}`}>{c.done ? <Icon name="check" size={15} /> : null}</span>
+              <span className={`flex-1 text-[16px] ${c.done ? "text-[#8b95a1] line-through decoration-[#c9ced4]" : "font-medium"}`}>{c.label}</span>
+              {c.done && c.doneAt && <span className="text-[12px] text-[#8b95a1]">{fmt(c.doneAt)}{c.by === "crew" ? " · 팀장" : ""}</span>}
+            </button>
+          </li>
+        ))}
+        {ck.length === 0 && <Row title={<span className="font-medium text-[#8b95a1]">체크 항목이 없어요</span>} sub="현장 정보 고치기에서 넣을 수 있어요" />}
+      </Group>
+
+          </Slot>
+          <Slot n={8}>
       <Group title="현장 정보" footer={canEdit ? "줄을 누르면 고칠 수 있어요." : undefined}>
         <Row title="고객님 호칭" right={<span className="text-[15px] font-medium text-[#4e5968]">{log.customer || "없음"}</span>} onClick={canEdit ? () => setInfoOpen(true) : undefined} />
         <Row title="담당 팀장" right={log.crewName ? <span className="text-[15px] font-medium text-[#4e5968]">{log.crewName}</span> : <Chip tone="danger">팀장 미정</Chip>} onClick={canEdit && !leaderView ? () => setInfoOpen(true) : undefined} />
@@ -260,6 +279,9 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
         {log.scope ? <Row title="작업 범위" sub={log.scope} /> : null}
       </Group>
       {log.status !== "done" && canEdit && !late && <button type="button" onClick={() => void complete()} disabled={busy} className={`${ghostOnWhite} w-full`}>공사 완료 처리 (완료 확인서 열기)</button>}
+
+          </Slot>
+        </>} />
 
       <Sheet open={infoOpen} title="현장 정보 고치기" onClose={() => setInfoOpen(false)}>
         <label className={field} htmlFor="f-title">현장 이름 (고객님께 보여요)

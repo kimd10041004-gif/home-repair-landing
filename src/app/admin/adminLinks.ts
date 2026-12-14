@@ -83,7 +83,9 @@ export function activeTab(path: string): string {
 export function menuEntries(tabs: string[], groups: MoreGroup[]): { label: string; desc?: string; href: string; external?: boolean; icon?: string; section?: string }[] {
   const out: { label: string; desc?: string; href: string; external?: boolean; icon?: string; section?: string }[] = [];
   const seen = new Set<string>();
-  for (const t of MAIN_TABS) if (tabs.includes(t.href) && t.href !== "/admin/more") { out.push({ label: t.label, href: t.href, desc: TAB_DESC[t.href] }); seen.add(t.href); }
+  // 찾기 메뉴 순서는 '전체'와 같게: 오늘 · 상담 · 영업 · 현장 · 일정
+  const order = ["/admin", "/admin/leads", "/admin/sales", "/admin/sites", "/admin/schedule"];
+  for (const t of [...MAIN_TABS].sort((a, b) => order.indexOf(a.href) - order.indexOf(b.href))) if (tabs.includes(t.href) && t.href !== "/admin/more") { out.push({ label: t.label, href: t.href, desc: TAB_DESC[t.href] }); seen.add(t.href); }
   for (const g of groups) for (const l of g.links) {
     const k = `${l.href}|${l.label}`;
     if (!l.external && seen.has(l.href)) continue;

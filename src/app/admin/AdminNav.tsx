@@ -30,9 +30,17 @@ export default function AdminNav({ path: pathProp, tabs, staffName, menus }: { p
   const here = SECTIONS[sectionOf(path)];
   // 위 막대는 PC에서 늘 같은 폭(목록↔상세로 옮겨도 메뉴가 움직이지 않게). 목록 본문이 이 폭을 두 칸으로 쓴다
   const wide = true;
+  const menuList: MenuEntry[] = menus ?? shown.map((t) => ({ label: t.label, href: t.href }));
+  // 큰 PC 화면(1024px 이상)에서는 '전체' 안의 자주 쓰는 곳도 위 메뉴에 바로(권한 있는 것만). 휴대폰 아래 탭은 그대로
+  const p0 = path.replace(/^\/admin-demo/, "/admin");
+  const extra = ([
+    { href: "/admin/sales", label: "영업", icon: "sales", section: "sales" },
+    { href: "/admin/partners", label: "업체", icon: "partners", section: "partners" },
+    { href: "/admin/approvals", label: "승인", icon: "approvals", section: "approvals" },
+  ] as const).filter((x) => !shown.some((t) => t.href === x.href) && menuList.some((m) => m.href === x.href));
+  const extraOn = extra.find((x) => p0 === x.href || p0.startsWith(`${x.href}/`))?.href;
   // PC 메뉴에 이미 있는 구역이면(그 메뉴가 하얗게 켜짐) 구역 칩은 휴대폰에서만
   const inNav = shown.some((t) => TAB_SECTION[t.href] === sectionOf(path));
-  const menuList: MenuEntry[] = menus ?? shown.map((t) => ({ label: t.label, href: t.href }));
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-[#e5e8eb]/70 bg-[#f2f4f6]/90 backdrop-blur-md">
@@ -42,13 +50,16 @@ export default function AdminNav({ path: pathProp, tabs, staffName, menus }: { p
           </Link>
           {/* 목록 화면에서 큰 제목이 위로 지나가면 구역 이름. 상세 화면은 '‹ 뒤로'가 있어 비워 둔다 */}
           {/* 지금 있는 메뉴: 그 구역 색 칩(아이콘 + 이름). 늘 보인다 */}
-          <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full py-1 pl-2 pr-2.5 text-[14px] font-bold ${inNav ? "md:hidden" : ""}`} style={{ background: here.tint, color: here.color }}>
+          <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full py-1 pl-2 pr-2.5 text-[14px] font-bold ${inNav ? "md:hidden" : extraOn ? "lg:hidden" : ""}`} style={{ background: here.tint, color: here.color }}>
             <Icon name={here.icon} size={16} /><span className="truncate">{here.label}</span>
           </span>
           <span className="hidden truncate rounded-md bg-white px-2 py-0.5 text-[12px] font-semibold text-[#4e5968] ring-1 ring-[#e5e8eb] min-[400px]:inline">{staffName ?? "사장님"}</span>
           <nav aria-label="관리자 메뉴" className="ml-auto hidden gap-1 md:flex">
-            {shown.map((t) => (
-              <Link key={t.href} href={t.href} aria-current={on === t.href ? "page" : undefined} className={`flex min-h-11 items-center gap-1.5 rounded-lg px-3.5 text-sm font-semibold ${on === t.href ? "bg-white text-[#191f28] shadow-[0_1px_2px_rgba(0,0,0,0.06)]" : "text-[#4e5968] hover:bg-white/60"}`}><span style={{ color: SECTIONS[TAB_SECTION[t.href] ?? "more"].color }}><Icon name={t.icon as IconName} size={17} /></span>{t.label}</Link>
+            {[...shown.filter((t) => t.href !== "/admin/more").map((t) => ({ href: t.href as string, label: t.label as string, icon: t.icon as IconName, color: SECTIONS[TAB_SECTION[t.href] ?? "more"].color, active: !extraOn && on === t.href, pcOnly: false })),
+              ...extra.map((x) => ({ href: x.href as string, label: x.label as string, icon: x.icon as IconName, color: SECTIONS[x.section].color, active: extraOn === x.href, pcOnly: true })),
+              ...shown.filter((t) => t.href === "/admin/more").map((t) => ({ href: t.href as string, label: t.label as string, icon: t.icon as IconName, color: SECTIONS.more.color, active: !extraOn && on === t.href, pcOnly: false })),
+            ].map((t) => (
+              <Link key={t.href} href={t.href} aria-current={t.active ? "page" : undefined} className={`${t.pcOnly ? "hidden lg:flex" : "flex"} min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold ${t.active ? "bg-white text-[#191f28] shadow-[0_1px_2px_rgba(0,0,0,0.06)]" : "text-[#4e5968] hover:bg-white/60"}`}><span style={{ color: t.color }}><Icon name={t.icon} size={17} /></span>{t.label}</Link>
             ))}
           </nav>
           <button type="button" onClick={() => setSearching(true)} aria-label="찾기: 메뉴·손님·현장·업체" className="ml-auto inline-flex h-11 items-center gap-1.5 rounded-full bg-white px-3.5 text-[14px] font-semibold text-[#4e5968] shadow-[0_1px_2px_rgba(0,0,0,0.06)] md:ml-2">

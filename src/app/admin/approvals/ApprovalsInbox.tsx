@@ -87,6 +87,8 @@ export default function ApprovalsInbox({ base = "/admin" }: { base?: string }) {
             <Group>
               <Row title="내용" sub={open.title} />
               {open.amount != null && <Row title="금액" right={won(open.amount)} />}
+              {/* 지급·정산 조건: 어느 업체 일인지 바로 열어서 확인(받는 곳·정산서 확인) */}
+              {(open.kind === "pay" || open.kind === "ptn.terms") && open.target && <Row title="업체·정산 확인" sub={open.kind === "pay" && open.target.includes(":") ? `${open.target.split(":")[1].replace("-", "년 ")}월 정산서` : "업체 화면에서 정산 조건 보기"} href={`${base}/partners/${open.target.split(":")[0]}${open.kind === "pay" ? "#settle-month" : ""}`} />}
               <Row title="요청한 사람" right={open.requester ?? "직원"} rightSub={when(open.requestedAt)} />
               {open.note && <Row title="요청 메모" sub={open.note} />}
               {open.status !== "pending" && <Row title="상태" right={APPROVAL_STATUS_LABEL[open.status]} rightSub={open.decider ? `${open.decider} · ${when(open.decidedAt)}` : undefined} />}

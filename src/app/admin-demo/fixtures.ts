@@ -168,7 +168,7 @@ export function demoSalesLog(): SalesTouch[] {
 }
 export function demoApprovals(): Approval[] {
   return [
-    { id: 2, company: "dada", kind: "pay", target: "pExample01:2026-11", title: "예시업체 11월 지급 150,000원", amount: 150000, payload: {}, note: "11월분 정산서 확인 끝", status: "pending", requestedAt: at(40), requestedBy: "pDemoKim01", requester: "김예시", decidedAt: null, decider: null, decisionNote: "", doneAt: null, canDecide: true, mine: false },
+    { id: 2, company: "dada", kind: "pay", target: "pDemoJob01:2026-11", title: "예시 일감업체 가 11월 지급 65,000원", amount: 65000, payload: {}, note: "11월분 정산서 확인 끝", status: "pending", requestedAt: at(40), requestedBy: "pDemoKim01", requester: "김예시", decidedAt: null, decider: null, decisionNote: "", doneAt: null, canDecide: true, mine: false },
     { id: 1, company: "dada", kind: "lead.delete", target: "LDemo9", title: "상담 지우기 · 예시구 예시동", amount: null, payload: {}, note: "중복 문의", status: "done", requestedAt: at(3000), requestedBy: "pDemoPark1", requester: "박예시", decidedAt: at(2900), decider: "사장님", decisionNote: "", doneAt: at(2900), canDecide: false, mine: false },
   ];
 }

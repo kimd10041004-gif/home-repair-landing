@@ -1,0 +1,337 @@
+"use client";
+
+// 다다 관리 디자인 규칙(모든 관리 화면이 이것만 쓴다). 2026-12 정리.
+//
+// 참고한 것: 토스(한 화면에 결론 하나·큰 숫자·회색 바탕 위 흰 카드), 당근 비즈·현장 앱(목록 한 줄에 상태칩 하나·전화 버튼 바로),
+// 아이폰 설정(묶은 흰 카드 목록·아래에서 올라오는 시트).
+//
+// 1. 첫 2초: 화면 위에 '지금 상태 한 줄'(큰 글자) → 그 아래 할 일. 설명 문장은 회색 한 줄까지만.
+// 2. 큰 버튼은 화면마다 하나(진녹). 나머지는 회색 버튼, 드문 일·지우기는 '⋯ 더 하기' 시트로.
+// 3. 목록: 흰 카드 안 줄 목록, 한 줄 56px 이상, 왼쪽 굵은 제목 + 회색 한 줄, 오른쪽에 상태칩 또는 숫자 하나.
+// 4. 색: 바탕 회색 #f2f4f6, 카드 흰색, 강조 진녹 #23392f 하나. 빨강·주황·초록·파랑은 상태칩과 점에만.
+// 5. 글자: 큰 제목 26, 카드 제목 17, 본문 15, 보조 13, 칩 12. 굵기는 제목 700, 본문 500.
+// 6. 간격: 화면 옆 16, 묶음 사이 24, 카드 안 16, 모서리 카드 16·버튼 12·칩 8. 그림자 없음(시트만).
+// 7. 입력은 화면에 펼치지 않고 시트에서. 시트는 위에 제목·닫기, 아래 큰 버튼 하나.
+
+import { useEffect, useId, useRef, useState } from "react";
+import Link from "next/link";
+
+// ── 색·글자 ────────────────────────────────────────────────────────────────
+export const C = {
+  bg: "#f2f4f6", line: "#e5e8eb", text: "#191f28", text2: "#4e5968", text3: "#8b95a1", accent: "#23392f", accentSoft: "#eaf1ec",
+} as const;
+
+export type Tone = "urgent" | "wait" | "done" | "none";
+export type ChipTone = "neutral" | "accent" | "info" | "warn" | "danger" | "success";
+const DOT: Record<Tone, string> = { urgent: "bg-[#f04452]", wait: "bg-[#ffb31a]", done: "bg-[#12a150]", none: "bg-[#c9ced4]" };
+const CHIP: Record<ChipTone, string> = {
+  neutral: "bg-[#f2f4f6] text-[#4e5968]",
+  accent: "bg-[#eaf1ec] text-[#23392f]",
+  info: "bg-[#e8f3ff] text-[#1b64da]",
+  warn: "bg-[#fff4e0] text-[#a35c00]",
+  danger: "bg-[#ffeeee] text-[#d22030]",
+  success: "bg-[#e5f6ec] text-[#0e7a3e]",
+};
+export const toneOfChip: Record<Tone, ChipTone> = { urgent: "danger", wait: "warn", done: "success", none: "neutral" };
+
+// ── 버튼·입력(클래스) ───────────────────────────────────────────────────────
+export const btn = "inline-flex h-12 items-center justify-center gap-1.5 rounded-xl bg-[#23392f] px-5 text-[15px] font-semibold text-white active:opacity-80 disabled:opacity-40";
+export const btnBlock = `${btn} w-full h-[52px] text-[16px]`;
+export const ghost = "inline-flex h-12 items-center justify-center gap-1.5 rounded-xl bg-[#f2f4f6] px-4 text-[15px] font-semibold text-[#191f28] active:bg-[#e5e8eb] disabled:opacity-40";
+export const ghostOnWhite = "inline-flex h-12 items-center justify-center gap-1.5 rounded-xl bg-white px-4 text-[15px] font-semibold text-[#191f28] ring-1 ring-[#e5e8eb] active:bg-[#f2f4f6] disabled:opacity-40";
+export const smallBtn = "inline-flex h-9 items-center justify-center gap-1 rounded-lg bg-[#23392f] px-3.5 text-[14px] font-semibold text-white active:opacity-80 disabled:opacity-40";
+export const smallGhost = "inline-flex h-9 items-center justify-center gap-1 rounded-lg bg-white px-3 text-[14px] font-semibold text-[#191f28] ring-1 ring-[#e5e8eb] active:bg-[#f2f4f6] disabled:opacity-40";
+export const dangerText = "inline-flex h-12 items-center justify-center rounded-xl px-4 text-[15px] font-semibold text-[#d22030] active:bg-[#ffeeee]";
+export const input = "mt-1.5 block h-12 w-full rounded-xl border border-[#e5e8eb] bg-white px-3.5 text-base text-[#191f28] outline-none placeholder:text-[#b0b8c1] focus:border-[#23392f] disabled:bg-[#f9fafb]";
+export const textarea = "mt-1.5 block w-full rounded-xl border border-[#e5e8eb] bg-white p-3.5 text-base text-[#191f28] outline-none placeholder:text-[#b0b8c1] focus:border-[#23392f]";
+export const label = "block text-[13px] font-medium text-[#4e5968]";
+
+// ── 아이콘(선 24px) ────────────────────────────────────────────────────────
+export type IconName = "phone" | "sms" | "copy" | "plus" | "search" | "refresh" | "more" | "chev" | "check" | "clock" | "user" | "pin" | "alert" | "back" | "doc" | "lock" | "bell";
+export function Icon({ name, size = 20, className = "" }: { name: IconName; size?: number; className?: string }) {
+  const p = { fill: "none", stroke: "currentColor", strokeWidth: 1.9, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" className={className}>
+      {name === "phone" && <path d="M5 4.5h3l1.5 4-2 1.3a11 11 0 0 0 5.7 5.7l1.3-2 4 1.5v3a2 2 0 0 1-2 2A15.5 15.5 0 0 1 3 6.5a2 2 0 0 1 2-2z" {...p} />}
+      {name === "sms" && <><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 3.5V17A2.5 2.5 0 0 1 4 14.5z" {...p} /></>}
+      {name === "copy" && <><rect x="8" y="8" width="12" height="12" rx="2.5" {...p} /><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8" {...p} /></>}
+      {name === "plus" && <path d="M12 5v14M5 12h14" {...p} />}
+      {name === "search" && <><circle cx="11" cy="11" r="6.5" {...p} /><path d="m16 16 4 4" {...p} /></>}
+      {name === "refresh" && <><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" {...p} /><path d="M19.5 4.5v4h-4" {...p} /></>}
+      {name === "more" && <><circle cx="6" cy="12" r="1.3" {...p} /><circle cx="12" cy="12" r="1.3" {...p} /><circle cx="18" cy="12" r="1.3" {...p} /></>}
+      {name === "chev" && <path d="m9.5 6 6 6-6 6" {...p} />}
+      {name === "back" && <path d="m14.5 6-6 6 6 6" {...p} />}
+      {name === "check" && <path d="m5 12.5 4.5 4.5L19 7.5" {...p} />}
+      {name === "clock" && <><circle cx="12" cy="12" r="8" {...p} /><path d="M12 7.5V12l3 2" {...p} /></>}
+      {name === "user" && <><circle cx="12" cy="8.5" r="3.5" {...p} /><path d="M5 19.5a7 7 0 0 1 14 0" {...p} /></>}
+      {name === "pin" && <><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" {...p} /><circle cx="12" cy="10" r="2.3" {...p} /></>}
+      {name === "alert" && <><path d="M12 4 2.8 19.5h18.4z" {...p} /><path d="M12 10v4M12 17h.01" {...p} /></>}
+      {name === "doc" && <><path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 7 20z" {...p} /><path d="M14 3.5V8h4M9.5 12.5h5M9.5 16h5" {...p} /></>}
+      {name === "lock" && <><rect x="5" y="10.5" width="14" height="10" rx="2" {...p} /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" {...p} /></>}
+      {name === "bell" && <><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z" {...p} /><path d="M10 20.5a2 2 0 0 0 4 0" {...p} /></>}
+    </svg>
+  );
+}
+
+// ── 화면 틀 ────────────────────────────────────────────────────────────────
+/** 화면 하나를 감싼다(옆 여백 16, 묶음 사이 24, 아래 탭 높이만큼 비움) */
+export function Page({ children, narrow }: { children: React.ReactNode; narrow?: boolean }) {
+  return <div className={`mx-auto grid ${narrow ? "max-w-lg" : "max-w-2xl"} gap-6 px-4 pb-32 pt-5 text-[#191f28]`}>{children}</div>;
+}
+
+/** 화면 머리: (뒤로) · 작은 머리말 · 큰 제목 · 회색 한 줄 · 오른쪽 작은 버튼 */
+export function PageHead({ title, sub, back, right, eyebrow }: { title: React.ReactNode; sub?: React.ReactNode; back?: { href: string; label: string }; right?: React.ReactNode; eyebrow?: React.ReactNode }) {
+  return (
+    <header className="grid gap-1">
+      {back && (
+        <Link href={back.href} className="-ml-2 inline-flex h-9 items-center gap-0.5 justify-self-start rounded-lg px-1.5 text-[15px] font-medium text-[#4e5968] active:bg-white">
+          <Icon name="back" size={20} />{back.label}
+        </Link>
+      )}
+      {eyebrow && <p className="text-[13px] font-semibold text-[#8b95a1]">{eyebrow}</p>}
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="min-w-0 text-[26px] font-bold leading-[34px] tracking-[-0.02em]">{title}</h1>
+        {right && <div className="flex shrink-0 items-center gap-2">{right}</div>}
+      </div>
+      {sub && <p className="text-[15px] leading-snug text-[#6b7684]">{sub}</p>}
+    </header>
+  );
+}
+
+/** 여러 줄을 묶은 흰 카드. title은 카드 위 작은 머리말, aside는 오른쪽 작은 링크 */
+export function Group({ title, aside, footer, children, id }: { title?: React.ReactNode; aside?: React.ReactNode; footer?: React.ReactNode; children: React.ReactNode; id?: string }) {
+  return (
+    <section id={id} className="grid scroll-mt-28 gap-2">
+      {(title || aside) && (
+        <div className="flex items-baseline justify-between px-1">
+          {title && <h2 className="text-[15px] font-bold text-[#191f28]">{title}</h2>}
+          {aside && <div className="text-[14px] font-semibold text-[#4e5968]">{aside}</div>}
+        </div>
+      )}
+      <ul className="divide-y divide-[#f2f4f6] overflow-hidden rounded-2xl bg-white">{children}</ul>
+      {footer && <p className="px-1 text-[13px] leading-snug text-[#8b95a1]">{footer}</p>}
+    </section>
+  );
+}
+
+/** 상태칩: 짧은 말 하나 */
+export function Chip({ tone = "neutral", children }: { tone?: ChipTone; children: React.ReactNode }) {
+  return <span className={`inline-flex h-6 shrink-0 items-center rounded-md px-2 text-[12px] font-semibold ${CHIP[tone]}`}>{children}</span>;
+}
+
+/** 목록 한 줄. href나 onClick이 있으면 누를 수 있고 오른쪽에 › 가 붙는다 */
+export function Row({ title, sub, right, rightSub, tone, href, onClick, strong, lead, chip, meta, action }: {
+  title: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode; rightSub?: React.ReactNode; tone?: Tone; href?: string; onClick?: () => void; strong?: boolean;
+  /** 왼쪽 아이콘·동그라미 */ lead?: React.ReactNode;
+  /** 제목 앞 상태칩 */ chip?: { text: string; tone: ChipTone };
+  /** 회색 둘째 줄 아래 더 작은 셋째 줄 */ meta?: React.ReactNode;
+  /** 오른쪽 작은 버튼(전화 등). 누르면 줄 이동은 안 한다 */ action?: React.ReactNode;
+}) {
+  const body = (
+    <>
+      {lead ?? (tone && <span aria-hidden className={`mt-[8px] h-2 w-2 shrink-0 self-start rounded-full ${DOT[tone]}`} />)}
+      <span className="min-w-0 flex-1">
+        <span className="flex min-w-0 items-center gap-1.5">
+          {chip && <Chip tone={chip.tone}>{chip.text}</Chip>}
+          <span className={`truncate text-[16px] ${strong ? "font-bold" : "font-semibold"} text-[#191f28]`}>{title}</span>
+        </span>
+        {sub && <span className="mt-0.5 block text-[14px] leading-snug text-[#6b7684]">{sub}</span>}
+        {meta && <span className="mt-0.5 block text-[13px] leading-snug text-[#8b95a1]">{meta}</span>}
+      </span>
+      {(right || rightSub) && (
+        <span className="shrink-0 text-right">
+          {right && <span className="block text-[15px] font-semibold tabular-nums text-[#191f28]">{right}</span>}
+          {rightSub && <span className="block text-[13px] text-[#8b95a1]">{rightSub}</span>}
+        </span>
+      )}
+      {(href || onClick) && !action && <Icon name="chev" size={18} className="shrink-0 text-[#c9ced4]" />}
+    </>
+  );
+  const cls = "flex min-h-[60px] w-full items-center gap-3 px-4 py-3.5 text-left";
+  return (
+    <li className={action ? "flex items-center" : undefined}>
+      {href ? <Link href={href} className={`${cls} active:bg-[#f9fafb] ${action ? "min-w-0 flex-1 pr-2" : ""}`}>{body}</Link>
+        : onClick ? <button type="button" onClick={onClick} className={`${cls} active:bg-[#f9fafb] ${action ? "min-w-0 flex-1 pr-2" : ""}`}>{body}</button>
+        : <div className={`${cls} ${action ? "min-w-0 flex-1 pr-2" : ""}`}>{body}</div>}
+      {action && <div className="shrink-0 pr-4">{action}</div>}
+    </li>
+  );
+}
+
+/** 위쪽 탭 (2~4개) */
+export function Segmented<T extends string>({ items, value, onChange, label }: { items: { key: T; label: string; count?: number; quiet?: boolean }[]; value: T; onChange: (k: T) => void; label: string }) {
+  return (
+    <div role="tablist" aria-label={label} className="grid rounded-xl bg-[#e5e8eb] p-1" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+      {items.map((t) => (
+        <button key={t.key} type="button" role="tab" aria-selected={value === t.key} onClick={() => onChange(t.key)}
+          className={`h-9 rounded-lg text-[14px] font-semibold ${value === t.key ? "bg-white text-[#191f28] shadow-[0_1px_2px_rgba(0,0,0,0.08)]" : "text-[#6b7684]"}`}>
+          {t.label}{t.count ? <span className={`ml-1 tabular-nums ${t.quiet ? "text-[#8b95a1]" : "text-[#f04452]"}`}>{t.count}</span> : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** 걸러 보기 칩(5개 이상이면 옆으로 넘김). 고른 칩은 진녹 */
+export function FilterChips<T extends string>({ items, value, onChange, label }: { items: { key: T; label: string; count?: number; hot?: boolean }[]; value: T; onChange: (k: T) => void; label: string }) {
+  return (
+    <div role="tablist" aria-label={label} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none]">
+      {items.map((t) => {
+        const on = value === t.key;
+        return (
+          <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => onChange(t.key)}
+            className={`inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-3.5 text-[14px] font-semibold ${on ? "bg-[#23392f] text-white" : "bg-white text-[#4e5968] ring-1 ring-[#e5e8eb]"}`}>
+            {t.label}
+            {t.count ? <span className={`tabular-nums ${on ? "text-white/80" : t.hot ? "text-[#f04452]" : "text-[#8b95a1]"}`}>{t.count}</span> : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** 찾기 칸 */
+export function SearchBox({ value, onChange, placeholder, label: lb }: { value: string; onChange: (v: string) => void; placeholder: string; label: string }) {
+  return (
+    <label className="relative block">
+      <span className="sr-only">{lb}</span>
+      <Icon name="search" size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8b95a1]" />
+      <input type="search" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
+        className="block h-11 w-full rounded-xl bg-white pl-10 pr-3 text-[15px] text-[#191f28] outline-none ring-1 ring-[#e5e8eb] placeholder:text-[#b0b8c1] focus:ring-[#23392f]" />
+    </label>
+  );
+}
+
+/** 할 일 하나를 크게: 머리말·설명 한 줄과 버튼 */
+export function NextCard({ title, text, tone = "none", action }: { title?: string; text: React.ReactNode; tone?: Tone; action?: React.ReactNode }) {
+  return (
+    <div className="grid gap-3 rounded-2xl bg-white p-4">
+      <div>
+        <p className={`flex items-center gap-1.5 text-[13px] font-bold ${tone === "urgent" ? "text-[#d22030]" : tone === "wait" ? "text-[#a35c00]" : tone === "done" ? "text-[#0e7a3e]" : "text-[#8b95a1]"}`}>
+          <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${DOT[tone]}`} />{title ?? "다음 할 일"}
+        </p>
+        <p className="mt-1 text-[16px] font-semibold leading-snug text-[#191f28]">{text}</p>
+      </div>
+      {action}
+    </div>
+  );
+}
+
+/** 큰 숫자 칸들(2~3칸) */
+export function Stats({ items }: { items: { label: string; value: React.ReactNode; href?: string; tone?: Tone; sub?: string }[] }) {
+  return (
+    <ul className="grid gap-2" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+      {items.map((s) => {
+        const inner = (
+          <>
+            <span className="text-[13px] font-semibold text-[#6b7684]">{s.label}</span>
+            <span className={`mt-1 text-[26px] font-bold leading-none tabular-nums ${s.tone === "urgent" ? "text-[#d22030]" : "text-[#191f28]"}`}>{s.value}</span>
+            {s.sub && <span className="mt-1 text-[12px] text-[#8b95a1]">{s.sub}</span>}
+          </>
+        );
+        return (
+          <li key={s.label}>
+            {s.href ? <Link href={s.href} className="flex h-full flex-col rounded-2xl bg-white p-3.5 active:bg-[#f9fafb]">{inner}</Link>
+              : <div className="flex h-full flex-col rounded-2xl bg-white p-3.5">{inner}</div>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** 전화·문자·복사 같은 바로 하기 줄(아이콘 + 글자) */
+export function QuickActions({ items }: { items: { label: string; icon: IconName; href?: string; onClick?: () => void; primary?: boolean; disabled?: boolean }[] }) {
+  return (
+    <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+      {items.map((a) => {
+        const cls = `flex h-[60px] flex-col items-center justify-center gap-1 rounded-2xl text-[13px] font-semibold ${a.primary ? "bg-[#23392f] text-white" : "bg-white text-[#191f28]"} ${a.disabled ? "opacity-40" : "active:opacity-80"}`;
+        const inner = <><Icon name={a.icon} size={20} />{a.label}</>;
+        return a.href && !a.disabled ? <a key={a.label} href={a.href} className={cls}>{inner}</a>
+          : <button key={a.label} type="button" disabled={a.disabled} onClick={a.onClick} className={cls}>{inner}</button>;
+      })}
+    </div>
+  );
+}
+
+export function Empty({ title, text, action }: { title: string; text?: string; action?: React.ReactNode }) {
+  return (
+    <div className="grid justify-items-center gap-1 rounded-2xl bg-white px-4 py-10 text-center">
+      <span aria-hidden className="grid h-11 w-11 place-items-center rounded-full bg-[#eaf1ec] text-[#23392f]"><Icon name="check" size={22} /></span>
+      <p className="mt-2 text-[16px] font-bold text-[#191f28]">{title}</p>
+      {text && <p className="text-[14px] text-[#8b95a1]">{text}</p>}
+      {action && <div className="mt-3">{action}</div>}
+    </div>
+  );
+}
+
+/** 알림 한 줄(오류·안내). 배경색으로만 구분 */
+export function Notice({ tone = "neutral", children }: { tone?: "neutral" | "danger" | "warn" | "success"; children: React.ReactNode }) {
+  const c = { neutral: "bg-white text-[#4e5968]", danger: "bg-[#ffeeee] text-[#b0182a]", warn: "bg-[#fff4e0] text-[#7a4500]", success: "bg-[#e5f6ec] text-[#0b6332]" }[tone];
+  return <p className={`rounded-xl px-4 py-3 text-[14px] leading-snug ${c}`} role={tone === "danger" ? "alert" : "status"}>{children}</p>;
+}
+
+export function Skeleton({ rows = 3 }: { rows?: number }) {
+  return (
+    <ul className="grid gap-px overflow-hidden rounded-2xl bg-white" aria-label="불러오는 중">
+      {Array.from({ length: rows }).map((_, i) => (
+        <li key={i} className="grid gap-2 px-4 py-4"><span className="h-4 w-2/3 animate-pulse rounded bg-[#f2f4f6]" /><span className="h-3 w-1/2 animate-pulse rounded bg-[#f2f4f6]" /></li>
+      ))}
+    </ul>
+  );
+}
+
+/** 아래에서 올라오는 시트. 입력과 자세한 내용은 모두 여기서 */
+export function Sheet({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode }) {
+  const id = useId();
+  const panel = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; });
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") closeRef.current(); };
+    window.addEventListener("keydown", onKey);
+    panel.current?.focus();
+    return () => { document.body.style.overflow = prev; window.removeEventListener("keydown", onKey); };
+  }, [open]);
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center" role="dialog" aria-modal="true" aria-labelledby={id}>
+      <button type="button" aria-label="닫기" className="absolute inset-0 bg-black/45" onClick={onClose} />
+      <div ref={panel} tabIndex={-1} className="relative flex max-h-[90vh] w-full max-w-lg flex-col rounded-t-[24px] bg-[#f2f4f6] shadow-[0_-8px_30px_rgba(0,0,0,0.12)] outline-none md:rounded-[24px]">
+        <div aria-hidden className="mx-auto mt-2 h-1 w-10 rounded-full bg-[#d1d6db] md:hidden" />
+        <div className="flex items-center justify-between gap-2 px-5 pb-2 pt-3">
+          <h2 id={id} className="text-[19px] font-bold text-[#191f28]">{title}</h2>
+          <button type="button" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-[#e5e8eb] text-[#4e5968]" aria-label="닫기">✕</button>
+        </div>
+        <div className="grid gap-4 overflow-y-auto px-5 pb-[calc(env(safe-area-inset-bottom)+24px)] pt-2">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/** '⋯' 버튼 하나로 드문 일들을 모은다(시트로 열림) */
+export function MoreMenu({ title = "더 하기", items }: { title?: string; items: ({ label: string; sub?: string; onClick?: () => void; href?: string; danger?: boolean } | false | null | undefined)[] }) {
+  const [open, setOpen] = useState(false);
+  const shown = items.filter(Boolean) as { label: string; sub?: string; onClick?: () => void; href?: string; danger?: boolean }[];
+  if (!shown.length) return null;
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} aria-label={title} className="grid h-10 w-10 place-items-center rounded-full bg-white text-[#4e5968] ring-1 ring-[#e5e8eb] active:bg-[#f2f4f6]">
+        <Icon name="more" size={20} />
+      </button>
+      <Sheet open={open} title={title} onClose={() => setOpen(false)}>
+        <ul className="divide-y divide-[#f2f4f6] overflow-hidden rounded-2xl bg-white">
+          {shown.map((x) => (
+            <Row key={x.label} title={x.danger ? <span className="text-[#d22030]">{x.label}</span> : x.label} sub={x.sub} href={x.href}
+              onClick={x.onClick ? () => { setOpen(false); x.onClick!(); } : undefined} />
+          ))}
+        </ul>
+      </Sheet>
+    </>
+  );
+}
+
+export const wonText = (n: number | null | undefined) => `${Math.round(Number(n) || 0).toLocaleString("ko-KR")}원`;

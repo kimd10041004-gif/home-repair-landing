@@ -279,7 +279,7 @@ export default function PartnersAdmin({ base = "/admin" }: { base?: string }) {
       <PageHead title="업체" sub={list ? `할 일 ${todoCount}건 · 업체 ${real.length}곳` : undefined} />
       {err && <p className="rounded-2xl bg-amber-50 p-4 text-[15px] text-amber-900">{err}</p>}
       {needConnect && <ConnectCard onDone={reload} />}
-      <div className="sticky top-[61px] z-10 -mx-4 bg-[#f3f1eb]/95 px-4 py-2 backdrop-blur">
+      <div className="sticky top-[61px] z-10 -mx-4 bg-[#f2f4f6]/95 px-4 py-2 backdrop-blur">
         <Segmented label="업체 화면" value={tab} onChange={setTab} items={[
           { key: "todo", label: "할 일", count: todoCount },
           { key: "list", label: "업체" },

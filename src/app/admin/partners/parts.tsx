@@ -23,11 +23,8 @@ type Evidence = {
 };
 
 // 화면 규칙 (업체 관리 전체): 글자 15px 기본·13px 보조, 칸 높이 48px, 모서리 12px, 강조색은 진녹색 하나
-export const input = "mt-1.5 block h-12 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-base text-slate-900 outline-none focus:border-[#23392f] disabled:bg-slate-50";
-export const label = "block text-[13px] font-medium text-slate-500";
-export const btn = "inline-flex h-12 items-center justify-center rounded-xl bg-[#23392f] px-5 text-[15px] font-semibold text-white active:opacity-80 disabled:opacity-40";
-export const btnBlock = `${btn} w-full`;
-export const ghost = "inline-flex h-12 items-center justify-center rounded-xl bg-slate-100 px-4 text-[15px] font-semibold text-slate-800 active:bg-slate-200 disabled:opacity-40";
+import { input, label, btn, btnBlock, ghost } from "../ds";
+export { input, label, btn, btnBlock, ghost };
 export const won = (n: number | null | undefined) => `${Math.round(Number(n) || 0).toLocaleString("ko-KR")}원`;
 export const day = (s: string | null | undefined) => (s ? new Date(s).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
 export const date = (s: string | null | undefined) => (s ? new Date(s).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" }) : "");

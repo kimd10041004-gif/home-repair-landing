@@ -15,7 +15,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   // 직원은 열 수 있는 메뉴만(로그인 전·비밀번호 정하기 화면은 메뉴 없음)
   const a = await currentActor();
   return (
-    <div className="admin-page min-h-screen bg-[#f3f1eb]">
+    <div className="admin-page min-h-screen bg-[#f2f4f6]">
       <AdminNav tabs={a ? allowedTabs(a) : undefined} staffName={a && !a.root ? a.name : undefined} />
       {children}
     </div>

@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LEAD_SOURCE_LABEL, LEAD_SOURCES, LEAD_STATUS_LABEL, leadSource, type Lead, type LeadSource, type LeadStatus } from "@/lib/leadShared";
 import { manwon } from "@/lib/pricing";
+import { Empty, FilterChips, Group, Icon, Notice, Page, PageHead, Row, SearchBox, Segmented, Sheet, Skeleton, btn, ghost, input as dsInput, label as dsLabel, textarea, type ChipTone } from "../ds";
 
 /** 탭 순서 = 상담 흐름 순서. 관리자 홈 흐름 막대의 링크(?tab=)와 이름을 맞춘다. */
 const TABS: { id: string; label: string; match: (s: LeadStatus) => boolean }[] = [
@@ -16,13 +16,13 @@ const TABS: { id: string; label: string; match: (s: LeadStatus) => boolean }[] =
   { id: "lost", label: "보류·취소", match: (s) => s === "lost" },
   { id: "all", label: "전체", match: () => true },
 ];
-const BADGE: Record<LeadStatus, string> = {
-  new: "bg-[#e85c2c] text-white",
-  contacted: "bg-amber-100 text-amber-900",
-  visit: "bg-sky-100 text-sky-900",
-  quoted: "bg-indigo-100 text-indigo-900",
-  won: "bg-[#23392f] text-white",
-  lost: "bg-slate-200 text-slate-600",
+const STATUS_CHIP: Record<LeadStatus, ChipTone> = {
+  new: "danger",
+  contacted: "warn",
+  visit: "info",
+  quoted: "info",
+  won: "accent",
+  lost: "neutral",
 };
 
 export function ago(iso: string): string {
@@ -50,7 +50,6 @@ function fetchLeads(): Promise<{ ok: boolean; data: unknown }> {
     .catch(() => ({ ok: false, data: { error: "접수함을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요." } }));
 }
 
-const input = "min-h-12 w-full rounded-lg border border-slate-300 px-3 text-base";
 
 /** 셀인해·당근·전화로 받은 문의를 직접 넣는 칸 */
 function ManualForm({ onDone, onCancel }: { onDone: (id: string) => void; onCancel: () => void }) {
@@ -76,44 +75,43 @@ function ManualForm({ onDone, onCancel }: { onDone: (id: string) => void; onCanc
     }
   }
   return (
-    <section aria-labelledby="manual-h" className="mt-4 rounded-xl border border-[#23392f] bg-white p-4">
-      <h2 id="manual-h" className="font-bold">문의 직접 넣기</h2>
-      <p className="mt-1 text-xs text-slate-500">셀인해·당근·전화로 받은 문의도 여기 모아 두면 견적·계약까지 한 흐름으로 볼 수 있어요.</p>
-      <fieldset className="mt-3">
-        <legend className="text-sm font-semibold">어디서 온 문의인가요?</legend>
+    <div className="grid gap-4">
+      <p className="-mt-2 text-[14px] text-[#6b7684]">셀인해·당근·전화로 받은 문의도 여기 모으면 견적·계약까지 한 흐름으로 볼 수 있어요.</p>
+      <fieldset>
+        <legend className={dsLabel}>어디서 온 문의인가요?</legend>
         <div className="mt-2 flex flex-wrap gap-2">
           {LEAD_SOURCES.filter((s) => s !== "web").map((s) => (
-            <button key={s} type="button" aria-pressed={f.source === s} onClick={() => set("source", s)} className={`min-h-11 rounded-lg border px-3 text-sm font-semibold ${f.source === s ? "border-[#23392f] bg-[#23392f] text-white" : "border-slate-300 bg-white"}`}>{LEAD_SOURCE_LABEL[s]}</button>
+            <button key={s} type="button" aria-pressed={f.source === s} onClick={() => set("source", s)} className={`h-10 rounded-full px-4 text-[14px] font-semibold ${f.source === s ? "bg-[#23392f] text-white" : "bg-white text-[#4e5968] ring-1 ring-[#e5e8eb]"}`}>{LEAD_SOURCE_LABEL[s]}</button>
           ))}
         </div>
       </fieldset>
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <label className="col-span-2 text-sm font-semibold">현장 지역 <span className="font-normal text-slate-500">(필수)</span>
-          <input value={f.area} onChange={(e) => set("area", e.target.value)} placeholder="예: 용인 수지구 풍덕천동" className={`mt-1 ${input}`} />
+      <label className={dsLabel}>현장 지역 (필수)
+        <input value={f.area} onChange={(e) => set("area", e.target.value)} placeholder="예: 용인 수지구 풍덕천동" className={dsInput} />
+      </label>
+      <div className="grid grid-cols-2 gap-3">
+        <label className={dsLabel}>손님 이름
+          <input value={f.name} onChange={(e) => set("name", e.target.value)} autoComplete="off" className={dsInput} />
         </label>
-        <label className="text-sm font-semibold">손님 이름
-          <input value={f.name} onChange={(e) => set("name", e.target.value)} autoComplete="off" className={`mt-1 ${input}`} />
-        </label>
-        <label className="text-sm font-semibold">전화번호
-          <input value={f.phone} onChange={(e) => set("phone", e.target.value)} inputMode="tel" autoComplete="off" placeholder="010-" className={`mt-1 ${input}`} />
-        </label>
-        <label className="col-span-2 text-sm font-semibold">희망 날짜
-          <input type="date" value={f.wantDate} onChange={(e) => set("wantDate", e.target.value)} className={`mt-1 ${input}`} />
-        </label>
-        <label className="col-span-2 text-sm font-semibold">메모
-          <textarea value={f.memo} onChange={(e) => set("memo", e.target.value)} rows={3} placeholder="예: 33평 아파트 전체 철거, 엘베 있음, 셀인해 채팅으로 평면도 받음" className="mt-1 w-full rounded-lg border border-slate-300 p-3 text-base" />
+        <label className={dsLabel}>전화번호
+          <input value={f.phone} onChange={(e) => set("phone", e.target.value)} inputMode="tel" autoComplete="off" placeholder="010-" className={dsInput} />
         </label>
       </div>
-      <label className="mt-3 flex min-h-11 items-center gap-2 text-sm">
-        <input type="checkbox" checked={f.called} onChange={(e) => set("called", e.target.checked)} className="h-5 w-5" />
+      <label className={dsLabel}>희망 날짜
+        <input type="date" value={f.wantDate} onChange={(e) => set("wantDate", e.target.value)} className={dsInput} />
+      </label>
+      <label className={dsLabel}>메모
+        <textarea value={f.memo} onChange={(e) => set("memo", e.target.value)} rows={3} placeholder="예: 33평 아파트 전체 철거, 엘베 있음, 셀인해 채팅으로 평면도 받음" className={textarea} />
+      </label>
+      <label className="flex min-h-12 items-center gap-3 rounded-xl bg-white px-4 text-[15px] text-[#191f28]">
+        <input type="checkbox" checked={f.called} onChange={(e) => set("called", e.target.checked)} className="h-5 w-5 accent-[#23392f]" />
         이미 손님과 연락했어요 (&lsquo;상담 중&rsquo;으로 넣기)
       </label>
-      {err && <p className="mt-2 rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">{err}</p>}
-      <div className="mt-3 grid grid-cols-3 gap-2">
-        <button type="button" onClick={onCancel} className="min-h-12 rounded-lg border border-slate-300 font-semibold">닫기</button>
-        <button type="button" onClick={() => void submit()} disabled={busy || !f.source || f.area.trim().length < 2} className="col-span-2 min-h-12 rounded-lg bg-[#23392f] font-semibold text-white disabled:opacity-40">{busy ? "넣는 중" : "접수함에 넣기"}</button>
+      {err && <Notice tone="danger">{err}</Notice>}
+      <div className="grid grid-cols-3 gap-2">
+        <button type="button" onClick={onCancel} className={ghost}>닫기</button>
+        <button type="button" onClick={() => void submit()} disabled={busy || !f.source || f.area.trim().length < 2} className={`col-span-2 ${btn}`}>{busy ? "넣는 중" : "접수함에 넣기"}</button>
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -162,75 +160,55 @@ export default function LeadsInbox({ base = "/admin" }: { base?: string }) {
     [leads, t, query, owner, staff?.me],
   );
 
+  const count = (id: string) => (leads ?? []).filter((l) => TABS.find((x) => x.id === id)!.match(l.status)).length;
+  const newCount = count("new");
+  const openCount = count("open");
+  const multi = Boolean(staff && staff.people.length > 1);
+
   return (
-    <div className="mx-auto max-w-2xl px-4 py-6 pb-28 text-slate-900">
-      <div className="flex items-end justify-between gap-2">
-        <h1 className="text-2xl font-bold">상담</h1>
-        <div className="flex gap-2">
-          <button type="button" onClick={() => void load()} className="min-h-10 rounded-lg border border-slate-300 px-3 text-sm">새로고침</button>
-          {!adding && <button type="button" onClick={() => setAdding(true)} className="min-h-10 rounded-lg bg-[#23392f] px-3 text-sm font-semibold text-white">+ 직접 넣기</button>}
-        </div>
-      </div>
-      <p className="mt-1 text-sm text-slate-500">홈페이지 신청과 직접 넣은 문의(셀인해·당근·전화·소개·업체)가 함께 모여요.</p>
+    <Page>
+      <PageHead
+        title="상담"
+        sub={leads ? (newCount ? <>진행 중 {openCount}건 · <b className="font-semibold text-[#d22030]">새 문의 {newCount}건</b></> : `진행 중 ${openCount}건 · 새 문의 없음`) : "홈페이지 신청과 직접 넣은 문의가 함께 모여요"}
+        right={<>
+          <button type="button" onClick={() => void load()} aria-label="새로고침" className="grid h-10 w-10 place-items-center rounded-full bg-white text-[#4e5968] ring-1 ring-[#e5e8eb]"><Icon name="refresh" size={19} /></button>
+          <button type="button" onClick={() => setAdding(true)} className="inline-flex h-10 items-center gap-1 rounded-full bg-[#23392f] pl-3 pr-4 text-[14px] font-semibold text-white"><Icon name="plus" size={18} />넣기</button>
+        </>}
+      />
 
-      {adding && <ManualForm onCancel={() => setAdding(false)} onDone={(id) => router.push(`${base}/leads/${id}`)} />}
+      <Sheet open={adding} title="문의 직접 넣기" onClose={() => setAdding(false)}>
+        <ManualForm onCancel={() => setAdding(false)} onDone={(id) => router.push(`${base}/leads/${id}`)} />
+      </Sheet>
 
-      <label className="mt-4 block">
-        <span className="sr-only">상담 찾기</span>
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="지역·이름·전화번호·메모로 찾기" className={input} />
-      </label>
-
-      <div className="-mx-4 mt-3 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="상담 단계">
-        {TABS.map((x) => {
-          const c = (leads ?? []).filter((l) => x.match(l.status)).length;
-          return (
-            <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} onClick={() => setTab(x.id)} className={`min-h-10 shrink-0 rounded-lg px-3 text-sm ${tab === x.id ? "bg-slate-900 text-white" : "bg-slate-100"}`}>
-              {x.label} {leads ? c : ""}
-            </button>
-          );
-        })}
+      <div className="grid gap-3">
+        <SearchBox value={q} onChange={setQ} placeholder="지역·이름·전화번호·메모로 찾기" label="상담 찾기" />
+        <FilterChips label="상담 단계" value={tab} onChange={setTab}
+          items={TABS.map((x) => ({ key: x.id, label: x.label, count: leads ? count(x.id) : undefined, hot: x.id === "new" }))} />
+        {multi && (
+          <Segmented label="담당" value={owner} onChange={setOwner}
+            items={[{ key: "all", label: "담당 전체" }, { key: "me", label: "내가 맡은 것" }, { key: "none", label: "안 맡긴 것" }]} />
+        )}
       </div>
 
-      {staff && staff.people.length > 1 && (
-        <div className="mt-2 flex gap-1" role="group" aria-label="담당">
-          {([["all", "담당 전체"], ["me", "내가 맡은 것"], ["none", "안 맡긴 것"]] as const).map(([k, label]) => (
-            <button key={k} type="button" aria-pressed={owner === k} onClick={() => setOwner(k)} className={`min-h-10 rounded-lg border px-3 text-sm ${owner === k ? "border-[#23392f] bg-[#23392f] text-white" : "border-slate-200 bg-white text-slate-700"}`}>{label}</button>
-          ))}
-        </div>
+      {error && <Notice tone="danger">{error}</Notice>}
+      {!leads && !error && <Skeleton rows={5} />}
+      {leads && shown.length === 0 && <Empty title={query ? "찾는 상담이 없어요" : "해당하는 상담이 없어요"} text={query ? "다른 말로 찾아보세요" : undefined} />}
+      {shown.length > 0 && (
+        <Group footer="개인정보 보관: 상담이 끝난 신청은 마지막 변경일부터 1년이 지나면 자동으로 지워져요.">
+          {shown.map((l) => {
+            const stale = staleText(l);
+            const src = leadSource(l);
+            return (
+              <Row key={l.id} href={`/admin/leads/${l.id}`}
+                chip={{ text: LEAD_STATUS_LABEL[l.status], tone: STATUS_CHIP[l.status] }}
+                title={l.area}
+                sub={[l.quote?.type, l.quote ? `예상 ${manwon(l.quote.total)}` : "", l.photos.length ? `사진 ${l.photos.length}장` : "", l.name].filter(Boolean).join(" · ") || l.memo || "내용 없음"}
+                meta={<>{LEAD_SOURCE_LABEL[src]} · {ago(l.createdAt)}{l.wantDate ? ` · 희망 ${l.wantDate}` : ""}{multi ? ` · ${l.assignee ? `담당 ${nameOf(l.assignee)}` : "안 맡김"}` : ""}{stale && <b className="font-semibold text-[#d22030]"> · {stale}</b>}</>}
+              />
+            );
+          })}
+        </Group>
       )}
-
-      {error && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-      {!leads && !error && <p className="mt-6 text-sm text-slate-500">불러오는 중...</p>}
-      {leads && shown.length === 0 && <p className="mt-6 text-sm text-slate-500">{query ? "찾는 상담이 없어요." : "해당하는 상담이 없어요."}</p>}
-      <ul className="mt-3 divide-y divide-slate-200 border-y border-slate-200">
-        {shown.map((l) => {
-          const stale = staleText(l);
-          const src = leadSource(l);
-          return (
-            <li key={l.id}>
-              <Link href={`/admin/leads/${l.id}`} className={`flex gap-3 py-4 ${l.status === "new" ? "-mx-2 bg-[#fff7f3] px-2" : ""}`}>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className={`shrink-0 rounded px-2 py-0.5 text-xs font-semibold ${BADGE[l.status]}`}>{LEAD_STATUS_LABEL[l.status]}</span>
-                    <b className="truncate">{l.area}</b>
-                  </div>
-                  <p className="mt-1 truncate text-sm text-slate-600">
-                    {[l.quote?.type, l.quote ? `예상 ${manwon(l.quote.total)}` : "", l.photos.length ? `사진 ${l.photos.length}장` : "", l.name].filter(Boolean).join(" · ") || l.memo || "내용 없음"}
-                  </p>
-                  <p className="mt-0.5 text-xs text-slate-400">
-                    <span className="mr-1 rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-600">{LEAD_SOURCE_LABEL[src]}</span>
-                    {ago(l.createdAt)}{l.wantDate ? ` · 희망 ${l.wantDate}` : ""}
-                    {staff && staff.people.length > 1 ? ` · ${l.assignee ? `담당 ${nameOf(l.assignee)}` : "안 맡김"}` : ""}
-                    {stale && <span className="ml-1 font-semibold text-[#c2410c]">· {stale}</span>}
-                  </p>
-                </div>
-                <span className="self-center text-slate-300" aria-hidden="true">›</span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-      <p className="mt-6 text-xs leading-5 text-slate-400">개인정보 보관: 상담이 끝난 신청은 마지막 변경일부터 1년이 지나면 자동으로 지워집니다.</p>
-    </div>
+    </Page>
   );
 }

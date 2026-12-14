@@ -2,8 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
 import type { FieldLogSummary } from "@/lib/fieldLog";
+import { Empty, FilterChips, Group, Icon, Notice, Page, PageHead, Row, SearchBox, Sheet, Skeleton, btnBlock, ghost, input, label, type ChipTone } from "../ds";
+
+const STATUS_CHIP: Record<string, ChipTone> = { scheduled: "warn", working: "accent", done: "neutral" };
 
 const STATUS: Record<string, string> = { scheduled: "착수 전", working: "공사 중", done: "완료" };
 /** 탭 순서 = 현장 흐름 순서. 관리자 홈 흐름 막대 링크(?tab=)와 맞춘다. */
@@ -63,65 +65,63 @@ export default function SitesList() {
     }
   }
 
+  const count = (id: string) => (logs ?? []).filter((l) => TABS.find((x) => x.id === id)!.match(l.status)).length;
+  const late = (l: FieldLogSummary) => l.status !== "done" && Boolean(l.endDate) && (l.endDate as string) < todayKey;
+  const lateCount = (logs ?? []).filter(late).length;
+  const noCrew = (logs ?? []).filter((l) => l.status !== "done" && !l.crewName).length;
+  const range = (l: FieldLogSummary) => (l.startDate ? `${l.startDate.slice(5).replace("-", "/")}~${(l.endDate || l.startDate).slice(5).replace("-", "/")}` : "날짜 미정");
+
   return (
-    <div className="mx-auto max-w-2xl px-4 py-6 pb-28 text-slate-900">
-      <div className="flex items-end justify-between gap-2">
-        <h1 className="text-2xl font-bold">현장</h1>
-        <button type="button" onClick={() => setAdding((v) => !v)} aria-expanded={adding} className="min-h-10 rounded-lg bg-[#23392f] px-3 text-sm font-semibold text-white">{adding ? "닫기" : "+ 현장 만들기"}</button>
-      </div>
-      <p className="mt-1 text-sm leading-6 text-slate-600">계약한 현장마다 일지를 만들고 고객님께 링크를 보내 드려요. 고객님은 도착·시작·마무리 소식과 전후 사진, 완료 확인서를 봐요.</p>
+    <Page>
+      <PageHead
+        title="현장"
+        sub={logs ? [`진행 중 ${count("open")}곳`, lateCount ? `예정일 지남 ${lateCount}` : "", noCrew ? `팀장 미정 ${noCrew}` : ""].filter(Boolean).join(" · ") : "계약한 현장마다 일지를 만들고 고객님께 소식을 보내요"}
+        right={<button type="button" onClick={() => setAdding(true)} className="inline-flex h-10 items-center gap-1 rounded-full bg-[#23392f] pl-3 pr-4 text-[14px] font-semibold text-white"><Icon name="plus" size={18} />만들기</button>}
+      />
 
-      {adding && (
-        <>
-      <div className="mt-3 rounded-xl border border-[#23392f] bg-white p-4">
-        <label className="text-sm font-semibold" htmlFor="contract-link">계약서 링크로 만들기 <span className="font-normal text-slate-500">(추천)</span></label>
-        <p className="mt-1 text-xs leading-5 text-slate-500">계약서 앱에서 손님께 보낸 서명 링크를 붙여 넣으세요. 서명이 끝난 계약서만 됩니다. 공사명·고객·작업 범위·날짜가 자동으로 채워집니다. 금액과 연락처는 가져오지 않습니다.</p>
-        <div className="mt-2 flex gap-2">
-          <input id="contract-link" value={link} onChange={(e) => setLink(e.target.value)} inputMode="url" placeholder="https://sign.bandeutjipsuri.co.kr/s/?t=…" className="min-h-12 min-w-0 flex-1 rounded-lg border border-slate-300 px-3" />
-          <button type="button" onClick={fromContract} disabled={importing || !link.trim()} className="min-h-12 shrink-0 rounded-lg bg-[#23392f] px-4 font-semibold text-white disabled:opacity-50">{importing ? "불러오는 중" : "불러오기"}</button>
+      <Sheet open={adding} title="현장 일지 만들기" onClose={() => setAdding(false)}>
+        <p className="-mt-2 text-[14px] text-[#6b7684]">고객님은 링크로 도착·시작·마무리 소식과 전후 사진, 완료 확인서를 봐요.</p>
+        <div className="grid gap-3 rounded-2xl bg-white p-4">
+          <p className="flex items-center gap-2 text-[16px] font-bold">계약서 링크로 만들기 <span className="rounded-md bg-[#eaf1ec] px-2 py-0.5 text-[12px] font-semibold text-[#23392f]">추천</span></p>
+          <p className="-mt-1 text-[13px] leading-5 text-[#8b95a1]">손님께 보낸 서명 링크를 붙여 넣어요. 서명 끝난 계약서만 돼요. 공사명·고객·작업 범위·날짜가 채워지고, 금액과 연락처는 가져오지 않아요.</p>
+          <label className={label} htmlFor="contract-link"><span className="sr-only">서명 링크</span>
+            <input id="contract-link" value={link} onChange={(e) => setLink(e.target.value)} inputMode="url" placeholder="https://sign.bandeutjipsuri.co.kr/s/?t=…" className={input} />
+          </label>
+          <button type="button" onClick={() => void fromContract()} disabled={importing || !link.trim()} className={btnBlock}>{importing ? "불러오는 중" : "계약서로 만들기"}</button>
         </div>
-      </div>
-
-      <div className="mt-3 rounded-xl border border-slate-300 bg-white p-4">
-        <label className="text-sm font-semibold" htmlFor="new-title">직접 만들기</label>
-        <div className="mt-2 flex gap-2">
-          <input id="new-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="예: 인천 연수동 카페 원상복구" className="min-h-12 flex-1 rounded-lg border border-slate-300 px-3" />
-          <button type="button" onClick={create} disabled={creating || !title.trim()} className="min-h-12 rounded-lg bg-[#23392f] px-4 font-semibold text-white disabled:opacity-50">{creating ? "만드는 중" : "만들기"}</button>
+        <div className="grid gap-3 rounded-2xl bg-white p-4">
+          <p className="text-[16px] font-bold">직접 만들기</p>
+          <label className={label} htmlFor="new-title">공사명
+            <input id="new-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="예: 인천 연수동 카페 원상복구" className={input} />
+          </label>
+          <button type="button" onClick={() => void create()} disabled={creating || !title.trim()} className={ghost}>{creating ? "만드는 중" : "이름으로 만들기"}</button>
         </div>
+        {error && adding && <Notice tone="danger">{error}</Notice>}
+      </Sheet>
+
+      <div className="grid gap-3">
+        <SearchBox value={q} onChange={setQ} placeholder="공사명·고객·팀장으로 찾기" label="현장 찾기" />
+        <FilterChips label="현장 단계" value={tab} onChange={setTab} items={TABS.map((x) => ({ key: x.id, label: x.label, count: logs ? count(x.id) : undefined }))} />
       </div>
 
-        </>
+      {error && !adding && <Notice tone="danger">{error}</Notice>}
+      {!logs && !error && <Skeleton rows={4} />}
+      {logs && shown.length === 0 && <Empty title={logs.length === 0 ? "아직 만든 현장이 없어요" : "해당하는 현장이 없어요"} text={logs.length === 0 ? "오른쪽 위 '만들기'를 눌러 시작해요" : undefined} />}
+      {shown.length > 0 && (
+        <Group>
+          {shown.map((l) => {
+            const ck = l.checklist ?? [];
+            return (
+              <Row key={l.id} href={`/admin/sites/${l.id}`}
+                chip={{ text: STATUS[l.status], tone: STATUS_CHIP[l.status] }}
+                title={l.title}
+                sub={<>{l.customer || "고객 미입력"} · {range(l)}{late(l) ? <b className="font-semibold text-[#d22030]"> · 예정일 지남</b> : null}</>}
+                meta={<>{l.crewName ? `${l.crewName} 팀장` : <b className="font-semibold text-[#d22030]">팀장 미정</b>} · 공정 {ck.filter((c) => c.done).length}/{ck.length} · 소식 {l.entryCount}개</>}
+              />
+            );
+          })}
+        </Group>
       )}
-
-      <label className="mt-4 block">
-        <span className="sr-only">현장 찾기</span>
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="공사명·고객·팀장으로 찾기" className="min-h-12 w-full rounded-lg border border-slate-300 px-3 text-base" />
-      </label>
-      <div className="-mx-4 mt-3 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="현장 단계">
-        {TABS.map((x) => (
-          <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} onClick={() => setTab(x.id)} className={`min-h-10 shrink-0 rounded-lg px-3 text-sm ${tab === x.id ? "bg-slate-900 text-white" : "bg-slate-100"}`}>
-            {x.label} {logs ? logs.filter((l) => x.match(l.status)).length : ""}
-          </button>
-        ))}
-      </div>
-
-      {error && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-      {!logs && !error && <p className="mt-6 text-sm text-slate-500">불러오는 중...</p>}
-      {logs && shown.length === 0 && <p className="mt-6 text-sm text-slate-500">{logs.length === 0 ? "아직 만든 현장이 없어요. 위에서 '+ 현장 만들기'를 눌러 주세요." : "해당하는 현장이 없어요."}</p>}
-      <ul className="mt-3 divide-y divide-slate-200 border-y border-slate-200">
-        {shown.map((l) => (
-          <li key={l.id}>
-            <Link href={`/admin/sites/${l.id}`} className="flex items-center justify-between gap-3 py-4">
-              <span>
-                <b className="block">{l.title}</b>
-                <span className="text-xs text-slate-500">{l.customer || "고객 미입력"} · {l.startDate ? `${l.startDate.slice(5).replace("-", "/")}~${(l.endDate || l.startDate).slice(5).replace("-", "/")}` : "날짜 미정"} · 소식 {l.entryCount}개{l.status !== "done" && l.endDate && l.endDate < todayKey ? <span className="font-semibold text-[#c2410c]"> · 예정일 지남</span> : null}</span>
-                <span className="block text-xs text-slate-500">{l.crewName ? `${l.crewName} 팀장 · ` : <span className="font-semibold text-[#c2410c]">팀장 미정 · </span>}공정 {(l.checklist ?? []).filter((c) => c.done).length}/{(l.checklist ?? []).length}</span>
-              </span>
-              <span className={`shrink-0 rounded px-2 py-1 text-xs font-semibold ${l.status === "done" ? "bg-slate-200" : l.status === "working" ? "bg-[#23392f] text-white" : "bg-amber-100"}`}>{STATUS[l.status]}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </div>
+    </Page>
   );
 }

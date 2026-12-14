@@ -1,9 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import type { FieldLog } from "@/lib/fieldLog";
 import EntryComposer, { KINDS, type NewEntry } from "@/components/fieldlog/EntryComposer";
+import { Chip, Group, Icon, MoreMenu, Notice, Page, PageHead, Row, Sheet, btnBlock, ghost, ghostOnWhite, input as dsInput, label as dsLabel, textarea, type ChipTone } from "../../ds";
+
+const ST_TEXT: Record<string, string> = { scheduled: "공사 예정", working: "철거 진행 중", done: "공사 완료" };
+const ST_CHIP: Record<string, ChipTone> = { scheduled: "warn", working: "accent", done: "neutral" };
 
 function fmt(iso: string): string {
   return new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
@@ -141,114 +144,147 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
     else setMsg("삭제하지 못했습니다.");
   }
 
-  const input = "min-h-12 w-full rounded-lg border border-slate-300 px-3 text-base";
+  const input = dsInput;
+  const ck = log.checklist ?? [];
+  const doneN = ck.filter((c) => c.done).length;
+  const pct = ck.length ? Math.round((doneN / ck.length) * 100) : 0;
+  const md = (d: string) => (d ? d.slice(5).replace("-", "/") : "");
+  const [infoOpen, setInfoOpen] = useState(false);
+  const field = `${dsLabel} grid`;
 
   return (
-    <div className="admin-page mx-auto max-w-2xl px-4 py-8 pb-24 text-slate-900">
-      <Link href="/admin/sites" className="text-sm text-slate-500">← 현장 목록</Link>
-      <h1 className="mt-3 text-2xl font-bold">{log.title}</h1>
-      <p className="mt-1 text-sm text-slate-500">{log.status === "done" ? "공사 완료" : log.status === "working" ? "철거 진행 중" : "공사 예정"} · 소식 {log.entries.length}개{log.contractNo ? ` · 계약 ${log.contractNo}` : ""}</p>
+    <Page>
+      <PageHead
+        back={{ href: "/admin/sites", label: "현장" }}
+        eyebrow={<span className="flex items-center gap-1.5"><Chip tone={ST_CHIP[log.status]}>{ST_TEXT[log.status]}</Chip>{log.contractNo ? <Chip>계약 {log.contractNo}</Chip> : null}</span>}
+        title={log.title}
+        sub={`${log.customer || "고객 미입력"} · ${log.startDate ? `${md(log.startDate)}~${md(log.endDate || log.startDate)}` : "날짜 미정"} · 소식 ${log.entries.length}개`}
+        right={<MoreMenu items={[
+          { label: "고객님 화면 미리 보기", sub: "새 창으로 열려요", onClick: () => window.open(`/site/${log.id}`, "_blank", "noopener") },
+          canEdit && { label: "현장 정보 고치기", sub: "이름·날짜·팀장·공사 계획·체크 항목", onClick: () => setInfoOpen(true) },
+          { label: "팀장용 링크 새로 만들기", sub: "이전 링크는 못 쓰게 돼요", onClick: () => void regenerateCrew() },
+          { label: "이 현장 일지 삭제", sub: "고객님·팀장 링크도 닫혀요", onClick: () => void removeSite(), danger: true },
+        ]} />}
+      />
 
-      <div className="mt-4 grid grid-cols-2 gap-2">
-        <button type="button" onClick={shareCustomer} className="min-h-12 rounded-lg bg-[#23392f] px-3 font-semibold text-white">고객님께 링크 보내기</button>
-        <button type="button" onClick={shareCrew} className="min-h-12 rounded-lg border border-[#23392f] px-3 font-semibold">팀장에게 올리기 링크</button>
-        <a href={`/site/${log.id}`} target="_blank" rel="noopener noreferrer" className="col-span-2 flex min-h-11 items-center justify-center rounded-lg border border-slate-300 text-sm">고객님 화면 미리 보기 ↗</a>
+      {/* 한눈에: 진행률 + 링크 보내기 */}
+      <div className="grid gap-4 rounded-2xl bg-white p-5">
+        <div>
+          <div className="flex items-baseline justify-between">
+            <p className="text-[15px] font-semibold text-[#4e5968]">공정 {doneN}/{ck.length}</p>
+            <p className="text-[24px] font-bold tabular-nums">{pct}%</p>
+          </div>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#f2f4f6]"><div className="h-2 rounded-full bg-[#23392f]" style={{ width: `${pct}%` }} /></div>
+          <p className="mt-2 text-[14px] text-[#6b7684]">{log.crewName ? `${log.crewName} 팀장` : <b className="font-semibold text-[#d22030]">팀장 미정</b>}{log.status !== "done" && log.endDate ? ` · 완료 예정 ${md(log.endDate)}` : ""}</p>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={shareCustomer} className="inline-flex h-12 items-center justify-center gap-1.5 rounded-xl bg-[#23392f] text-[15px] font-semibold text-white"><Icon name="user" size={18} />고객님께 링크</button>
+          <button type="button" onClick={shareCrew} className={ghost}>팀장에게 링크</button>
+        </div>
+        <p className="-mt-2 text-[12px] leading-5 text-[#8b95a1]">팀장용 링크로는 이 현장에 소식·사진만 올릴 수 있고, 금액·다른 현장·관리자 화면은 못 봐요.</p>
       </div>
-      <p className="mt-2 text-xs leading-5 text-slate-500">팀장용 링크로는 이 현장에 소식·사진만 올릴 수 있고, 금액·다른 현장·관리자 화면은 볼 수 없습니다.</p>
 
-      {msg && <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm" role="status">{msg}</p>}
+      {msg && <Notice tone="success">{msg}</Notice>}
       {lastPosted && (
-        <div className="mt-3 flex items-center gap-3 rounded-lg border border-[#8b6343] bg-[#f6efe6] p-3">
-          <p className="flex-1 text-sm">고객님께 새 소식을 알려 드릴까요?</p>
-          <button type="button" onClick={notifyCustomer} className="min-h-11 shrink-0 rounded-lg bg-[#8b6343] px-4 text-sm font-semibold text-white">카톡으로 알리기</button>
-          <button type="button" onClick={() => setLastPosted(null)} className="min-h-11 shrink-0 px-2 text-sm text-slate-500" aria-label="알리지 않기">닫기</button>
+        <div className="flex items-center gap-3 rounded-2xl bg-[#eaf1ec] p-4">
+          <p className="flex-1 text-[15px] font-semibold text-[#23392f]">고객님께 새 소식을 알려 드릴까요?</p>
+          <button type="button" onClick={notifyCustomer} className="h-10 shrink-0 rounded-lg bg-[#23392f] px-3.5 text-[14px] font-semibold text-white">카톡으로 알리기</button>
+          <button type="button" onClick={() => setLastPosted(null)} className="h-10 shrink-0 px-1 text-[14px] text-[#6b7684]" aria-label="알리지 않기">닫기</button>
         </div>
       )}
 
-      <section className="mt-6 rounded-xl border border-slate-300 bg-white p-4" aria-labelledby="ck-title">
-        <div className="flex items-baseline justify-between">
-          <h2 id="ck-title" className="text-lg font-bold">공정 체크리스트</h2>
-          <span className="text-sm text-slate-500">{(log.checklist ?? []).filter((c) => c.done).length}/{(log.checklist ?? []).length} 완료{log.crewName ? ` · ${log.crewName} 팀장` : ""}</span>
-        </div>
-        <div className="mt-2 h-1.5 rounded bg-slate-200"><div className="h-1.5 rounded bg-[#23392f]" style={{ width: `${(log.checklist ?? []).length ? Math.round(((log.checklist ?? []).filter((c) => c.done).length / (log.checklist ?? []).length) * 100) : 0}%` }} /></div>
-        <ul className="mt-3 space-y-2">
-          {(log.checklist ?? []).map((c) => (
-            <li key={c.id}>
-              <button type="button" disabled={busy} aria-pressed={c.done} onClick={() => void toggle(c.id, !c.done)} className={`flex min-h-12 w-full items-center gap-3 rounded-lg border px-3 text-left ${c.done ? "border-[#23392f] bg-[#e8ede4]" : "border-slate-300 bg-white"}`}>
-                <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded border-2 ${c.done ? "border-[#23392f] bg-[#23392f] text-white" : "border-slate-400"}`} aria-hidden="true">{c.done ? "✓" : ""}</span>
-                <span className="flex-1">{c.label}</span>
-                {c.done && c.doneAt && <span className="text-xs text-slate-500">{fmt(c.doneAt)}{c.by === "crew" ? " · 팀장" : ""}</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-2 text-xs text-slate-500">체크하면 고객님 현장 일지에 &lsquo;✓ 항목 완료&rsquo;가 올라가고 진행률이 바뀝니다. 팀장도 팀장용 링크에서 체크할 수 있습니다.</p>
-      </section>
+      <Group title="공정 체크리스트" aside={<span className="text-[13px] font-medium text-[#8b95a1]">누르면 고객님 화면에도 바로 반영</span>}>
+        {ck.map((c) => (
+          <li key={c.id}>
+            <button type="button" disabled={busy} aria-pressed={c.done} onClick={() => void toggle(c.id, !c.done)} className="flex min-h-[56px] w-full items-center gap-3 px-4 py-3 text-left active:bg-[#f9fafb]">
+              <span aria-hidden className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${c.done ? "bg-[#23392f] text-white" : "ring-2 ring-inset ring-[#d1d6db]"}`}>{c.done ? <Icon name="check" size={15} /> : null}</span>
+              <span className={`flex-1 text-[16px] ${c.done ? "text-[#8b95a1] line-through decoration-[#c9ced4]" : "font-medium"}`}>{c.label}</span>
+              {c.done && c.doneAt && <span className="text-[12px] text-[#8b95a1]">{fmt(c.doneAt)}{c.by === "crew" ? " · 팀장" : ""}</span>}
+            </button>
+          </li>
+        ))}
+        {ck.length === 0 && <Row title={<span className="font-medium text-[#8b95a1]">체크 항목이 없어요</span>} sub="현장 정보 고치기에서 넣을 수 있어요" />}
+      </Group>
 
       {log.status !== "done" ? (
-        <div className="mt-6"><EntryComposer upload={upload} post={post} /></div>
+        <section className="grid gap-2">
+          <h2 className="px-1 text-[15px] font-bold">소식 올리기</h2>
+          <div className="rounded-2xl bg-white p-4"><EntryComposer upload={upload} post={post} /></div>
+        </section>
       ) : (
-        <p className="mt-6 rounded-lg bg-slate-100 p-4 text-sm">공사 완료된 현장입니다. 소식을 더 올리려면 아래 현장 정보에서 상태를 &lsquo;철거 진행 중&rsquo;으로 바꾸세요.</p>
+        <Notice>공사 완료된 현장이에요. 소식을 더 올리려면 현장 정보에서 상태를 &lsquo;철거 진행 중&rsquo;으로 바꿔요.</Notice>
       )}
 
-      <section className="mt-8">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold">올라간 소식 ({log.entries.length})</h2>
-          <button type="button" onClick={() => void refresh()} className="min-h-10 rounded border border-slate-300 px-3 text-sm">새로고침</button>
+      <section className="grid gap-2">
+        <div className="flex items-center justify-between px-1">
+          <h2 className="text-[15px] font-bold">올라간 소식 <span className="font-medium text-[#8b95a1]">{log.entries.length}</span></h2>
+          <button type="button" onClick={() => void refresh()} aria-label="소식 새로고침" className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#4e5968] ring-1 ring-[#e5e8eb]"><Icon name="refresh" size={17} /></button>
         </div>
-        {log.entries.length === 0 && <p className="mt-3 text-sm text-slate-500">아직 올라온 소식이 없습니다.</p>}
-        <ul className="mt-3 divide-y divide-slate-200 border-y border-slate-200">
-          {[...log.entries].reverse().map((e) => (
-            <li key={e.id} className="flex gap-3 py-3">
-              <div className="flex-1">
-                <p className="text-xs text-slate-500">{fmt(e.at)} · {KINDS.find((k) => k.value === e.kind)?.label}{e.by === "crew" ? " · 팀장" : ""}</p>
-                {e.text && <p className="mt-1 whitespace-pre-line text-sm">{e.text}</p>}
-                {e.photos.length > 0 && (
-                  <div className="mt-2 flex gap-1 overflow-x-auto">
-                    {e.photos.map((p) => (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img key={p.url} src={p.url} alt="" className="h-14 w-14 shrink-0 rounded object-cover" />
-                    ))}
-                  </div>
-                )}
-              </div>
-              <button type="button" disabled={busy} onClick={() => removeEntry(e.id)} className="h-10 shrink-0 rounded border border-slate-300 px-3 text-xs">지우기</button>
-            </li>
-          ))}
-        </ul>
+        {log.entries.length === 0 ? <p className="rounded-2xl bg-white p-4 text-[14px] text-[#8b95a1]">아직 올라온 소식이 없어요.</p> : (
+          <ul className="divide-y divide-[#f2f4f6] overflow-hidden rounded-2xl bg-white">
+            {[...log.entries].reverse().map((e) => (
+              <li key={e.id} className="flex gap-3 px-4 py-3.5">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13px] text-[#8b95a1]">{fmt(e.at)} · {KINDS.find((k) => k.value === e.kind)?.label}{e.by === "crew" ? " · 팀장" : ""}</p>
+                  {e.text && <p className="mt-1 whitespace-pre-line text-[15px]">{e.text}</p>}
+                  {e.photos.length > 0 && (
+                    <div className="mt-2 flex gap-1.5 overflow-x-auto">
+                      {e.photos.map((p) => (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img key={p.url} src={p.url} alt="" className="h-16 w-16 shrink-0 rounded-lg object-cover" />
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <button type="button" disabled={busy} onClick={() => removeEntry(e.id)} className="h-8 shrink-0 self-start rounded-lg px-2 text-[13px] text-[#8b95a1] active:bg-[#f2f4f6]">지우기</button>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
-      <section className="mt-8 rounded-xl border border-slate-300 bg-white p-4">
-        <h2 className="text-lg font-bold">현장 정보</h2>
-        <label className="mt-3 block text-sm font-semibold" htmlFor="f-title">현장 이름 <span className="font-normal text-slate-500">(고객님께 보입니다)</span></label>
-        <input id="f-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className={input} />
-        <label className="mt-3 block text-sm font-semibold" htmlFor="f-customer">고객님 호칭 (선택)</label>
-        <input id="f-customer" value={form.customer} onChange={(e) => setForm({ ...form, customer: e.target.value })} placeholder="예: 김OO 고객님" className={input} />
+      <Group title="현장 정보" aside={canEdit ? <button type="button" onClick={() => setInfoOpen(true)}>고치기</button> : undefined}>
+        <Row title="고객님 호칭" right={<span className="text-[15px] font-medium text-[#4e5968]">{log.customer || "미입력"}</span>} onClick={canEdit ? () => setInfoOpen(true) : undefined} />
+        <Row title="담당 팀장" right={log.crewName ? <span className="text-[15px] font-medium text-[#4e5968]">{log.crewName}</span> : <Chip tone="danger">미정</Chip>} onClick={canEdit ? () => setInfoOpen(true) : undefined} />
+        <Row title="날짜" right={<span className="text-[15px] font-medium text-[#4e5968]">{log.startDate ? `${md(log.startDate)} ~ ${md(log.endDate || log.startDate)}` : "미정"}</span>} onClick={canEdit ? () => setInfoOpen(true) : undefined} />
+        <Row title="공사 계획" right={<span className="text-[15px] font-medium text-[#4e5968]">{(log.plan ?? []).length}일</span>} onClick={canEdit ? () => setInfoOpen(true) : undefined} />
+        {log.scope ? <Row title="작업 범위" sub={log.scope} /> : null}
+      </Group>
+      {log.status !== "done" && canEdit && <button type="button" onClick={() => void complete()} disabled={busy} className={`${ghostOnWhite} w-full`}>공사 완료 처리 (완료 확인서 열기)</button>}
+
+      <Sheet open={infoOpen} title="현장 정보 고치기" onClose={() => setInfoOpen(false)}>
+        <label className={field} htmlFor="f-title">현장 이름 (고객님께 보여요)
+          <input id="f-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className={input} />
+        </label>
+        <label className={field} htmlFor="f-customer">고객님 호칭 (선택)
+          <input id="f-customer" value={form.customer} onChange={(e) => setForm({ ...form, customer: e.target.value })} placeholder="예: 김OO 고객님" className={input} />
+        </label>
         {canTeam && teams.length > 0 && (
-          <>
-            <label className="mt-3 block text-sm font-semibold" htmlFor="f-team">맡은 팀 <span className="font-normal text-slate-500">(그 팀 팀장 계정에 이 현장이 보여요)</span></label>
+          <label className={field} htmlFor="f-team">맡은 팀 (그 팀 팀장 계정에 이 현장이 보여요)
             <select id="f-team" value={form.team} onChange={(e) => setForm({ ...form, team: e.target.value })} className={input}>
               <option value="">팀 없음</option>
               {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
-          </>
+          </label>
         )}
-        <label className="mt-3 block text-sm font-semibold" htmlFor="f-crew">담당 팀장 (선택)</label>
-        <input id="f-crew" value={form.crewName} onChange={(e) => setForm({ ...form, crewName: e.target.value })} placeholder="예: 박기사" className={input} />
-        <label className="mt-3 block text-sm font-semibold" htmlFor="f-scope">작업 범위 <span className="font-normal text-slate-500">(완료 확인서에 들어갑니다)</span></label>
-        <textarea id="f-scope" value={form.scope} onChange={(e) => setForm({ ...form, scope: e.target.value })} rows={3} placeholder="예: 거실·주방·욕실 2칸 철거, 공용부 보양, 폐기물 반출" className="w-full rounded-lg border border-slate-300 p-3 text-base" />
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <div><label className="block text-sm font-semibold" htmlFor="f-start">시작일</label><input id="f-start" type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} className={input} /></div>
-          <div><label className="block text-sm font-semibold" htmlFor="f-end">완료 예정일</label><input id="f-end" type="date" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} className={input} /></div>
+        <label className={field} htmlFor="f-crew">담당 팀장 (선택)
+          <input id="f-crew" value={form.crewName} onChange={(e) => setForm({ ...form, crewName: e.target.value })} placeholder="예: 박기사" className={input} />
+        </label>
+        <label className={field} htmlFor="f-scope">작업 범위 (완료 확인서에 들어가요)
+          <textarea id="f-scope" value={form.scope} onChange={(e) => setForm({ ...form, scope: e.target.value })} rows={3} placeholder="예: 거실·주방·욕실 2칸 철거, 공용부 보양, 폐기물 반출" className={textarea} />
+        </label>
+        <div className="grid grid-cols-2 gap-3">
+          <label className={field} htmlFor="f-start">시작일<input id="f-start" type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} className={input} /></label>
+          <label className={field} htmlFor="f-end">완료 예정일<input id="f-end" type="date" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} className={input} /></label>
         </div>
-        <div className="mt-4">
-          <p className="text-sm font-semibold">공사 계획 <span className="font-normal text-slate-500">(고객님 화면에 날짜별로 보입니다)</span></p>
-          <ul className="mt-2 flex flex-col gap-2">
+        <div className="grid gap-2">
+          <p className={dsLabel}>공사 계획 (고객님 화면에 날짜별로 보여요)</p>
+          <ul className="flex flex-col gap-2">
             {form.plan.map((p, i) => (
               <li key={i} className="flex gap-2">
-                <input type="date" value={p.date} aria-label={`${i + 1}번째 계획 날짜`} onChange={(e) => setForm({ ...form, plan: form.plan.map((x, j) => (j === i ? { ...x, date: e.target.value } : x)) })} className="min-h-11 w-36 shrink-0 rounded-lg border border-slate-300 px-2 text-sm" />
-                <input value={p.text} aria-label={`${i + 1}번째 계획 내용`} placeholder="예: 보양, 거실·주방 철거" onChange={(e) => setForm({ ...form, plan: form.plan.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)) })} className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-base" />
-                <button type="button" aria-label={`${i + 1}번째 계획 빼기`} onClick={() => setForm({ ...form, plan: form.plan.filter((_, j) => j !== i) })} className="h-11 w-11 shrink-0 rounded-lg border border-slate-300">×</button>
+                <input type="date" value={p.date} aria-label={`${i + 1}번째 계획 날짜`} onChange={(e) => setForm({ ...form, plan: form.plan.map((x, j) => (j === i ? { ...x, date: e.target.value } : x)) })} className="h-12 w-36 shrink-0 rounded-xl border border-[#e5e8eb] bg-white px-2 text-[14px]" />
+                <input value={p.text} aria-label={`${i + 1}번째 계획 내용`} placeholder="예: 보양, 거실·주방 철거" onChange={(e) => setForm({ ...form, plan: form.plan.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)) })} className="h-12 min-w-0 flex-1 rounded-xl border border-[#e5e8eb] bg-white px-3 text-base" />
+                <button type="button" aria-label={`${i + 1}번째 계획 빼기`} onClick={() => setForm({ ...form, plan: form.plan.filter((_, j) => j !== i) })} className="h-12 w-12 shrink-0 rounded-xl bg-white text-[#8b95a1] ring-1 ring-[#e5e8eb]">×</button>
               </li>
             ))}
           </ul>
@@ -256,36 +292,32 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
             const last = form.plan[form.plan.length - 1]?.date || form.startDate || todayKst();
             const next = form.plan.length ? new Date(new Date(`${last}T12:00:00+09:00`).getTime() + 86_400_000).toISOString().slice(0, 10) : last;
             setForm({ ...form, plan: [...form.plan, { date: next, text: "" }] });
-          }} className="mt-2 min-h-11 w-full rounded-lg border border-dashed border-slate-400 text-sm">+ 하루 계획 추가</button>
+          }} className="h-11 w-full rounded-xl border border-dashed border-[#c9ced4] bg-white text-[14px] font-semibold text-[#4e5968]">+ 하루 계획 추가</button>
         </div>
-        <details className="mt-4 rounded-lg border border-slate-200 p-3">
-          <summary className="cursor-pointer text-sm font-semibold">체크리스트 항목 고치기 ({form.checklist.length})</summary>
+        <details className="rounded-2xl bg-white p-4">
+          <summary className="cursor-pointer text-[15px] font-semibold">체크리스트 항목 고치기 ({form.checklist.length})</summary>
           <ul className="mt-3 space-y-2">
             {form.checklist.map((c, i) => (
               <li key={c.id} className="flex gap-2">
-                <input value={c.label} aria-label={`${i + 1}번째 체크 항목`} onChange={(e) => setForm({ ...form, checklist: form.checklist.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })} className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-base" />
-                <button type="button" aria-label={`${i + 1}번째 체크 항목 빼기`} onClick={() => setForm({ ...form, checklist: form.checklist.filter((_, j) => j !== i) })} className="h-11 w-11 shrink-0 rounded-lg border border-slate-300">×</button>
+                <input value={c.label} aria-label={`${i + 1}번째 체크 항목`} onChange={(e) => setForm({ ...form, checklist: form.checklist.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })} className="h-11 min-w-0 flex-1 rounded-xl border border-[#e5e8eb] px-3 text-base" />
+                <button type="button" aria-label={`${i + 1}번째 체크 항목 빼기`} onClick={() => setForm({ ...form, checklist: form.checklist.filter((_, j) => j !== i) })} className="h-11 w-11 shrink-0 rounded-xl text-[#8b95a1] ring-1 ring-[#e5e8eb]">×</button>
               </li>
             ))}
           </ul>
-          <button type="button" onClick={() => setForm({ ...form, checklist: [...form.checklist, { id: `n${Date.now().toString(36)}`, label: "" }] })} className="mt-2 min-h-11 rounded-lg border border-dashed border-slate-400 px-3 text-sm">+ 항목 추가</button>
-          <p className="mt-2 text-xs text-slate-500">항목 이름·추가·삭제는 &lsquo;현장 정보 저장&rsquo;을 눌러야 반영됩니다. 체크 여부는 위 체크리스트에서 바로 바뀝니다.</p>
+          <button type="button" onClick={() => setForm({ ...form, checklist: [...form.checklist, { id: `n${Date.now().toString(36)}`, label: "" }] })} className="mt-2 h-11 rounded-xl border border-dashed border-[#c9ced4] px-3 text-[14px] font-semibold text-[#4e5968]">+ 항목 추가</button>
+          <p className="mt-2 text-[12px] text-[#8b95a1]">항목 이름·추가·삭제는 아래 저장을 눌러야 반영돼요. 체크 여부는 체크리스트에서 바로 바뀌어요.</p>
         </details>
-        <label className="mt-3 block text-sm font-semibold" htmlFor="f-status">상태</label>
-        <select id="f-status" value={statusTouched ? form.status : log.status} onChange={(e) => { setStatusTouched(true); setForm({ ...form, status: e.target.value as FieldLog["status"] }); }} className={input}>
-          <option value="scheduled">공사 예정</option>
-          <option value="working">철거 진행 중</option>
-          <option value="done">공사 완료</option>
-        </select>
-        {(statusTouched ? form.status : log.status) === "done" && (<><label className="mt-3 block text-sm font-semibold" htmlFor="f-done">완료일</label><input id="f-done" type="date" value={form.completedAt} onChange={(e) => setForm({ ...form, completedAt: e.target.value })} className={input} /></>)}
-        <button type="button" onClick={() => void saveInfo()} disabled={busy || !canEdit} className="mt-4 min-h-12 w-full rounded-lg bg-[#23392f] font-semibold text-white disabled:opacity-50">현장 정보 저장</button>
-        {log.status !== "done" && canEdit && <button type="button" onClick={complete} disabled={busy} className="mt-2 min-h-12 w-full rounded-lg border border-[#23392f] font-semibold">공사 완료 처리 (완료 확인서 열기)</button>}
-      </section>
-
-      <div className="mt-10 flex flex-wrap gap-x-6 gap-y-3 text-sm">
-        <button type="button" onClick={regenerateCrew} className="text-slate-600 underline">팀장용 링크 새로 만들기</button>
-        <button type="button" onClick={removeSite} className="text-red-600 underline">이 현장 일지 삭제</button>
-      </div>
-    </div>
+        <label className={field} htmlFor="f-status">상태
+          <select id="f-status" value={statusTouched ? form.status : log.status} onChange={(e) => { setStatusTouched(true); setForm({ ...form, status: e.target.value as FieldLog["status"] }); }} className={input}>
+            <option value="scheduled">공사 예정</option>
+            <option value="working">철거 진행 중</option>
+            <option value="done">공사 완료</option>
+          </select>
+        </label>
+        {(statusTouched ? form.status : log.status) === "done" && (<label className={field} htmlFor="f-done">완료일<input id="f-done" type="date" value={form.completedAt} onChange={(e) => setForm({ ...form, completedAt: e.target.value })} className={input} /></label>)}
+        {msg && <Notice tone="success">{msg}</Notice>}
+        <button type="button" onClick={() => void saveInfo().then((ok) => { if (ok) setInfoOpen(false); })} disabled={busy || !canEdit} className={btnBlock}>현장 정보 저장</button>
+      </Sheet>
+    </Page>
   );
 }

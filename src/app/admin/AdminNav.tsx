@@ -29,27 +29,27 @@ export default function AdminNav({ path: pathProp, tabs, staffName }: { path?: s
   const on = shown.some((t) => t.href === at) ? at : "/admin/more";
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
+      <header className="sticky top-0 z-40 bg-[#f2f4f6]/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-2xl items-center gap-2 px-4 py-2 md:max-w-4xl">
-          <Link href="/admin" className="mr-2 flex min-h-11 items-center gap-2 font-extrabold tracking-tight text-[#23392f]">
-            <span className="grid h-7 w-7 place-items-center rounded-md bg-[#23392f] text-[11px] font-black text-white">DA</span>
+          <Link href="/admin" className="mr-2 flex min-h-11 items-center gap-2 text-[17px] font-bold tracking-tight text-[#191f28]">
+            <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#23392f] text-[11px] font-black text-white">DA</span>
             다다 관리
           </Link>
-          {staffName ? <span className="truncate text-xs text-slate-500">{staffName}</span> : null}
+          {staffName ? <span className="truncate rounded-md bg-white px-2 py-0.5 text-[12px] font-semibold text-[#4e5968]">{staffName}</span> : null}
           <nav aria-label="관리자 메뉴" className="ml-auto hidden gap-1 md:flex">
             {shown.map((t) => (
-              <Link key={t.href} href={t.href} aria-current={on === t.href ? "page" : undefined} className={`flex min-h-11 items-center rounded-lg px-4 text-sm font-semibold ${on === t.href ? "bg-[#23392f] text-white" : "text-slate-600 hover:bg-slate-100"}`}>{t.label}</Link>
+              <Link key={t.href} href={t.href} aria-current={on === t.href ? "page" : undefined} className={`flex min-h-11 items-center rounded-lg px-4 text-sm font-semibold ${on === t.href ? "bg-white text-[#191f28]" : "text-[#6b7684] hover:bg-white/60"}`}>{t.label}</Link>
             ))}
           </nav>
         </div>
       </header>
-      <nav aria-label="관리자 메뉴" className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+      <nav aria-label="관리자 메뉴" className="fixed inset-x-0 bottom-0 z-40 rounded-t-[20px] bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_0_#e5e8eb,0_-6px_20px_rgba(0,0,0,0.04)] backdrop-blur md:hidden">
         <ul className="mx-auto grid max-w-2xl" style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}>
           {shown.map((t) => {
             const active = on === t.href;
             return (
               <li key={t.href}>
-                <Link href={t.href} aria-current={active ? "page" : undefined} className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${active ? "text-[#23392f]" : "text-slate-400"}`}>
+                <Link href={t.href} aria-current={active ? "page" : undefined} className={`flex min-h-[58px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${active ? "text-[#191f28]" : "text-[#b0b8c1]"}`}>
                   <Icon name={t.icon} on={active} />
                   {t.label}
                 </Link>

@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LEAD_SOURCE_LABEL, LEAD_STATUS_LABEL, leadSource, type Lead, type LeadStatus } from "@/lib/leadShared";
 import { manwon } from "@/lib/pricing";
 import { ago } from "../LeadsInbox";
+import { Chip, Group, Icon, MoreMenu, Notice, Page, PageHead, QuickActions, Row, Sheet, btn, btnBlock, ghost, ghostOnWhite, input, label, type ChipTone } from "../../ds";
 
 const FLOW: LeadStatus[] = ["new", "contacted", "visit", "quoted", "won", "lost"];
 
@@ -20,6 +20,7 @@ const NEXT: Record<LeadStatus, string> = {
 };
 
 type Who = { id: string; name: string };
+const STATUS_CHIP: Record<LeadStatus, ChipTone> = { new: "danger", contacted: "warn", visit: "info", quoted: "info", won: "accent", lost: "neutral" };
 
 export default function LeadDetail({ initial, canEdit = true, canAssign = true, canDelete = true }: { initial: Lead; canEdit?: boolean; canAssign?: boolean; canDelete?: boolean }) {
   const router = useRouter();
@@ -38,6 +39,7 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [link, setLink] = useState("");
+  const [sheet, setSheet] = useState<null | "status" | "assign" | "contract">(null);
 
   async function save(patch: Record<string, unknown>, ok: string) {
     setBusy(true);
@@ -128,60 +130,88 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
   const digits = lead.phone.replace(/[^0-9]/g, "");
   const smsBody = encodeURIComponent(`안녕하세요, 다다철거입니다. ${leadSource(lead) === "web" ? "홈페이지로 남겨주신" : "문의 주신"} ${lead.area} 철거 상담 건으로 연락드렸습니다.`);
 
+  const src = leadSource(lead);
+  // 상태마다 큰 버튼 하나
+  const nextAction: { label: string; run: () => void } | null = !canEdit ? null
+    : lead.status === "new" ? { label: "연락했어요", run: () => void save({ status: "contacted" }, "'연락함'으로 바꿨어요.") }
+    : lead.status === "contacted" ? { label: "방문 잡았어요", run: () => void save({ status: "visit" }, "'방문 예정'으로 바꿨어요.") }
+    : lead.status === "visit" ? { label: "견적 보냈어요", run: () => void save({ status: "quoted" }, "'견적 보냄'으로 바꿨어요.") }
+    : lead.status === "quoted" ? { label: "계약 연결하기", run: () => setSheet("contract") }
+    : lead.status === "won" ? (lead.siteId ? { label: "현장 일지 열기", run: () => router.push(`/admin/sites/${lead.siteId}`) } : { label: "현장 일지 만들기", run: () => void convert() })
+    : { label: "다시 진행하기", run: () => void save({ status: "contacted" }, "'연락함'으로 바꿨어요.") };
+
   return (
-    <div className="mx-auto max-w-2xl px-4 py-6 pb-24 text-slate-900">
-      <Link href="/admin/leads" className="text-sm text-slate-500">← 상담</Link>
-      <div className="mt-3 flex items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold">{lead.area}</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            <span className="mr-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600">{LEAD_SOURCE_LABEL[leadSource(lead)]}</span>
-            {lead.name ? `${lead.name} · ` : ""}{ago(lead.createdAt)} 접수{lead.wantDate ? ` · 희망 ${lead.wantDate}` : ""}
-          </p>
-        </div>
-        <span className="shrink-0 rounded bg-slate-100 px-2 py-1 text-xs font-semibold">{LEAD_STATUS_LABEL[lead.status]}</span>
-      </div>
+    <Page>
+      <PageHead
+        back={{ href: "/admin/leads", label: "상담" }}
+        eyebrow={<span className="flex items-center gap-1.5"><Chip tone={STATUS_CHIP[lead.status]}>{LEAD_STATUS_LABEL[lead.status]}</Chip><Chip>{LEAD_SOURCE_LABEL[src]}</Chip></span>}
+        title={lead.area}
+        sub={<>{lead.name ? `${lead.name} · ` : ""}{ago(lead.createdAt)} 접수{lead.wantDate ? ` · 희망 ${lead.wantDate}` : ""}</>}
+        right={<MoreMenu items={[
+          !lead.piiHidden && !!digits && { label: "전화번호 복사", sub: lead.phone, onClick: () => void copyPhone() },
+          { label: "견적서에 옮길 내용 복사", sub: "손님 정보와 계산 내용", onClick: () => void copyForContract() },
+          canDelete ? { label: "이 신청 삭제", sub: "사진과 연락처도 함께 지워져요", onClick: () => void remove(), danger: true }
+            : canEdit ? { label: "지우기 요청", sub: "승인되면 지워져요", onClick: () => void requestRemove(), danger: true } : null,
+        ]} />}
+      />
 
       {lead.piiHidden ? (
-        <p className="mt-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-600">손님 연락처는 가려져 있어요. 연락처를 볼 권한이 있는 사람이 연락해 주세요.</p>
+        <Notice>손님 연락처는 가려져 있어요. 연락처를 볼 권한이 있는 사람이 연락해 주세요.</Notice>
       ) : digits ? (
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          <a href={`tel:${digits}`} className="flex min-h-12 items-center justify-center rounded-lg bg-[#23392f] font-semibold text-white">전화</a>
-          <a href={`sms:${digits}?&body=${smsBody}`} className="flex min-h-12 items-center justify-center rounded-lg border border-[#23392f] font-semibold">문자</a>
-          <button type="button" onClick={copyPhone} className="min-h-12 rounded-lg border border-slate-300 text-sm">{lead.phone}</button>
-        </div>
+        <QuickActions items={[
+          { label: "전화", icon: "phone", href: `tel:${digits}`, primary: true },
+          { label: "문자", icon: "sms", href: `sms:${digits}?&body=${smsBody}` },
+          { label: "번호 복사", icon: "copy", onClick: () => void copyPhone() },
+        ]} />
       ) : (
-        <p className="mt-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-600">전화번호 없이 넣은 문의예요. {LEAD_SOURCE_LABEL[leadSource(lead)]} 채팅으로 연락해 주세요.</p>
+        <Notice>전화번호 없이 넣은 문의예요. {LEAD_SOURCE_LABEL[src]} 채팅으로 연락해 주세요.</Notice>
       )}
 
-      <p className="mt-4 rounded-xl border border-slate-200 bg-white p-3 text-sm"><b className="mr-1 text-[#23392f]">다음 할 일</b>{NEXT[lead.status]}</p>
+      {msg && <Notice tone="success">{msg}</Notice>}
 
-      <section className="mt-4 rounded-xl border border-slate-200 bg-white p-3 text-sm">
-        <div className="flex items-center justify-between gap-3">
-          <span><b className="mr-1 text-[#23392f]">담당</b>{lead.assignee ? who(lead.assignee) : "아직 안 맡김"}</span>
-          {canAssign && people && people.length > 0 ? (
-            <label className="flex items-center gap-2">
-              <span className="sr-only">담당자 바꾸기</span>
-              <select value={lead.assignee ?? ""} disabled={busy} onChange={(e) => save({ assignee: e.target.value }, e.target.value ? `${who(e.target.value)}님에게 맡겼습니다.` : "담당을 비웠습니다.")} className="min-h-11 rounded-lg border border-slate-300 bg-white px-2 text-base">
-                <option value="">안 맡김</option>
-                {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
-            </label>
-          ) : null}
-        </div>
-      </section>
+      <div className="grid gap-3 rounded-2xl bg-white p-5">
+        <p className="text-[13px] font-bold text-[#8b95a1]">다음 할 일</p>
+        <p className="-mt-2 text-[17px] font-semibold leading-snug">{NEXT[lead.status]}</p>
+        {nextAction && <button type="button" disabled={busy} onClick={nextAction.run} className={btnBlock}>{nextAction.label}</button>}
+      </div>
 
-      {msg && <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm" role="status">{msg}</p>}
+      <Group title="진행">
+        <Row title="진행 상태" onClick={canEdit ? () => setSheet("status") : undefined} right={<Chip tone={STATUS_CHIP[lead.status]}>{LEAD_STATUS_LABEL[lead.status]}</Chip>} />
+        <Row title="담당" onClick={canAssign && people && people.length > 0 ? () => setSheet("assign") : undefined}
+          right={<span className={`text-[15px] font-medium ${lead.assignee ? "text-[#191f28]" : "text-[#8b95a1]"}`}>{lead.assignee ? who(lead.assignee) : "아직 안 맡김"}</span>} />
+        {lead.siteId
+          ? <Row title="현장 일지" sub="이 상담으로 만든 현장" href={`/admin/sites/${lead.siteId}`} right={<Chip tone="accent">있음</Chip>} />
+          : <Row title="계약·현장 일지" sub="서명 링크 연결 또는 바로 만들기" onClick={() => setSheet("contract")} right={<Chip>아직</Chip>} />}
+      </Group>
+
+      {lead.quote && (
+        <section className="grid gap-2">
+          <h2 className="px-1 text-[15px] font-bold">손님이 계산한 내용</h2>
+          <div className="rounded-2xl bg-white p-5">
+            <p className="text-[13px] font-semibold text-[#8b95a1]">{lead.quote.type}</p>
+            <p className="mt-0.5 text-[24px] font-bold tabular-nums">예상 {manwon(lead.quote.total)}</p>
+            {lead.quote.subsidy > 0 && <p className="text-[14px] text-[#4e5968]">지원금 빼면 {manwon(lead.quote.pay)}</p>}
+            <pre className="mt-3 whitespace-pre-wrap border-t border-[#f2f4f6] pt-3 font-sans text-[14px] leading-6 text-[#4e5968]">{lead.quote.summary}</pre>
+          </div>
+        </section>
+      )}
+
+      {lead.memo && (
+        <section className="grid gap-2">
+          <h2 className="px-1 text-[15px] font-bold">{src === "web" ? "손님 메모" : "받은 내용"}</h2>
+          <p className="whitespace-pre-line rounded-2xl bg-white p-5 text-[15px] leading-6">{lead.memo}</p>
+        </section>
+      )}
 
       {lead.photos.length > 0 && (
-        <section className="mt-6">
-          <h2 className="text-sm font-bold text-slate-500">현장 사진 {lead.photos.length}장</h2>
-          <ul className="mt-2 grid grid-cols-3 gap-1">
+        <section className="grid gap-2">
+          <h2 className="px-1 text-[15px] font-bold">현장 사진 <span className="font-medium text-[#8b95a1]">{lead.photos.length}장</span></h2>
+          <ul className="grid grid-cols-3 gap-1.5">
             {lead.photos.map((u, i) => (
               <li key={u}>
                 <a href={u} target="_blank" rel="noopener noreferrer">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={u} alt={`현장 사진 ${i + 1}`} className="aspect-square w-full rounded object-cover" />
+                  <img src={u} alt={`현장 사진 ${i + 1}`} className="aspect-square w-full rounded-xl object-cover" />
                 </a>
               </li>
             ))}
@@ -189,65 +219,53 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
         </section>
       )}
 
-      {lead.quote && (
-        <section className="mt-6 rounded-xl border border-slate-200 bg-white p-4">
-          <h2 className="text-sm font-bold text-slate-500">손님이 계산한 내용</h2>
-          <p className="mt-1 text-lg font-bold">{lead.quote.type} · 예상 {manwon(lead.quote.total)}{lead.quote.subsidy > 0 ? ` (지원금 빼면 ${manwon(lead.quote.pay)})` : ""}</p>
-          <pre className="mt-2 whitespace-pre-wrap font-sans text-sm leading-6 text-slate-700">{lead.quote.summary}</pre>
-        </section>
-      )}
-      {lead.memo && (
-        <section className="mt-4 rounded-xl bg-slate-50 p-4">
-          <h2 className="text-sm font-bold text-slate-500">{leadSource(lead) === "web" ? "손님 메모" : "받은 내용"}</h2>
-          <p className="mt-1 whitespace-pre-line text-sm">{lead.memo}</p>
-        </section>
-      )}
+      <section className="grid gap-2">
+        <label className="px-1 text-[15px] font-bold" htmlFor="lead-note">내부 메모 <span className="font-medium text-[#8b95a1]">손님에게 안 보여요</span></label>
+        <div className="grid gap-2 rounded-2xl bg-white p-4">
+          <textarea id="lead-note" value={note} onChange={(e) => setNote(e.target.value)} rows={3} disabled={!canEdit} placeholder="예: 12/10 오후 3시 방문 약속, 보증금 문제로 날짜 유동적" className="block w-full resize-none rounded-xl bg-[#f9fafb] p-3.5 text-base outline-none placeholder:text-[#b0b8c1] focus:ring-1 focus:ring-[#23392f]" />
+          {note !== lead.note && <button type="button" disabled={busy || !canEdit} onClick={() => save({ note }, "메모를 저장했어요.")} className={btn}>메모 저장</button>}
+        </div>
+      </section>
 
-      <section className="mt-6">
-        <h2 className="text-sm font-bold text-slate-500">진행 상태</h2>
-        <div className="mt-2 flex flex-wrap gap-2">
+      <Sheet open={sheet === "status"} title="진행 상태 바꾸기" onClose={() => setSheet(null)}>
+        <ul className="divide-y divide-[#f2f4f6] overflow-hidden rounded-2xl bg-white">
           {FLOW.map((s) => (
-            <button key={s} type="button" disabled={busy || !canEdit} onClick={() => save({ status: s }, `'${LEAD_STATUS_LABEL[s]}'(으)로 바꿨습니다.`)} className={`min-h-11 rounded-lg border px-3 text-sm ${lead.status === s ? "border-[#23392f] bg-[#23392f] text-white" : "border-slate-300 bg-white"}`}>{LEAD_STATUS_LABEL[s]}</button>
+            <Row key={s} title={LEAD_STATUS_LABEL[s]} onClick={() => { setSheet(null); if (s !== lead.status) void save({ status: s }, `'${LEAD_STATUS_LABEL[s]}'(으)로 바꿨어요.`); }}
+              right={lead.status === s ? <Icon name="check" className="text-[#23392f]" /> : undefined} />
           ))}
-        </div>
-        <label className="mt-4 block text-sm font-bold text-slate-500" htmlFor="lead-note">내부 메모 <span className="font-normal">(손님에게 안 보임)</span></label>
-        <textarea id="lead-note" value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder="예: 12/10 오후 3시 방문 약속, 보증금 문제로 날짜 유동적" className="mt-1 w-full rounded-lg border border-slate-300 p-3 text-base" />
-        <button type="button" disabled={busy || !canEdit || note === lead.note} onClick={() => save({ note }, "메모를 저장했습니다.")} className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 font-semibold disabled:opacity-40">메모 저장</button>
-      </section>
+        </ul>
+      </Sheet>
 
-      <section className="mt-6 rounded-xl border border-[#e85c2c] bg-[#fff7f3] p-4">
-        <h2 className="font-bold">전자 계약서</h2>
-        <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-slate-700">
-          <li>계약서 앱 견적서 도구에서 견적서를 만들고 &lsquo;이 견적으로 계약서 만들기&rsquo;로 계약서를 보냅니다.</li>
-          <li>손님이 본인 확인 뒤 서명하면, 손님께 보낸 서명 링크를 아래에 붙여 넣으세요.</li>
-          <li>계약서 내용으로 현장 일지가 만들어지고 이 상담은 &lsquo;계약&rsquo;이 됩니다.</li>
+      <Sheet open={sheet === "assign"} title="담당 정하기" onClose={() => setSheet(null)}>
+        <ul className="divide-y divide-[#f2f4f6] overflow-hidden rounded-2xl bg-white">
+          {[{ id: "", name: "안 맡김" }, ...(people ?? [])].map((x) => (
+            <Row key={x.id || "none"} title={x.name} onClick={() => { setSheet(null); if (x.id !== (lead.assignee ?? "")) void save({ assignee: x.id }, x.id ? `${x.name}님에게 맡겼어요.` : "담당을 비웠어요."); }}
+              right={(lead.assignee ?? "") === x.id ? <Icon name="check" className="text-[#23392f]" /> : undefined} />
+          ))}
+        </ul>
+      </Sheet>
+
+      <Sheet open={sheet === "contract"} title="계약 연결하기" onClose={() => setSheet(null)}>
+        <ol className="grid gap-3 rounded-2xl bg-white p-4 text-[15px] leading-snug">
+          {["계약서 앱 견적서 도구에서 견적서를 만들고 '이 견적으로 계약서 만들기'로 보내요.", "손님이 본인 확인 뒤 서명하면, 손님께 보낸 서명 링크를 아래에 붙여 넣어요.", "계약서 내용으로 현장 일지가 만들어지고 이 상담은 '계약'이 돼요."].map((t, i) => (
+            <li key={i} className="flex gap-3"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#eaf1ec] text-[13px] font-bold text-[#23392f]">{i + 1}</span><span>{t}</span></li>
+          ))}
         </ol>
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <a href="https://admin.bandeutjipsuri.co.kr/quote/" target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center justify-center rounded-lg bg-[#e85c2c] px-2 text-center text-sm font-semibold text-white">견적서 도구 열기 ↗</a>
-          <button type="button" onClick={copyForContract} className="min-h-12 rounded-lg border border-[#e85c2c] bg-white px-2 text-sm font-semibold">옮길 내용 복사</button>
+        <div className="grid grid-cols-2 gap-2">
+          <a href="https://admin.bandeutjipsuri.co.kr/quote/" target="_blank" rel="noopener noreferrer" className={ghostOnWhite}>견적서 도구 ↗</a>
+          <button type="button" onClick={() => void copyForContract()} className={ghostOnWhite}>옮길 내용 복사</button>
         </div>
-        <label className="mt-4 block text-sm font-semibold" htmlFor="lead-contract-link">서명 끝난 계약서 링크</label>
-        <input id="lead-contract-link" value={link} onChange={(e) => setLink(e.target.value)} inputMode="url" placeholder="https://sign.bandeutjipsuri.co.kr/s/?t=…" className="mt-1 min-h-12 w-full rounded-lg border border-slate-300 px-3 text-base" />
-        <button type="button" disabled={busy || !link.trim()} onClick={connectContract} className="mt-2 min-h-12 w-full rounded-lg bg-[#23392f] font-semibold text-white disabled:opacity-40">계약서 연결 → 현장 일지</button>
-      </section>
-
-      <section className="mt-6 rounded-xl border border-[#23392f] p-4">
-        {lead.siteId ? (
-          <>
-            <p className="font-semibold">이 상담으로 만든 현장 일지가 있습니다.</p>
-            <Link href={`/admin/sites/${lead.siteId}`} className="mt-2 flex min-h-12 items-center justify-center rounded-lg bg-[#23392f] font-semibold text-white">현장 일지 열기</Link>
-          </>
-        ) : (
-          <>
-            <p className="font-semibold">계약서 링크 없이 계약하셨나요?</p>
-            <p className="mt-1 text-sm text-slate-600">현장 일지를 만들면 상태가 &lsquo;계약&rsquo;으로 바뀌고, 지역·작업 범위·희망 날짜가 자동으로 채워집니다.</p>
-            <button type="button" disabled={busy} onClick={convert} className="mt-3 min-h-12 w-full rounded-lg bg-[#23392f] font-semibold text-white disabled:opacity-50">계약 → 현장 일지 만들기</button>
-          </>
+        <label className={label} htmlFor="lead-contract-link">서명 끝난 계약서 링크
+          <input id="lead-contract-link" value={link} onChange={(e) => setLink(e.target.value)} inputMode="url" placeholder="https://sign.bandeutjipsuri.co.kr/s/?t=…" className={input} />
+        </label>
+        <button type="button" disabled={busy || !link.trim()} onClick={() => void connectContract()} className={btnBlock}>계약서 연결하고 현장 일지 만들기</button>
+        {!lead.siteId && (
+          <div className="grid gap-2 border-t border-[#e5e8eb] pt-4">
+            <p className="text-[14px] text-[#6b7684]">계약서 링크 없이 계약했다면, 현장 일지를 바로 만들 수 있어요. 지역·작업 범위·희망 날짜가 채워지고 상태가 &lsquo;계약&rsquo;이 돼요.</p>
+            <button type="button" disabled={busy} onClick={() => void convert()} className={ghost}>링크 없이 현장 일지 만들기</button>
+          </div>
         )}
-      </section>
-
-      {canDelete ? <button type="button" onClick={remove} className="mt-10 text-sm text-red-600 underline">이 신청 삭제 (개인정보 함께 삭제)</button>
-        : canEdit ? <button type="button" onClick={requestRemove} className="mt-10 text-sm text-slate-500 underline">지우기 요청 (승인 뒤 삭제)</button> : null}
-    </div>
+      </Sheet>
+    </Page>
   );
 }

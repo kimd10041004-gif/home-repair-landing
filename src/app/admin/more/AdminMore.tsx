@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import PushToggle from "../PushToggle";
 import { MORE_GROUPS, type MoreGroup } from "../adminLinks";
+import { Group, Page, PageHead, Row, ghostOnWhite } from "../ds";
 
 export default function AdminMore({ groups = MORE_GROUPS, root = true, name = "사장님" }: { groups?: MoreGroup[]; root?: boolean; name?: string }) {
   const router = useRouter();
@@ -13,43 +13,33 @@ export default function AdminMore({ groups = MORE_GROUPS, root = true, name = "�
     router.refresh();
   }
   return (
-    <div className="mx-auto max-w-2xl px-4 py-6 pb-28 text-slate-900">
-      <h1 className="text-2xl font-bold">더보기</h1>
-      <p className="mt-1 text-sm text-slate-500">{name}{root ? "" : " · 직원 계정"}으로 로그인했어요.</p>
+    <Page>
+      <PageHead title="더보기" />
+      <div className="flex items-center gap-3 rounded-2xl bg-white p-4">
+        <span aria-hidden className="grid h-12 w-12 place-items-center rounded-full bg-[#eaf1ec] text-[18px] font-bold text-[#23392f]">{name.slice(0, 1)}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[17px] font-bold">{name}</span>
+          <span className="block text-[14px] text-[#8b95a1]">{root ? "사장님 계정 · 모든 권한" : "직원 계정"}</span>
+        </span>
+      </div>
       {groups.map((g) => (
-        <section key={g.title} className="mt-6">
-          <h2 className="text-sm font-bold text-slate-500">{g.title}</h2>
-          {g.note ? <p className="mt-0.5 text-[13px] leading-snug text-slate-400">{g.note}</p> : null}
-          <ul className="mt-2 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
-            {g.links.map((l) => {
-              const inner = (
-                <>
-                  <span className="min-w-0 flex-1">
-                    <b className="block">{l.label}</b>
-                    <span className="block truncate text-xs text-slate-500">{l.desc}</span>
-                  </span>
-                  <span className="shrink-0 text-slate-400" aria-hidden="true">{l.external ? "↗" : "›"}</span>
-                </>
-              );
-              return (
-                <li key={l.label}>
-                  {l.external ? (
-                    <a href={l.href} target="_blank" rel="noopener noreferrer" className="flex min-h-14 items-center gap-3 px-4 py-3">{inner}<span className="sr-only">(새 창)</span></a>
-                  ) : (
-                    <Link href={l.href} className="flex min-h-14 items-center gap-3 px-4 py-3">{inner}</Link>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+        <Group key={g.title} title={g.title} footer={g.note || undefined}>
+          {g.links.map((l) => l.external ? (
+            <li key={l.label}>
+              <a href={l.href} target="_blank" rel="noopener noreferrer" className="flex min-h-[60px] items-center gap-3 px-4 py-3 active:bg-[#f9fafb]">
+                <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold">{l.label}</span><span className="block truncate text-[14px] text-[#6b7684]">{l.desc}</span></span>
+                <span aria-hidden className="shrink-0 text-[#b0b8c1]">↗</span><span className="sr-only">(새 창)</span>
+              </a>
+            </li>
+          ) : <Row key={l.label} title={l.label} sub={l.desc} href={l.href} />)}
+        </Group>
       ))}
-      <section className="mt-6">
-        <h2 className="text-sm font-bold text-slate-500">이 휴대폰</h2>
+      <section className="grid gap-2">
+        <h2 className="px-1 text-[15px] font-bold">이 휴대폰</h2>
         <PushToggle />
-        {!root && <p className="mt-2 text-xs leading-5 text-slate-500">내가 볼 수 있는 일만 알려요(맡은 상담, 승인 요청 결과 등).</p>}
+        {!root && <p className="px-1 text-[13px] leading-snug text-[#8b95a1]">내가 볼 수 있는 일만 알려요(맡은 상담, 승인 요청 결과 등).</p>}
       </section>
-      <button type="button" onClick={() => void logout()} className="mt-8 min-h-12 w-full rounded-xl border border-slate-300 bg-white font-semibold text-slate-700">로그아웃</button>
-    </div>
+      <button type="button" onClick={() => void logout()} className={`${ghostOnWhite} w-full text-[#6b7684]`}>로그아웃</button>
+    </Page>
   );
 }

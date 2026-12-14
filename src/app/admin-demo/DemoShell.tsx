@@ -143,8 +143,8 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
       const c = (b.contact && typeof b.contact === "object" ? b.contact : null) as Record<string, unknown> | null;
       if (c && LEAD_CONTACT_KINDS.includes(c.kind as LeadContactKind)) add.push({ at, by, byName, kind: c.kind as LeadContactKind, ...(typeof c.text === "string" && c.text.trim() ? { text: c.text.trim().slice(0, 200) } : {}) });
       if (l.status !== was.status) add.push({ at, by, byName, kind: "status", text: `${LEAD_STATUS_LABEL[was.status]} → ${LEAD_STATUS_LABEL[l.status]}` });
-      if ((l.visitAt ?? "") !== was.visitAt) add.push({ at, by, byName, kind: "visit", text: l.visitAt ? `방문 약속 ${visitText(l.visitAt)}` : "방문 약속 지움" });
-      if (l.nextAt && l.nextAt !== was.nextAt) add.push({ at, by, byName, kind: "next", text: `다음 연락 ${visitText(l.nextAt)}` });
+      if ((l.visitAt ?? "") !== was.visitAt) add.push({ at, by, byName, kind: "visit", text: l.visitAt ? visitText(l.visitAt) : "약속 지움" });
+      if (l.nextAt && l.nextAt !== was.nextAt) add.push({ at, by, byName, kind: "next", text: visitText(l.nextAt) });
       if (add.length) l.log = [...(l.log ?? []), ...add].slice(-60);
       return json(l);
     }

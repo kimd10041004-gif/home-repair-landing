@@ -172,8 +172,8 @@ export async function updateLeadState(id: string, input: unknown): Promise<Lead 
   const c = (r.contact && typeof r.contact === "object" ? r.contact : null) as Record<string, unknown> | null;
   if (c && LEAD_CONTACT_KINDS.includes(c.kind as LeadContactKind)) add.push({ at, by, byName, kind: c.kind as LeadContactKind, ...(str(c.text, 200) ? { text: str(c.text, 200) } : {}) });
   if (state.status !== prev.status) add.push({ at, by, byName, kind: "status", text: `${LEAD_STATUS_LABEL[prev.status]} → ${LEAD_STATUS_LABEL[state.status]}` });
-  if ((state.visitAt ?? "") !== (prev.visitAt ?? "")) add.push({ at, by, byName, kind: "visit", text: state.visitAt ? `방문 약속 ${visitText(state.visitAt)}` : "방문 약속 지움" });
-  if (state.nextAt && state.nextAt !== prev.nextAt) add.push({ at, by, byName, kind: "next", text: `다음 연락 ${visitText(state.nextAt)}` });
+  if ((state.visitAt ?? "") !== (prev.visitAt ?? "")) add.push({ at, by, byName, kind: "visit", text: state.visitAt ? visitText(state.visitAt) : "약속 지움" });
+  if (state.nextAt && state.nextAt !== prev.nextAt) add.push({ at, by, byName, kind: "next", text: visitText(state.nextAt) });
   const log = [...(prev.log ?? []), ...add].slice(-60);
   if (log.length) state.log = log;
   await putJson(`${ROOT}${id}/s-${String(Date.now()).padStart(13, "0")}-${token(6)}.json`, state);

@@ -30,9 +30,9 @@ export function demoLeads(): Lead[] {
     lead({ area: "예시 용인 수지구 풍덕천동", status: "quoted", source: "sellinhae", name: "예시 고객B", phone: "010-0000-0002", wantDate: ymd(25), consentAt: "", note: "33평, 엘베 있음. 견적 451만 보냄", quoteAmount: 4510000,
       log: [{ at: ago(118), ...by("root"), kind: "chat", text: "셀인해 채팅으로 평면도 받음" }, { at: ago(118), ...by("root"), kind: "status", text: "새 문의 → 연락함" }, { at: ago(80), ...by("root"), kind: "status", text: "연락함 → 견적 보냄" }] }, 120, 80),
     lead({ area: "예시 서울 관악구 신림동", status: "contacted", source: "phone", name: "예시 고객C", assignee: "pDemoPark1", phone: "010-0000-0003", consentAt: "", nextAt: seoulAt(-0.5),
-      log: [{ at: ago(28), ...by("park"), kind: "call", text: "다음 주 방문 원함, 평면도 문자로 받기로" }, { at: ago(28), ...by("park"), kind: "status", text: "새 문의 → 연락함" }, { at: ago(4), ...by("park"), kind: "noanswer" }, { at: ago(4), ...by("park"), kind: "next", text: "다음 연락 약속 잡음" }] }, 30, 4),
+      log: [{ at: ago(28), ...by("park"), kind: "call", text: "다음 주 방문 원함, 평면도 문자로 받기로" }, { at: ago(28), ...by("park"), kind: "status", text: "새 문의 → 연락함" }, { at: ago(4), ...by("park"), kind: "noanswer" }, { at: ago(4), ...by("park"), kind: "next", text: "오늘 저녁" }] }, 30, 4),
     lead({ area: "예시 성남 분당구 정자동", status: "visit", name: "예시 고객D", assignee: "pDemoPark1", phone: "010-0000-0004", wantDate: ymd(4), visitAt: `${ymd(1)}T14:00`,
-      log: [{ at: ago(48), ...by("park"), kind: "call", text: "내일 오후 방문 약속" }, { at: ago(20), ...by("park"), kind: "visit", text: "방문 약속 잡음" }] }, 50, 20),
+      log: [{ at: ago(48), ...by("park"), kind: "call", text: "내일 오후 방문 약속" }, { at: ago(20), ...by("park"), kind: "visit", text: "내일 오후 2시" }] }, 50, 20),
     lead({ area: "예시 화성 동탄", status: "won", source: "referral", name: "예시 고객E", phone: "010-0000-0005", consentAt: "" }, 200, 150),
     lead({ area: "예시 부천 중동", status: "lost", name: "예시 고객F", phone: "010-0000-0006" }, 400, 300),
   ];

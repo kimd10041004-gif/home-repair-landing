@@ -307,9 +307,8 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
             footer={items.length > 5 ? <button type="button" onClick={() => setAllLog(!allLog)} className="font-semibold text-[#4e5968] underline underline-offset-2">{allLog ? "최근 5개만 보기" : `${items.length}개 모두 보기`}</button> : undefined}>
             {shown.length ? shown.map((x, i) => {
               const contact = x.kind in LEAD_CONTACT_LABEL;
-              return <Row key={`${x.at}-${i}`} title={<span className={contact ? "" : "font-medium text-[#6b7684]"}>{LOG_TITLE[x.kind]}{x.text ? <span className={contact ? "font-normal text-[#4e5968]" : ""}> · {x.text}</span> : null}</span>}
-                sub={[atText(x.at), x.byName].filter(Boolean).join(" · ")}
-                right={x.kind === "noanswer" ? <Chip tone="warn">안 받음</Chip> : undefined} />;
+              return <Row key={`${x.at}-${i}`} title={<span className={x.kind === "noanswer" ? "text-[#a35c00]" : contact ? "" : "font-medium text-[#6b7684]"}>{LOG_TITLE[x.kind]}{x.text ? <span className={contact ? "font-normal text-[#4e5968]" : ""}> · {x.text}</span> : null}</span>}
+                sub={[atText(x.at), x.byName].filter(Boolean).join(" · ")} />;
             }) : <li className="px-4 py-4 text-[14px] text-[#8b95a1]">아직 기록이 없어요. 전화·문자 뒤 &lsquo;남기기&rsquo;로 결과를 적어 두면 다른 사람도 이어서 볼 수 있어요.</li>}
           </Group>
         );

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { kstDayKey, listFieldLogs, type FieldLogSummary } from "@/lib/fieldLog";
-import ScheduleView, { type ScheduleVisit } from "./ScheduleView";
+import ScheduleView, { scheduleStart, type ScheduleVisit } from "./ScheduleView";
 import { visibleLeads } from "@/lib/leadAccess";
 import { currentActor } from "@/lib/actor";
 import { maskSite, siteCtx } from "@/lib/siteAccess";
@@ -9,7 +9,8 @@ import { canAt, DEFAULT_BRANCH, DEFAULT_COMPANY, myCrewName, ROOT_ACTOR } from "
 export const metadata: Metadata = { title: "일정", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-export default async function SchedulePage() {
+export default async function SchedulePage({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
+  const from = (await searchParams).from;
   let logs: FieldLogSummary[] = [];
   let failed = false;
   const a = (await currentActor()) ?? ROOT_ACTOR;
@@ -25,5 +26,6 @@ export default async function SchedulePage() {
   } catch {
     failed = true;
   }
-  return <ScheduleView logs={logs} today={kstDayKey(new Date().toISOString())} failed={failed} crew={crew} visits={visits} />;
+  const today = kstDayKey(new Date().toISOString());
+  return <ScheduleView logs={logs} today={today} start={scheduleStart(typeof from === "string" ? from : null, today)} failed={failed} crew={crew} visits={visits} />;
 }

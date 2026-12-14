@@ -23,9 +23,17 @@ const weekday = (ymd: string) => WD[new Date(`${ymd}T12:00:00+09:00`).getUTCDay(
 export type ScheduleVisit = { id: string; area: string; name: string; visitAt: string };
 const hm = (v: string) => { const h = Number(v.slice(11, 13)); const mi = v.slice(14, 16); return `${h < 12 ? "오전" : "오후"} ${h % 12 || 12}시${mi !== "00" ? ` ${Number(mi)}분` : ""}`; };
 
-export default function ScheduleView({ logs, today, failed, crew, visits = [] }: { logs: FieldLogSummary[]; today: string; failed?: boolean; /** 팀장: 계약서 앱 일정의 내 이름. 내 현장을 먼저 */ crew?: string | null; /** 상담 방문 약속 */ visits?: ScheduleVisit[] }) {
+/** ?from= 값 고르기: 오늘 기준 앞으로 6개월·뒤로 2달 안의 날짜만, 아니면 오늘 */
+export function scheduleStart(from: string | null | undefined, today: string): string {
+  if (!from || !/^\d{4}-\d{2}-\d{2}$/.test(from)) return today;
+  return from >= addDays(today, -56) && from <= addDays(today, 182) ? from : today;
+}
+
+export default function ScheduleView({ logs, today, start: start0, failed, crew, visits = [] }: { logs: FieldLogSummary[]; today: string; /** 보여 줄 2주의 첫날(없으면 오늘) */ start?: string; failed?: boolean; /** 팀장: 계약서 앱 일정의 내 이름. 내 현장을 먼저 */ crew?: string | null; /** 상담 방문 약속 */ visits?: ScheduleVisit[] }) {
   const mine = (l: FieldLogSummary) => Boolean(crew) && crewHas(l.crewName, crew ?? null);
-  const days = Array.from({ length: DAYS }, (_, i) => addDays(today, i));
+  const start = start0 || today;
+  const isNow = start === today;
+  const days = Array.from({ length: DAYS }, (_, i) => addDays(start, i));
   const overdue = logs.filter((l) => l.status !== "done" && l.endDate && l.endDate < today);
   // 팀장을 정할 수 없는 팀장 화면에는 '팀장 미정'을 먼저 볼 것에 넣지 않는다
   const noCrew = crew ? [] : logs.filter((l) => l.status !== "done" && !l.crewName);
@@ -45,7 +53,7 @@ export default function ScheduleView({ logs, today, failed, crew, visits = [] }:
 
   return (
     <Page wide>
-      <PageHead section="schedule" title="일정" sub={`오늘부터 2주 · 일정 있는 날 ${busyDays}일`} />
+      <PageHead section="schedule" title="일정" sub={`${isNow ? "오늘부터 2주" : `${md(days[0])} ~ ${md(days[DAYS - 1])}`} · 일정 있는 날 ${busyDays}일`} />
       {failed && <Notice tone="danger">현장 목록을 불러오지 못했어요. 잠시 후 새로고침해 주세요.</Notice>}
 
       <ListLayout side={<>
@@ -65,10 +73,16 @@ export default function ScheduleView({ logs, today, failed, crew, visits = [] }:
             return <li key={d.day}>{n || d.day === today ? <a href={`#d-${d.day}`} aria-label={`${shortDate(d.day)} ${[d.rows.length ? `현장 ${d.rows.length}곳` : "", d.vs.length ? `방문 ${d.vs.length}건` : ""].filter(Boolean).join(", ")}`} className="block active:opacity-70">{cell}</a> : cell}</li>;
           })}
         </ol>
+        {/* 2주씩 앞뒤로 넘기기 (주소 ?from=) */}
+        <nav aria-label="다른 2주 보기" className="grid grid-cols-3 gap-1.5">
+          <a href={`?from=${addDays(start, -DAYS)}`} className="inline-flex h-10 items-center justify-center rounded-xl bg-[#f2f4f6] text-[14px] font-semibold text-[#4e5968] active:bg-[#e5e8eb]">‹ 이전 2주</a>
+          <a href="?" aria-current={isNow ? "page" : undefined} className={`inline-flex h-10 items-center justify-center rounded-xl text-[14px] font-semibold ${isNow ? "bg-white text-[#b0b8c1] ring-1 ring-[#e5e8eb]" : "bg-[#23392f] text-white"}`}>오늘부터</a>
+          <a href={`?from=${addDays(start, DAYS)}`} className="inline-flex h-10 items-center justify-center rounded-xl bg-[#f2f4f6] text-[14px] font-semibold text-[#4e5968] active:bg-[#e5e8eb]">다음 2주 ›</a>
+        </nav>
         <p className="px-1 text-[12px] text-[#8b95a1]">{crew ? "진한 초록 칸은 내 현장이 있는 날(숫자는 그날 현장·방문 건수), 파란 칸은 다른 일정만 있는 날이에요. " : "파란 칸은 현장이나 상담 방문이 있는 날이에요(숫자는 건수). "}칸을 누르면 그날로 가요.</p>
       </section>
 
-      {(overdue.length > 0 || noCrew.length > 0) && (
+      {isNow && (overdue.length > 0 || noCrew.length > 0) && (
         <Group title="먼저 볼 것">
           {overdue.map((l) => <Row key={`o-${l.id}`} tone="urgent" title={l.title} sub={`완료 예정 ${md(l.endDate)} 지났는데 완료 처리 전이에요`} href={`/admin/sites/${l.id}`} />)}
           {noCrew.map((l) => <Row key={`c-${l.id}`} tone="wait" title={l.title} sub="팀장이 정해지지 않았어요" href={`/admin/sites/${l.id}`} />)}

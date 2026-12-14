@@ -4,14 +4,14 @@
 // 아무것도 저장하지 않고, 실제 손님·업체 정보도 없다. 운영 사이트에서는 page.tsx가 404로 막는다.
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import AdminNav from "../admin/AdminNav";
 import AdminToday from "../admin/AdminToday";
 import LeadsInbox from "../admin/leads/LeadsInbox";
 import LeadDetail from "../admin/leads/[id]/LeadDetail";
 import SitesList from "../admin/sites/SitesList";
 import FieldLogEditor from "../admin/sites/[id]/FieldLogEditor";
-import ScheduleView from "../admin/schedule/ScheduleView";
+import ScheduleView, { scheduleStart } from "../admin/schedule/ScheduleView";
 import AdminMore from "../admin/more/AdminMore";
 import Account from "../admin/account/Account";
 import { Empty } from "../admin/ds";
@@ -295,6 +295,7 @@ function install() {
 
 export default function DemoShell({ path, siteData }: { path: string[]; siteData?: SiteData }) {
   const router = useRouter();
+  const sp = useSearchParams();
   const [ready, setReady] = useState(false);
   useEffect(() => {
     install();
@@ -333,7 +334,7 @@ export default function DemoShell({ path, siteData }: { path: string[]; siteData
       const s = db.sites.find((x) => x.id === b);
       screen = s ? <FieldLogEditor key={b} initial={s} canTeam={canAt(asActor, "site.edit", { company: "dada", branch: "dada-main", team: null, owner: null })} crew={canAt(asActor, "site.edit", { company: "dada", branch: "dada-main", team: null, owner: null }) ? null : myCrewName(asActor)}
         lead={(() => { const l = db.leads.find((x) => x.siteId === s.id && seeLead(asActor, x)); return l ? { id: l.id, area: l.area, phone: seePii(asActor, l) ? l.phone : "" } : null; })()} /> : <p className="p-6">없는 예시 현장이에요.</p>;
-    } else if (a === "schedule") screen = <ScheduleView logs={db.sites.map(summary)} today={today()} visits={hasAny(asActor, "inq.view") ? db.leads.filter((l) => l.status === "visit" && l.visitAt && seeLead(asActor, l)).map((l) => ({ id: l.id, area: l.area, name: l.name, visitAt: l.visitAt as string })) : []} crew={canAt(asActor, "site.edit", { company: "dada", branch: "dada-main", team: null, owner: null }) ? null : myCrewName(asActor)} />;
+    } else if (a === "schedule") screen = <ScheduleView logs={db.sites.map(summary)} today={today()} start={scheduleStart(sp.get("from"), today())} visits={hasAny(asActor, "inq.view") ? db.leads.filter((l) => l.status === "visit" && l.visitAt && seeLead(asActor, l)).map((l) => ({ id: l.id, area: l.area, name: l.name, visitAt: l.visitAt as string })) : []} crew={canAt(asActor, "site.edit", { company: "dada", branch: "dada-main", team: null, owner: null }) ? null : myCrewName(asActor)} />;
     else if (a === "more") {
       const ac = demoActor();
       const groups = MORE_GROUPS.map((g) => ({ ...g, links: g.links.filter((l) => allowed(ac, l.perm ?? routePerm(l.href))) })).filter((g) => g.links.length);

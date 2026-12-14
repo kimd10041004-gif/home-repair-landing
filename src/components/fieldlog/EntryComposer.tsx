@@ -114,7 +114,7 @@ export default function EntryComposer({ upload, post, allowTimeEdit = true }: Pr
         <p className="text-[15px] font-bold">사진</p>
         <p className="mt-0.5 text-[13px] text-[#8b95a1]">언제·어디 사진인지 고르고 찍어요</p>
         <div className="mt-2 flex flex-wrap gap-2">{PHASES.map((p) => <button key={p.value} type="button" className={chip(phase === p.value)} onClick={() => setPhase(p.value)}>{p.label}</button>)}</div>
-        <div className="mt-2 flex flex-wrap gap-2">
+        <div className="-mx-3 mt-2 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none]" aria-label="사진 위치 (옆으로 밀어서 더 보기)">
           {SPOTS.map((s) => <button key={s} type="button" className={chip(!spotOwn && spot === s)} onClick={() => { setSpotOwn(false); setSpot(s); }}>{s}</button>)}
           <button type="button" className={chip(spotOwn || (!!spot && !SPOTS.includes(spot)))} onClick={() => { setSpotOwn(true); if (SPOTS.includes(spot)) setSpot(""); }}>직접 입력</button>
         </div>

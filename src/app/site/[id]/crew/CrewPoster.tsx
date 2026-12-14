@@ -9,7 +9,10 @@ function fmt(iso: string): string {
 }
 
 // 팀장용: 이 현장에 소식과 사진만 올린다. 지우기·수정은 사장님(관리자)만 할 수 있다.
-export default function CrewPoster({ initial, crewKey }: { initial: FieldLog; crewKey: string }) {
+/** 네이버 지도에서 주소 찾기 */
+const mapUrl = (addr: string) => `https://map.naver.com/p/search/${encodeURIComponent(addr)}`;
+
+export default function CrewPoster({ initial, crewKey, addr = "" }: { initial: FieldLog; crewKey: string; addr?: string }) {
   const [log, setLog] = useState(initial);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -66,6 +69,12 @@ export default function CrewPoster({ initial, crewKey }: { initial: FieldLog; cr
       <p className="text-xs font-semibold tracking-wide text-[#8b6343]">다다철거 · 팀장용</p>
       <h1 className="mt-1 text-xl font-bold">{log.title}</h1>
       <p className="mt-1 text-sm text-slate-500">여기 올린 소식과 사진은 고객님 현장 일지에 바로 보입니다. 이 링크는 고객님께 보내지 마세요.</p>
+      {addr && (
+        <p className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-white p-3 text-sm ring-1 ring-slate-200">
+          <span className="min-w-0"><b className="mr-1.5">주소</b>{addr}</span>
+          <a href={mapUrl(addr)} target="_blank" rel="noreferrer" className="shrink-0 rounded-md bg-[#e5f6ec] px-3 py-2 font-semibold text-[#0e7a3e]">지도</a>
+        </p>
+      )}
       {msg && <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm" role="status">{msg}</p>}
       {todayPlan.length > 0 && (
         <p className="mt-4 rounded-lg bg-[#23392f] p-3 text-sm text-white"><b className="mr-2">오늘 할 일</b>{todayPlan.map((p) => p.text).join(" · ")}</p>

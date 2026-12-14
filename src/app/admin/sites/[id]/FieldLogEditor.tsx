@@ -32,6 +32,9 @@ async function shareOrCopy(title: string, text: string, setMsg: { ok: (m: string
   }
 }
 
+/** 네이버 지도에서 주소 찾기 */
+const mapUrl = (addr: string) => `https://map.naver.com/p/search/${encodeURIComponent(addr)}`;
+
 export default function FieldLogEditor({ initial, initialMsg, canEdit = true, canTeam = true, crew = null, lead = null }: { initial: FieldLog; initialMsg?: string; canEdit?: boolean; canTeam?: boolean; /** 팀장: 계약서 앱 일정의 내 이름 */ crew?: string | null; /** 이 현장으로 이어진 상담(볼 수 있을 때만). phone은 연락처를 볼 수 있을 때만 */ lead?: { id: string; phone: string; area: string } | null }) {
   const [log, setLog] = useState<FieldLog>(initial);
   const [teams, setTeams] = useState<{ id: string; name: string }[]>([]);
@@ -55,7 +58,7 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
       })
       .catch(() => setCrewNames([]));
   }, [canTeam]);
-  const [form, setForm] = useState({ team: initial.team ?? "", title: initial.title, customer: initial.customer, scope: initial.scope, startDate: initial.startDate, endDate: initial.endDate, status: initial.status, completedAt: initial.completedAt, plan: initial.plan ?? [], crewName: initial.crewName ?? "", checklist: (initial.checklist ?? []).map((c) => ({ id: c.id, label: c.label })) });
+  const [form, setForm] = useState({ team: initial.team ?? "", title: initial.title, customer: initial.customer, scope: initial.scope, startDate: initial.startDate, endDate: initial.endDate, status: initial.status, completedAt: initial.completedAt, plan: initial.plan ?? [], crewName: initial.crewName ?? "", addr: initial.addr ?? "", checklist: (initial.checklist ?? []).map((c) => ({ id: c.id, label: c.label })) });
   const [lastPosted, setLastPosted] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const note = useNotice(initialMsg);
@@ -160,6 +163,7 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
   const ck = log.checklist ?? [];
   const doneN = ck.filter((c) => c.done).length;
   const pct = ck.length ? Math.round((doneN / ck.length) * 100) : 0;
+  const todayPlan = (log.plan ?? []).filter((p) => p.date === todayKst());
   const md = (d: string) => (d ? d.slice(5).replace("-", "/") : "");
   const [infoOpen, setInfoOpen] = useState(false);
   const field = `${dsLabel} grid`;
@@ -259,6 +263,7 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
           </div>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#f2f4f6]"><div className="h-2 rounded-full bg-[#23392f]" style={{ width: `${pct}%` }} /></div>
           <p className="mt-2 text-[14px] text-[#6b7684]">{log.crewName ? crewText(log.crewName) : <b className="font-semibold text-[#d22030]">팀장 미정</b>}{log.status !== "done" && log.endDate ? ` · 완료 예정 ${md(log.endDate)}` : ""}</p>
+          {todayPlan.length > 0 && log.status !== "done" && <p className="mt-3 rounded-xl bg-[#f3f6f1] px-3.5 py-2.5 text-[15px] text-[#23392f]"><b className="mr-2 font-bold">오늘 할 일</b>{todayPlan.map((p) => p.text).join(" · ")}</p>}
         </div>
         <div className={`grid gap-2 ${leaderView ? "" : "grid-cols-2"}`}>
           <button type="button" onClick={shareCustomer} className={ghost}><Icon name="user" size={18} />고객님께 링크</button>
@@ -289,6 +294,8 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
           </Slot>
           <Slot n={8}>
       <Group title="현장 정보" footer={canEdit ? "줄을 누르면 고칠 수 있어요." : undefined}>
+        <Row title="주소" sub={log.addr || undefined} right={log.addr ? undefined : <span className="text-[15px] font-medium text-[#8b95a1]">안 적음</span>} onClick={canEdit ? () => setInfoOpen(true) : undefined}
+          action={log.addr ? <a href={mapUrl(log.addr)} target="_blank" rel="noreferrer" className={callBtn}>지도</a> : undefined} />
         <Row title="고객님 호칭" right={<span className="text-[15px] font-medium text-[#4e5968]">{log.customer || "없음"}</span>} onClick={canEdit ? () => setInfoOpen(true) : undefined} />
         <Row title="담당 팀장" right={log.crewName ? <span className="text-[15px] font-medium text-[#4e5968]">{crew && crewHas(log.crewName, crew) ? `나 (${log.crewName})` : log.crewName}</span> : <Chip tone="danger">팀장 미정</Chip>} onClick={canEdit && !leaderView ? () => setInfoOpen(true) : undefined} />
         <Row title="날짜" right={<span className="text-[15px] font-medium text-[#4e5968]">{siteRange(log.startDate, log.endDate)}</span>} onClick={canEdit ? () => setInfoOpen(true) : undefined} />
@@ -305,6 +312,9 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
       <Sheet open={infoOpen} title="현장 정보 고치기" onClose={() => setInfoOpen(false)}>
         <label className={field} htmlFor="f-title">현장 이름 (고객님께 보여요)
           <input id="f-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className={input} />
+        </label>
+        <label className={field} htmlFor="f-addr">현장 주소 (직원·팀장만 봐요)
+          <input id="f-addr" value={form.addr} onChange={(e) => setForm({ ...form, addr: e.target.value })} placeholder="예: 화성시 동탄대로 00, 101동 1203호" className={input} autoComplete="off" />
         </label>
         <label className={field} htmlFor="f-customer">고객님 호칭 (선택)
           <input id="f-customer" value={form.customer} onChange={(e) => setForm({ ...form, customer: e.target.value })} placeholder="예: 김OO 고객님" className={input} />

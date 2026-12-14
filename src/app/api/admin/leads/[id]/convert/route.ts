@@ -34,7 +34,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
           })
           .join("\n")
       : "";
-    await saveMeta(sanitizeMeta({ customer: lead.name ? `${lead.name} 고객님` : "", scope }, meta));
+    await saveMeta(sanitizeMeta({ customer: lead.name ? `${lead.name} 고객님` : "", scope, addr: lead.area }, meta));
     await updateLeadState(id, { status: "won", siteId: created.id });
     return NextResponse.json({ siteId: created.id }, { status: 201 });
   } catch (error) {

@@ -163,7 +163,7 @@ export default function AdminToday() {
       {(can.leads || can.sites || can.ptn) && (list.length === 0
         ? <Empty title="지금 할 일이 없어요" text="새 문의, 날짜 지난 현장, 팀장 안 정한 현장이 없어요" />
         : rest.length > 0 && (
-          <Group title={top ? "이어서 할 일" : "지금 할 일"}>
+          <Group title={top ? "이어서 할 일" : "지금 할 일"} footer="빨간 점은 늦었거나 급한 일, 노란 점은 오늘 할 일이에요.">
             {rest.map((t) => (
               <Row key={t.id} tone={TODO_TONE[t.tone]} title={t.title} sub={t.detail} href={t.href}
                 action={t.action ? <a href={t.action.href} className={callBtn}><Icon name="phone" size={16} />{t.action.label}</a> : undefined} />

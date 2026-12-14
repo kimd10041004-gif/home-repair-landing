@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { siteTextOn, stages, todos, type TodayData } from "@/lib/todayShared";
 import { CONTRACT_APP } from "./adminLinks";
-import { Chip, Empty, Group, Icon, SECTIONS, Notice, Page, PageHead, Row, Skeleton, smallBtn, btnBlock, type Tone } from "./ds";
+import { Chip, Empty, Group, Icon, SECTIONS, Notice, Page, PageHead, Row, Skeleton, callBtn, btnBlock, type Tone } from "./ds";
 
 const ERR_TEXT: Record<string, string> = { leads: "상담 접수함", sites: "현장 일지", jobs: "업체 일감", partners: "업체 할 일", sales: "영업 연락" };
 const ALL_CAN = { leads: true, addLead: true, sites: true, addSite: true, sched: true, ptn: true, sales: false, addSales: false, contractApp: true, quote: true };
@@ -105,7 +105,7 @@ export default function AdminToday() {
             <span className="block text-[15px] text-[#6b7684]">{top.detail}</span>
           </Link>
           {top.action
-            ? <div className="grid grid-cols-2 gap-2"><Link href={top.href} className="inline-flex h-12 items-center justify-center rounded-xl bg-[#f2f4f6] text-[15px] font-semibold text-[#191f28]">열기</Link><a href={top.action.href} className="inline-flex h-12 items-center justify-center gap-1.5 rounded-xl bg-[#23392f] text-[15px] font-semibold text-white"><Icon name="phone" size={18} />{top.action.label}</a></div>
+            ? <div className="grid grid-cols-2 gap-2"><Link href={top.href} className="inline-flex h-12 items-center justify-center rounded-xl bg-[#f2f4f6] text-[15px] font-semibold text-[#191f28]">열기</Link><a href={top.action.href} className="inline-flex h-12 items-center justify-center gap-1.5 rounded-xl bg-[#23392f] text-[15px] font-semibold text-white transition-transform active:scale-[0.97]"><Icon name="phone" size={18} />{top.action.label}</a></div>
             : <Link href={top.href} className="inline-flex h-12 items-center justify-center rounded-xl bg-[#23392f] text-[15px] font-semibold text-white">열기</Link>}
         </div>
       )}
@@ -147,7 +147,7 @@ export default function AdminToday() {
           <Group icon="today" title="지금 할 일" aside={<span className="tabular-nums text-[#8b95a1]">{rest.length}건 더</span>}>
             {rest.map((t) => (
               <Row key={t.id} tone={TODO_TONE[t.tone]} title={t.title} sub={t.detail} href={t.href}
-                action={t.action ? <a href={t.action.href} className={smallBtn}><Icon name="phone" size={16} />{t.action.label}</a> : undefined} />
+                action={t.action ? <a href={t.action.href} className={callBtn}><Icon name="phone" size={16} />{t.action.label}</a> : undefined} />
             ))}
           </Group>
         ))}
@@ -194,7 +194,7 @@ export default function AdminToday() {
           {shortcuts.length > 0 && (
             <ul className="divide-y divide-[#f2f4f6] overflow-hidden rounded-2xl bg-white">
               {shortcuts.map((x) => x.ext
-                ? <li key={x.label}><a href={x.href} target="_blank" rel="noopener noreferrer" className="flex min-h-[60px] items-center gap-3 px-4 py-3 active:bg-[#f9fafb]"><span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold">{x.label}</span>{x.sub && <span className="block text-[13px] text-[#8b95a1]">{x.sub}</span>}</span><span aria-hidden className="text-[#b0b8c1]">↗</span></a></li>
+                ? <li key={x.label}><a href={x.href} target="_blank" rel="noopener noreferrer" className="flex min-h-[60px] items-center gap-3 px-4 py-3 active:bg-[#f9fafb]"><span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold">{x.label}</span>{x.sub && <span className="block text-[13px] text-[#8b95a1]">{x.sub}</span>}</span><Icon name="ext" size={16} className="shrink-0 text-[#b0b8c1]" /></a></li>
                 : <Row key={x.label} title={x.label} sub={x.sub} href={x.href} />)}
             </ul>
           )}

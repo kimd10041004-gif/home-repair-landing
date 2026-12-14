@@ -14,6 +14,7 @@ import { JOB_STATUS_TEXT } from "@/lib/partnerShared";
 import { AddPartner, ConnectCard, JobForm, btnBlock, call, copy, errMsg, ghost, input, usePartners, type Job } from "./parts";
 import { MonthSheetBody, monthState } from "./sheets";
 import { Empty, Group, PageHead, Row, Segmented, Sheet, wonText, type Tone } from "./ui";
+import { Skeleton, Icon } from "../ds";
 
 type Tab = "todo" | "list" | "jobs" | "month";
 
@@ -192,9 +193,9 @@ function MonthTab({ list, open }: { list: PtnList; open: (s: SheetState) => void
   return (
     <div className="grid gap-5">
       <div className="flex items-center justify-between rounded-2xl bg-white p-1.5">
-        <button type="button" className="grid h-10 w-10 place-items-center rounded-xl text-xl text-[#4e5968] disabled:opacity-30" disabled={month <= minMonth} onClick={() => setMonth(addMonth(month, -1))} aria-label="이전 달">‹</button>
+        <button type="button" className="grid h-10 w-10 place-items-center rounded-xl text-xl text-[#4e5968] disabled:opacity-30" disabled={month <= minMonth} onClick={() => setMonth(addMonth(month, -1))} aria-label="이전 달"><Icon name="back" size={22} /></button>
         <p className="text-[17px] font-bold">{month.slice(0, 4)}년 {monthLabel(month)}{month === cur ? " (진행 중)" : ""}</p>
-        <button type="button" className="grid h-10 w-10 place-items-center rounded-xl text-xl text-[#4e5968] disabled:opacity-30" disabled={month >= cur} onClick={() => setMonth(addMonth(month, 1))} aria-label="다음 달">›</button>
+        <button type="button" className="grid h-10 w-10 place-items-center rounded-xl text-xl text-[#4e5968] disabled:opacity-30" disabled={month >= cur} onClick={() => setMonth(addMonth(month, 1))} aria-label="다음 달"><Icon name="chev" size={22} /></button>
       </div>
       <div className="grid grid-cols-2 gap-2">
         <div className="rounded-2xl bg-white p-4"><p className="text-[13px] text-[#6b7684]">다다가 줄 돈</p><p className="mt-1 text-xl font-bold tabular-nums">{wonText(pay)}</p></div>
@@ -287,7 +288,7 @@ export default function PartnersAdmin({ base = "/admin" }: { base?: string }) {
           { key: "month", label: "정산" },
         ]} />
       </div>
-      {!list ? <p className="px-1 text-[15px] text-[#6b7684]">불러오는 중…</p> : (
+      {!list ? <Skeleton rows={4} /> : (
         <>
           {tab === "todo" && <TodoTab list={list} jobs={jobs} base={base} open={open} />}
           {tab === "list" && <ListTab list={list} base={base} open={open} />}

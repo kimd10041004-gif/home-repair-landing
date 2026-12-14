@@ -7,6 +7,7 @@ import type { Perms } from "@/lib/orgShared";
 import { Group, PageHead, Row, Sheet } from "../partners/ui";
 import { btnBlock, input, label } from "../partners/parts";
 import { call, errText, PermMatrix } from "../staff/shared";
+import { Skeleton } from "../ds";
 
 type Me = { root: true; name: string } | { root: false; person: { name: string; login: string; members: { company: string; branch: string | null; team: string | null; role: string }[] }; roles: Record<string, { name: string; perms: Perms }>; companies: { id: string; name: string }[] };
 
@@ -33,7 +34,7 @@ export default function Account({ base = "/admin" }: { base?: string }) {
     <div className="mx-auto grid max-w-2xl gap-6 px-4 pb-32 pt-5 text-[#191f28]">
       <PageHead section="account" badge title="내 계정" back={{ href: `${base}/more`, label: "전체" }} />
       {err && <p className="rounded-2xl bg-[#ffeeee] p-4 text-[15px] text-[#b0182a]" role="alert">{err}</p>}
-      {!me && !err && <p className="text-[15px] text-[#8b95a1]">불러오는 중…</p>}
+      {!me && !err && <Skeleton />}
       {me?.root && (
         <>
           <Group footer="사장님 계정은 모든 회사·모든 권한이에요.">

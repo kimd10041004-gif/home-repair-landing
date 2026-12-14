@@ -117,7 +117,7 @@ export default function GlobalSearch({ open, onClose, menus }: { open: boolean; 
                         <span className="block truncate text-[16px] font-semibold text-[#191f28]">{h.label}</span>
                         {h.sub && <span className="block truncate text-[13px] text-[#8b95a1]">{h.sub}</span>}
                       </span>
-                      <span aria-hidden className="shrink-0 text-[#c9ced4]">{h.external ? "↗" : <Icon name="chev" size={18} />}</span>
+                      <span aria-hidden className="shrink-0 text-[#c9ced4]">{h.external ? <Icon name="ext" size={16} /> : <Icon name="chev" size={18} />}</span>
                     </>
                   );
                   const cls = "flex min-h-[60px] items-center gap-3 px-4 py-2.5 active:bg-[#f9fafb]";

@@ -6,6 +6,7 @@ import { APPROVAL_STATUS_LABEL, type Approval } from "@/lib/orgShared";
 import { Empty, Group, PageHead, Row, Segmented, Sheet, type Tone } from "../partners/ui";
 import { btnBlock, ghost, input, label } from "../partners/parts";
 import { call, errText } from "../staff/shared";
+import { Skeleton } from "../ds";
 
 type Tab = "todo" | "mine" | "done";
 const won = (n: number | null) => (n == null ? "" : `${Math.round(n).toLocaleString("ko-KR")}원`);
@@ -70,7 +71,7 @@ export default function ApprovalsInbox({ base = "/admin" }: { base?: string }) {
       <PageHead section="approvals" badge title="승인함" back={{ href: `${base}/more`, label: "전체" }} sub="돈이 나가거나 되돌릴 수 없는 일은 요청 → 승인 뒤에 해요. 누가 요청하고 승인했는지 남아요." />
       <Segmented label="승인함 칸" value={tab} onChange={setTab} items={[{ key: "todo", label: "승인할 것", count: todo.length }, { key: "mine", label: "내 요청", count: mine.length, quiet: true }, { key: "done", label: "끝난 것" }]} />
       {err && <p className="rounded-2xl bg-[#ffeeee] p-4 text-[15px] text-[#d22030]">{err}</p>}
-      {!items && !err && <p className="text-[15px] text-[#6b7684]">불러오는 중…</p>}
+      {!items && !err && <Skeleton />}
       {items && (
         <Group>
           {list.length ? list.map((x) => (

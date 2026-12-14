@@ -17,6 +17,14 @@ export default function AdminNav({ path: pathProp, tabs, staffName, menus }: { p
   const path = pathProp ?? routePath;
   const [searching, setSearching] = useState(false);
   // 전체 화면의 찾기 칸 등 다른 곳에서도 찾기를 연다
+  // 큰 제목이 위로 지나가면 위 막대에 구역 이름이 나타난다(아이폰 설정처럼). 처음엔 아이콘만
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 56);
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, [path]);
   useEffect(() => {
     const open = () => setSearching(true);
     window.addEventListener("admin:search", open);
@@ -28,6 +36,8 @@ export default function AdminNav({ path: pathProp, tabs, staffName, menus }: { p
   const at = activeTab(path);
   const on = shown.some((t) => t.href === at) ? at : "/admin/more";
   const here = SECTIONS[sectionOf(path)];
+  // 목록 화면(큰 제목이 구역 이름)에서만 처음에 숨긴다. 상세 화면은 제목이 사람·현장 이름이라 늘 보인다
+  const topLevel = path.replace(/^\/admin-demo/, "/admin").split("/").filter(Boolean).length <= 2;
   const menuList: MenuEntry[] = menus ?? shown.map((t) => ({ label: t.label, href: t.href }));
   return (
     <>
@@ -38,7 +48,7 @@ export default function AdminNav({ path: pathProp, tabs, staffName, menus }: { p
           </Link>
           <span className="flex min-w-0 items-center gap-1.5 text-[16px] font-bold" style={{ color: here.color }}>
             <Icon name={here.icon} size={18} />
-            <span className="truncate">{here.label}</span>
+            <span className={`truncate transition-opacity duration-200 ${scrolled || !topLevel ? "opacity-100" : "opacity-0"}`} aria-hidden={!scrolled && topLevel}>{here.label}</span>
           </span>
           {staffName ? <span className="truncate rounded-md bg-white/80 px-2 py-0.5 text-[12px] font-semibold text-[#4e5968]">{staffName}</span> : null}
           <nav aria-label="관리자 메뉴" className="ml-auto hidden gap-1 md:flex">

@@ -8,6 +8,7 @@ import { APP_ROLE_TEXT, COMPANY_KIND_LABEL, contractAppRole, LOG_LABEL, type Com
 import { Empty, Group, PageHead, Row, Segmented, Sheet } from "../partners/ui";
 import { btn, btnBlock, ghost, input, label } from "../partners/parts";
 import { call, errText, PermMatrix, PersonForm, personTone, roleSummary, SetupLinkView, useNames, useOrg, type PersonDraft } from "./shared";
+import { Skeleton } from "../ds";
 
 type Tab = "people" | "roles" | "org" | "log";
 const TABS: { key: Tab; label: string }[] = [
@@ -35,7 +36,7 @@ export default function StaffAdmin({ base = "/admin", api = "/api/admin/staff" }
         <Segmented label="직원·권한 칸" value={tab} onChange={go} items={TABS.map((t) => ({ ...t, quiet: true, count: t.key === "people" ? counts.people : t.key === "roles" ? counts.roles : undefined }))} />
       </div>
       {error && <p className="rounded-2xl bg-[#ffeeee] p-4 text-[15px] text-[#d22030]" role="alert">{error}</p>}
-      {!d && !error && <p className="text-[15px] text-[#6b7684]">불러오는 중…</p>}
+      {!d && !error && <Skeleton />}
       {d && tab === "people" && <PeopleTab d={d} base={base} api={api} reload={load} />}
       {d && tab === "roles" && <RolesTab d={d} reload={load} />}
       {d && tab === "org" && <OrgTab d={d} reload={load} />}
@@ -322,7 +323,7 @@ export function LogList({ d, api, person }: { d: OrgData | null; api: string; pe
     return x.type;
   };
   if (err) return <p className="rounded-2xl bg-[#ffeeee] p-4 text-[15px] text-[#d22030]">{err}</p>;
-  if (!items) return <p className="text-[15px] text-[#6b7684]">불러오는 중…</p>;
+  if (!items) return <Skeleton />;
   return (
     <Group footer="기록은 고치거나 지울 수 없어요. 손님 연락처가 보이는 상담을 연 것도 남아요.">
       {items.length ? items.map((x) => (

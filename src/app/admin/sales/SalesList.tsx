@@ -1,7 +1,7 @@
 "use client";
 
 // 영업 연락: 먼저 연락할 업체·고객사 목록. 첫 칸은 '오늘 연락할 곳'(다음 연락일이 오늘이거나 지난 곳).
-import { fmtPhone, phoneOk } from "../ds";
+import { fmtPhone, phoneOk, Skeleton } from "../ds";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SALES_KIND_LABEL, SALES_STATUS_LABEL, type SalesKind, type SalesTarget } from "@/lib/orgShared";
@@ -74,7 +74,7 @@ export default function SalesList({ base = "/admin" }: { base?: string }) {
         <input type="search" className={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름·지역·전화로 찾기" />
       </label>
       {error && <p className="rounded-2xl bg-[#ffeeee] p-4 text-[15px] text-[#d22030]">{error}</p>}
-      {!items && !error && <p className="text-[15px] text-[#6b7684]">불러오는 중…</p>}
+      {!items && !error && <Skeleton />}
       {items && (
         <Group footer={tab === "closed" ? "연락 거절한 곳은 다시 연락하지 않아요. 기록은 남아 있어요." : undefined}>
           {shown.length ? shown.map((x) => {

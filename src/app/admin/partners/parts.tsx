@@ -23,7 +23,7 @@ type Evidence = {
 };
 
 // 화면 규칙 (업체 관리 전체): 글자 15px 기본·13px 보조, 칸 높이 48px, 모서리 12px, 강조색은 진녹색 하나
-import { input, label, btn, btnBlock, ghost, ask, fmtPhone, phoneOk, fmtWonInput } from "../ds";
+import { input, label, btn, btnBlock, ghost, ask, fmtPhone, phoneOk, fmtWonInput, Skeleton, Icon } from "../ds";
 export { input, label, btn, btnBlock, ghost };
 export const won = (n: number | null | undefined) => `${Math.round(Number(n) || 0).toLocaleString("ko-KR")}원`;
 export const day = (s: string | null | undefined) => (s ? new Date(s).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
@@ -268,7 +268,7 @@ export function InvitePanel({ p, idvLive, onDone }: { p: PtnPartner; idvLive: bo
         <div className="grid gap-2">
           <p className="text-[15px] font-semibold">업체에 보낼 문구</p>
           <p className="whitespace-pre-wrap break-all rounded-xl bg-white p-3 text-[15px]">{text}</p>
-          <div className="flex flex-wrap gap-2"><button type="button" className={btn} onClick={() => copy(text, setMsg)}>문구 복사</button><button type="button" className={ghost} onClick={() => copy(url, setMsg)}>주소만 복사</button><a className={`${ghost} inline-flex items-center`} href={url} target="_blank" rel="noopener noreferrer">열어 보기 ↗</a></div>
+          <div className="flex flex-wrap gap-2"><button type="button" className={btn} onClick={() => copy(text, setMsg)}>문구 복사</button><button type="button" className={ghost} onClick={() => copy(url, setMsg)}>주소만 복사</button><a className={`${ghost} inline-flex items-center`} href={url} target="_blank" rel="noopener noreferrer">열어 보기<Icon name="ext" size={16} /></a></div>
         </div>
       ) : (
         <button type="button" className={btn} disabled={busy || locked} onClick={make}>{busy ? "만드는 중…" : p.join ? "가입 링크 새로 만들기" : "가입 링크 만들기"}</button>
@@ -319,7 +319,7 @@ export function StatementMaker({ p, month: m0, onDone }: { p: PtnPartner; month?
           <p className="text-[15px] font-semibold">업체에 보낼 문구</p>
           <p className="whitespace-pre-wrap break-all rounded-xl bg-[#f9fafb] p-3 text-[15px]">{text}</p>
           <p className="text-[13px] text-[#6b7684]">약관상 &quot;기한 안에 답이 없으면 확인으로 본다&quot;는 안내를 정산서마다 따로 알려야 해서, 이 문구 그대로 보내 주세요.</p>
-          <div className="flex flex-wrap gap-2"><button type="button" className={btn} onClick={() => copy(text, setMsg)}>문구 복사</button><a className={`${ghost} inline-flex items-center`} href={res.url} target="_blank" rel="noopener noreferrer">열어 보기 ↗</a></div>
+          <div className="flex flex-wrap gap-2"><button type="button" className={btn} onClick={() => copy(text, setMsg)}>문구 복사</button><a className={`${ghost} inline-flex items-center`} href={res.url} target="_blank" rel="noopener noreferrer">열어 보기<Icon name="ext" size={16} /></a></div>
         </div>
       )}
       {msg && <p className="text-[15px] text-[#4e5968]">{msg}</p>}
@@ -431,7 +431,7 @@ export function EvidencePanel({ p }: { p: PtnPartner }) {
     return () => { live = false; };
   }, [p.id]);
   if (msg) return <p className="rounded-xl bg-[#fff4e0] p-3 text-[15px] text-[#a35c00]">{msg}</p>;
-  if (!ev) return <p className="text-[15px] text-[#6b7684]">불러오는 중…</p>;
+  if (!ev) return <Skeleton />;
   const j = ev.joins.find((x) => x.status === "signed");
   const c = j?.consents ?? {};
   return (

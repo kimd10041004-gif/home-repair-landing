@@ -14,6 +14,7 @@ import {
 import { AccountsPanel, ConnectCard, EditPanel, EvidencePanel, InvitePanel, JobForm, btnBlock, call, date, errMsg, ghost, usePartners, type Job } from "../parts";
 import { MonthSheetBody, monthState } from "../sheets";
 import { Group, NextCard, PageHead, Row, Sheet, wonText, type Tone } from "../ui";
+import { Skeleton, Icon } from "../../ds";
 
 type SheetKey = { k: "month"; month: string } | { k: "job"; job: Job } | { k: "join" } | { k: "accounts" } | { k: "settle" } | { k: "edit" } | { k: "evidence" } | { k: "info" } | null;
 
@@ -23,7 +24,7 @@ function Steps({ p }: { p: PtnPartner }) {
   return (
     <ol className="flex flex-wrap gap-x-3 gap-y-1 text-[13px]" aria-label="진행 단계">
       {steps.map((s, i) => (
-        <li key={s.key} className={s.done ? "text-[#0e7a3e]" : i === cur ? "font-semibold text-[#191f28]" : "text-[#8b95a1]"}>{s.done ? "✓ " : `${i + 1}. `}{s.label}</li>
+        <li key={s.key} className={s.done ? "text-[#0e7a3e]" : i === cur ? "font-semibold text-[#191f28]" : "text-[#8b95a1]"}>{s.done ? <Icon name="check" size={14} className="mr-1 inline -mt-0.5" /> : `${i + 1}. `}{s.label}</li>
       ))}
     </ol>
   );
@@ -57,7 +58,7 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
     if (next) setSheet(next);
   }, [p, sp, myJobs]);
 
-  if (!list) return <div className="mx-auto max-w-2xl px-4 pt-5 text-[15px] text-[#6b7684]">불러오는 중…</div>;
+  if (!list) return <div className="mx-auto max-w-2xl px-4 pt-5"><Skeleton rows={4} /></div>;
   if (!p) return (
     <div className="mx-auto grid max-w-2xl gap-4 px-4 pb-32 pt-5">
       <PageHead section="partners" title="업체" back={{ href: `${base}/partners?tab=list`, label: "업체" }} />

@@ -252,7 +252,7 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
           ))}
         </ol>
         <div className="grid grid-cols-2 gap-2">
-          <a href="https://admin.bandeutjipsuri.co.kr/quote/" target="_blank" rel="noopener noreferrer" className={ghostOnWhite}>견적서 도구 ↗</a>
+          <a href="https://admin.bandeutjipsuri.co.kr/quote/" target="_blank" rel="noopener noreferrer" className={ghostOnWhite}>견적서 도구<Icon name="ext" size={16} /></a>
           <button type="button" onClick={() => void copyForContract()} className={ghostOnWhite}>옮길 내용 복사</button>
         </div>
         <label className={label} htmlFor="lead-contract-link">서명 끝난 계약서 링크

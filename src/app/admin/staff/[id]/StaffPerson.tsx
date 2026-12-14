@@ -7,7 +7,7 @@ import { Empty, Group, NextCard, PageHead, Row, Sheet } from "../../partners/ui"
 import { btnBlock, ghost, input, label } from "../../partners/parts";
 import { call, errText, PermMatrix, PersonForm, personTone, SetupLinkView, useNames, useOrg } from "../shared";
 import { LogList } from "../StaffAdmin";
-import { toast } from "../../ds";
+import { toast, Skeleton } from "../../ds";
 
 type SheetKind = "edit" | "link" | "pause" | "leave" | "handover" | "perms" | "appname" | null;
 type RosterRow = { name: string; role: string; linked: { id: string; name: string } | null };
@@ -29,7 +29,7 @@ export default function StaffPerson({ id, base = "/admin", api = "/api/admin/sta
   useEffect(() => { loadRoster(); }, [loadRoster]);
 
   if (error) return <Wrap base={base}><p className="rounded-2xl bg-[#ffeeee] p-4 text-[15px] text-[#d22030]">{error}</p></Wrap>;
-  if (!d) return <Wrap base={base}><p className="text-[15px] text-[#6b7684]">불러오는 중…</p></Wrap>;
+  if (!d) return <Wrap base={base}><Skeleton /></Wrap>;
   const p = d.people.find((x) => x.id === id);
   if (!p) return <Wrap base={base}><Empty title="찾을 수 없는 직원이에요" text="볼 수 있는 범위 밖이거나 없는 사람이에요." /></Wrap>;
   const t = personTone(p);

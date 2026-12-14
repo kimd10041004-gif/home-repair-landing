@@ -7,7 +7,7 @@ import { CHANNEL_LABEL, RESULT_LABEL, SALES_KIND_LABEL, SALES_STATUS_LABEL, type
 import { Empty, Group, NextCard, PageHead, Row, Sheet } from "../../partners/ui";
 import { btnBlock, ghost, input, label } from "../../partners/parts";
 import { call, errText } from "../../staff/shared";
-import { ask, toast } from "../../ds";
+import { ask, toast, Skeleton } from "../../ds";
 import { dueText, SalesForm, seoulToday } from "../SalesList";
 
 const addDays = (ymd: string, n: number) => {
@@ -67,7 +67,7 @@ export default function SalesDetail({ id, base = "/admin" }: { id: string; base?
   }
 
   if (err) return <Wrap><p className="rounded-2xl bg-[#ffeeee] p-4 text-[15px] text-[#d22030]">{err}</p><Link href={`${base}/sales`} className={ghost}>영업 연락 목록</Link></Wrap>;
-  if (!t) return <Wrap><p className="text-[15px] text-[#6b7684]">불러오는 중…</p></Wrap>;
+  if (!t) return <Wrap><Skeleton /></Wrap>;
   const d = dueText(t.next_at, today);
   const digits = t.phone.replace(/[^0-9]/g, "");
   const canCall = !t.dnc && !t.piiHidden && digits.length >= 9;

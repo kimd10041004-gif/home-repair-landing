@@ -16,7 +16,7 @@ export function monthState(p: PtnPartner, month: string): { text: string; tone: 
   if (s?.status === "confirmed" || s?.deemed) return { text: s.status === "confirmed" ? `업체 확인 · ${receive ? "입금" : "지급"} 기록 전` : `확인으로 봄 · ${receive ? "입금" : "지급"} 기록 전`, tone: "wait" };
   if (s) return { text: `업체 답 기다림 · ${date(s.due_at)}까지`, tone: "wait" };
   if (month >= seoulMonth()) return { text: "이번 달 진행 중", tone: "none" };
-  if (p.join?.status !== "signed") return { text: "가입 서명 전이라 정산서 못 만듦", tone: "none" };
+  if (p.join?.status !== "signed") return { text: "가입 서명을 받아야 정산서를 만들 수 있어요", tone: "none" };
   return { text: "정산서 만들 차례", tone: "urgent" };
 }
 

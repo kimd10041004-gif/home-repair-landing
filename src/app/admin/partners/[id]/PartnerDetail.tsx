@@ -14,7 +14,7 @@ import {
 import { AccountsPanel, ConnectCard, EditPanel, EvidencePanel, InvitePanel, JobForm, btnBlock, call, date, errMsg, ghost, usePartners, type Job } from "../parts";
 import { MonthSheetBody, monthState } from "../sheets";
 import { Group, NextCard, PageHead, Row, Sheet, wonText, type Tone } from "../ui";
-import { Skeleton, Icon } from "../../ds";
+import { Skeleton, Icon, ContactBar, Page } from "../../ds";
 
 type SheetKey = { k: "month"; month: string } | { k: "job"; job: Job } | { k: "join" } | { k: "accounts" } | { k: "settle" } | { k: "edit" } | { k: "evidence" } | { k: "info" } | null;
 
@@ -61,7 +61,7 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
   if (!list) return <div className="mx-auto max-w-2xl px-4 pt-5"><Skeleton rows={4} /></div>;
   if (!p) return (
     <div className="mx-auto grid max-w-2xl gap-4 px-4 pb-32 pt-5">
-      <PageHead section="partners" title="업체" back={{ href: `${base}/partners?tab=list`, label: "업체" }} />
+      <PageHead section="partners" title="업체" back={{ href: `${base}/partners?tab=list`, label: "업체·소개처" }} />
       {err && <p className="rounded-2xl bg-[#fff4e0] p-4 text-[15px] text-[#a35c00]">{err}</p>}
       {needConnect ? <ConnectCard onDone={reload} /> : !err && <p className="text-[15px] text-[#4e5968]">업체를 찾을 수 없어요. 지워졌거나 주소가 잘못됐어요.</p>}
     </div>
@@ -92,9 +92,10 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
   else if (a.kind === "statement") primary = <button type="button" className={btnBlock} onClick={() => setSheet({ k: "month", month: a.month })}>{monthLabel(a.month)} 정산서 만들기</button>;
   else if (a.kind === "objection") primary = <button type="button" className={btnBlock} onClick={() => setSheet({ k: "month", month: a.month })}>이의 내용 보기</button>;
   else if (a.kind === "pay") primary = <button type="button" className={btnBlock} onClick={() => setSheet({ k: "month", month: a.month })}>{p.settle?.mode === "discount" ? "입금 확인 기록" : "지급 완료 기록"}</button>;
+  else if ((a.kind === "invite" || a.kind === "reinvite") && a.locked) primary = <button type="button" className={`${ghost} w-full`} onClick={() => setSheet({ k: "info" })}>기본 정보 정리하기</button>;
   else if (a.kind === "jobs") primary = <button type="button" className={btnBlock} onClick={() => setSheet({ k: "job", job: reqJobs[0] })}>견적 넣기</button>;
 
-  const joinText = !p.join ? "링크 전" : signed ? `서명 ${date(p.join.signed_at)}` : `서명 기다림 · ${date(p.join.expires_at)}까지`;
+  const joinText = !p.join ? "가입 링크 안 보냄" : signed ? `서명 ${date(p.join.signed_at)}` : `서명 기다림 · ${date(p.join.expires_at)}까지`;
   const activeUsers = (p.users ?? []).filter((u) => u.active).length;
 
   let title = ""; let body: React.ReactNode = null;
@@ -126,7 +127,7 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
       </div>
     );
   } else if (sheet?.k === "edit") { title = "업체 정보 고치기"; body = <EditPanel p={p} kinds={list.kinds} onClose={close} onSaved={(m) => { setNote(m); close(); reload(); }} />; }
-  else if (sheet?.k === "evidence") { title = "증거 기록"; body = <div className="grid gap-3"><p className="text-[15px] text-[#4e5968]">가입 서명, 사업자 조회, 본인인증, 정산서, 지급, 계정 발급이 지울 수 없게 남아요. 다툼이 생기면 인쇄해 쓰면 돼요.</p><EvidencePanel p={p} /></div>; }
+  else if (sheet?.k === "evidence") { title = "기록"; body = <div className="grid gap-3"><p className="text-[15px] text-[#4e5968]">가입 서명, 사업자 조회, 본인인증, 정산서, 지급, 계정 발급이 지울 수 없게 남아요. 다툼이 생기면 인쇄해 쓰면 돼요.</p><EvidencePanel p={p} /></div>; }
   else if (sheet?.k === "info") {
     title = "업체 정보";
     body = (
@@ -147,13 +148,13 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
   }
 
   return (
-    <div className="mx-auto grid max-w-2xl gap-6 px-4 pb-32 pt-3">
+    <Page>
       <PageHead section="partners"
-        back={{ href: `${base}/partners`, label: "업체" }}
+        back={{ href: `${base}/partners`, label: "업체·소개처" }}
         title={p.name}
-        sub={<>{KIND_LABEL[p.kind]} · {STATUS_LABEL[p.status]}{p.test && <span className="text-[#a35c00]"> · 시험 업체</span>}</>}
-        right={p.phone ? <a href={`tel:${p.phone}`} className="inline-flex h-10 items-center rounded-full bg-white px-4 text-[14px] font-semibold text-[#23392f]">전화</a> : undefined}
+        sub={<>{KIND_LABEL[p.kind]} · {STATUS_LABEL[p.status]}{p.test && <span className="text-[#8b95a1]"> · 연습용 업체</span>}</>}
       />
+      {p.phone && <ContactBar phone={p.phone} name={p.rep ?? undefined} />}
 
       <div className="grid gap-2">
         <NextCard tone={tone} text={a.text} action={primary} />
@@ -188,10 +189,10 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
         <Row title="가입" rightSub={joinText} tone={signed ? "done" : p.join ? "wait" : "none"} onClick={() => setSheet({ k: "join" })} />
         {portal && <Row title="담당자 계정" rightSub={activeUsers ? `${activeUsers}명` : "없음"} onClick={() => setSheet({ k: "accounts" })} />}
         <Row title="기본 정보" rightSub={[p.phone, p.aliases.length ? `다른 이름 ${p.aliases.length}` : ""].filter(Boolean).join(" · ") || "이름·연락처·메모"} onClick={() => setSheet({ k: "info" })} />
-        <Row title="증거 기록" rightSub="서명·정산·지급 기록" onClick={() => setSheet({ k: "evidence" })} />
+        <Row title="기록" rightSub="가입 서명·정산서·지급 기록" onClick={() => setSheet({ k: "evidence" })} />
       </Group>
 
       <Sheet open={!!sheet} title={title} onClose={close}>{body}</Sheet>
-    </div>
+    </Page>
   );
 }

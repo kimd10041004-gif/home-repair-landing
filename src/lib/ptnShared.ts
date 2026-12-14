@@ -227,7 +227,7 @@ export function nextAction(p: PtnPartner, idvLive: boolean, now = new Date()): N
   const obj = Object.entries(p.stmt_months ?? {}).find(([, s]) => s.status === "objected");
   if (obj) return { kind: "objection", text: `${monthLabel(obj[0])} 정산서에 이의가 들어왔어요. 내용을 보고 연락해 주세요.`, month: obj[0] };
   const j = p.join;
-  if (!j) return { kind: "invite", text: locked ? "본인인증이 열리면 가입 링크를 보낼 수 있어요." : "가입 링크를 만들어 업체에 보내 주세요.", locked };
+  if (!j) return { kind: "invite", text: locked ? "가입 링크는 휴대폰 본인확인을 켠 뒤에 보낼 수 있어요. 그동안 기본 정보와 담당자 계정은 정리할 수 있어요." : "가입 링크를 만들어 업체에 보내 주세요.", locked };
   if (j.status === "pending") {
     if (new Date(j.expires_at).getTime() < now.getTime()) return { kind: "reinvite", text: "가입 링크 기한(14일)이 지났어요. 새로 만들어 보내 주세요.", locked };
     return { kind: "wait_sign", text: j.views ? `업체가 링크를 ${j.views}번 열었고, 아직 서명 전이에요.` : "업체가 아직 가입 링크를 열지 않았어요." };

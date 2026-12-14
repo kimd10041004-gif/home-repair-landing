@@ -2,7 +2,7 @@
 
 // 승인함: 내가 승인할 요청 + 내가 보낸 요청. 자기 요청은 자기가 승인하지 못한다.
 import { useCallback, useEffect, useState } from "react";
-import { APPROVAL_KIND_LABEL, APPROVAL_STATUS_LABEL, type Approval } from "@/lib/orgShared";
+import { APPROVAL_STATUS_LABEL, type Approval } from "@/lib/orgShared";
 import { Empty, Group, PageHead, Row, Segmented, Sheet, type Tone } from "../partners/ui";
 import { btnBlock, ghost, input, label } from "../partners/parts";
 import { call, errText } from "../staff/shared";
@@ -75,8 +75,8 @@ export default function ApprovalsInbox({ base = "/admin" }: { base?: string }) {
         <Group>
           {list.length ? list.map((x) => (
             <Row key={x.id} onClick={() => { setOpen(x); setNote(""); setMsg(null); }} tone={TONE[x.status]} title={x.title}
-              sub={`${APPROVAL_KIND_LABEL[x.kind]} · ${x.requester ?? "직원"} · ${when(x.requestedAt)}${x.note ? ` · ${x.note}` : ""}`}
-              right={APPROVAL_STATUS_LABEL[x.status]} />
+              sub={`${x.requester ?? "직원"} 요청 · ${when(x.requestedAt)}`}
+              right={tab === "todo" ? undefined : APPROVAL_STATUS_LABEL[x.status]} />
           )) : <li><Empty title={tab === "todo" ? "승인할 요청이 없어요" : tab === "mine" ? "기다리는 요청이 없어요" : "아직 없어요"} /></li>}
         </Group>
       )}
@@ -88,7 +88,7 @@ export default function ApprovalsInbox({ base = "/admin" }: { base?: string }) {
               {open.amount != null && <Row title="금액" right={won(open.amount)} />}
               <Row title="요청한 사람" right={open.requester ?? "직원"} rightSub={when(open.requestedAt)} />
               {open.note && <Row title="요청 메모" sub={open.note} />}
-              <Row title="상태" right={APPROVAL_STATUS_LABEL[open.status]} rightSub={open.decider ? `${open.decider} · ${when(open.decidedAt)}` : undefined} />
+              {open.status !== "pending" && <Row title="상태" right={APPROVAL_STATUS_LABEL[open.status]} rightSub={open.decider ? `${open.decider} · ${when(open.decidedAt)}` : undefined} />}
               {open.decisionNote && <Row title="승인·거절 메모" sub={open.decisionNote} />}
             </Group>
             {open.canDecide && (

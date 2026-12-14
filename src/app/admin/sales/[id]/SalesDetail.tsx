@@ -110,7 +110,7 @@ export default function SalesDetail({ id, base = "/admin" }: { id: string; base?
 
       {t.canEdit && !t.dnc && (
         <Group title="상태">
-          {(["paused", "new"] as SalesStatus[]).filter((s) => s !== t.status).map((s) => (
+          {(["paused", "new"] as SalesStatus[]).filter((s) => s === "paused" ? t.status !== "paused" : t.status === "paused" || t.status === "refused").map((s) => (
             <Row key={s} title={s === "paused" ? "잠시 보류" : "다시 연락하기"} sub={s === "paused" ? "오늘 목록에서 빼요. 언제든 다시 열 수 있어요" : undefined} onClick={() => void patch({ status: s, next_at: s === "new" ? today : "" }, s === "paused" ? "보류했어요." : "다시 연락 목록에 넣었어요.")} />
           ))}
           <Row title={<span className="text-red-600">연락 거절로 표시</span>} sub="다시 연락하지 말라고 한 곳. 목록에서 빠지고 다시 연락할 수 없어요" onClick={() => { if (window.confirm(`${t.name}을(를) 연락 거절로 표시할까요? 다시 연락하지 않게 돼요.`)) void patch({ dnc: true, status: "refused", next_at: "" }, "연락 거절로 표시했어요."); }} />

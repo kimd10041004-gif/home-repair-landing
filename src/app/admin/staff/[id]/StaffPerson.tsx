@@ -2,7 +2,7 @@
 
 // 직원 한 명: 지금 상태, 역할·소속, 할 수 있는 일, 비밀번호 링크, 막기·그만둠, 맡은 상담 넘기기, 이 사람 기록
 import { useState } from "react";
-import { PERSON_STATUS_LABEL, type Perms } from "@/lib/orgShared";
+import { APP_ROLE_TEXT, contractAppRole, PERSON_STATUS_LABEL, type Perms } from "@/lib/orgShared";
 import { Empty, Group, NextCard, PageHead, Row, Sheet } from "../../partners/ui";
 import { btnBlock, ghost, input, label } from "../../partners/parts";
 import { call, errText, PermMatrix, PersonForm, personTone, SetupLinkView, useNames, useOrg } from "../shared";
@@ -36,6 +36,16 @@ export default function StaffPerson({ id, base = "/admin", api = "/api/admin/sta
       if (!merged[k] || order.indexOf(v) > order.indexOf(merged[k])) merged[k] = v;
     }
   }
+  // 계약서 앱 역할은 다다철거 소속 권한만으로 정해진다
+  const dadaPerms: Perms = {};
+  for (const x of p.members.filter((y) => y.company === "dada")) {
+    const r = d.roles.find((y) => y.id === x.role);
+    for (const [k, v] of Object.entries(r?.perms ?? {})) {
+      const order = ["own", "team", "branch", "company", "all"];
+      if (!dadaPerms[k] || order.indexOf(v) > order.indexOf(dadaPerms[k])) dadaPerms[k] = v;
+    }
+  }
+  const app = APP_ROLE_TEXT[contractAppRole(dadaPerms) ?? "none"];
   const others = d.people.filter((x) => x.id !== p.id && x.status === "active");
 
   async function act(body: Record<string, unknown>, ok: string) {
@@ -74,6 +84,7 @@ export default function StaffPerson({ id, base = "/admin", api = "/api/admin/sta
           <Row title="로그인 아이디" right={<span className="font-mono text-[14px]">{p.login}</span>} />
           <Row title="소속·역할" sub={p.members.map((x) => [n("c", x.company), n("b", x.branch), n("t", x.team), n("r", x.role)].filter(Boolean).join(" · ")).join(" / ") || "없음"} onClick={!isMe && p.status !== "left" ? () => setSheet("edit") : undefined} />
           <Row title="할 수 있는 일" sub="기능별 범위 보기" onClick={() => setSheet("perms")} />
+          <Row title="계약서 앱" sub={`같은 아이디·비밀번호로 · ${app.sub}`} right={app.title} />
           {p.status !== "left" && !isMe && <Row title={p.hasPass ? "비밀번호 다시 정하기 링크" : "비밀번호 정하기 링크"} sub={p.hasPass ? "잊어버렸을 때. 만들면 지금 로그인은 끊겨요" : "처음 로그인 전에 비밀번호를 정해요"} onClick={() => { setLink(null); setSheet("link"); }} />}
         </Group>
       )}

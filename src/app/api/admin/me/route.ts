@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { orgRpc } from "@/lib/orgApi";
-import { verifyPassword, hashPassword } from "@/lib/auth";
 import { createSessionToken, SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/edgeAuth";
 import { needActor, orgJson, passwordProblem, readBody } from "@/lib/orgServer";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
@@ -26,10 +25,8 @@ export async function PUT(req: NextRequest) {
   if (!b || bad) return NextResponse.json({ error: bad ?? "잘못된 요청입니다." }, { status: 400 });
   const s = await verifySessionToken(req.cookies.get(SESSION_COOKIE_NAME)?.value);
   if (!s?.p || typeof s.v !== "number") return NextResponse.json({ error: "다시 로그인해 주세요." }, { status: 401 });
-  const found = await orgRpc("oa_login_find", { p_login: s.u });
-  if (!found.ok || found.id !== a.id || typeof found.hash !== "string") return NextResponse.json({ error: "다시 로그인해 주세요." }, { status: 401 });
-  if (!(await verifyPassword(String(b.current ?? ""), found.hash))) return NextResponse.json({ error: "지금 비밀번호가 맞지 않아요." }, { status: 400 });
-  const r = await orgRpc("oa_password_change", { p_person: a.id, p_ver: s.v, p_hash: await hashPassword(String(b.next)) });
+  const r = await orgRpc("oa_password_change", { p_person: a.id, p_ver: s.v, p_old: String(b.current ?? ""), p_new: String(b.next) });
+  if (r.error === "BAD_OLD_PASS") return NextResponse.json({ error: "지금 비밀번호가 맞지 않아요." }, { status: 400 });
   if (r.error) return orgJson(r);
   // 이 기기는 로그인을 이어 가고, 다른 기기의 로그인은 끊긴다(세션 번호가 올라감)
   const token = await createSessionToken(s.u, { p: s.p, v: Number(r.ver), a: s.a, t: Date.now() }, s.exp);

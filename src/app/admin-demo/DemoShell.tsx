@@ -23,12 +23,35 @@ import SalesDetail from "../admin/sales/[id]/SalesDetail";
 import ApprovalsInbox from "../admin/approvals/ApprovalsInbox";
 import StaffAdmin from "../admin/staff/StaffAdmin";
 import StaffPerson from "../admin/staff/[id]/StaffPerson";
-import type { OrgData, SalesTarget } from "@/lib/orgShared";
+import { allowed, allowedTabs, appRoleOf, canAt, hasAny, routePerm, type Actor, type OrgData, type SalesTarget } from "@/lib/orgShared";
+import { MORE_GROUPS } from "../admin/adminLinks";
 import { KIND_LABEL, PARTNER_SITE, ptnTodoHref, ptnTodos, type PtnKind, type PtnList } from "@/lib/ptnShared";
 
 const BASE = "/admin-demo";
 type Db = { leads: Lead[]; sites: FieldLog[]; ptn: PtnList; log: Record<string, { at: string; ev: string }[]>; org: OrgData; sales: SalesTarget[] };
 let db: Db | null = null;
+
+// 보는 사람 바꾸기(?as=): 역할마다 아래 탭·더보기·오늘 화면이 어떻게 달라지는지 보여 준다
+const DEMO_AS: { key: string; label: string; role: string | null; name: string; team: string | null }[] = [
+  { key: "", label: "사장님", role: null, name: "사장님", team: null },
+  { key: "manager", label: "실장", role: "r-manager", name: "김예시", team: null },
+  { key: "inbound", label: "상담", role: "r-inbound", name: "박예시", team: null },
+  { key: "outbound", label: "영업", role: "r-outbound", name: "정예시", team: null },
+  { key: "leader", label: "팀장", role: "r-leader", name: "이예시", team: "tm-field1" },
+];
+function demoAs(): (typeof DEMO_AS)[number] {
+  if (typeof window === "undefined") return DEMO_AS[0];
+  const q = new URLSearchParams(window.location.search).get("as");
+  if (q !== null) sessionStorage.setItem("demo-as", q);
+  const k = q ?? sessionStorage.getItem("demo-as") ?? "";
+  return DEMO_AS.find((x) => x.key === k) ?? DEMO_AS[0];
+}
+function demoActor(): Actor {
+  const w = demoAs();
+  if (!w.role) return { root: true, id: "p-root", name: "사장님" };
+  const r = demoOrg().roles.find((x) => x.id === w.role)!;
+  return { root: false, id: "pDemoAs", name: w.name, m: [{ c: "dada", b: "dada-main", t: w.team, r: r.id }], r: { [r.id]: r.perms } };
+}
 
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json" } });
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
@@ -39,23 +62,26 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
   const parts = u.pathname.replace(/^\/api\/admin\/?/, "").split("/").filter(Boolean);
   const b = (body ?? {}) as Record<string, unknown>;
   if (parts[0] === "today" && method === "GET") {
-    const staff = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("as") === "outbound";
+    const ac = demoActor();
+    const home = { company: "dada", branch: "dada-main", team: null, owner: null };
+    const can = {
+      leads: hasAny(ac, "inq.view"), addLead: hasAny(ac, "inq.edit"), sites: hasAny(ac, "site.view"), addSite: canAt(ac, "site.edit", home),
+      sched: hasAny(ac, "sched.view"), ptn: canAt(ac, "ptn.view", { ...home, branch: null }), sales: hasAny(ac, "sales.view"), addSales: hasAny(ac, "sales.edit"),
+      contractApp: ac.root || appRoleOf(ac) !== null, quote: ac.root || appRoleOf(ac) === "manager",
+    };
+    const wide = (k: string) => ac.root || canAt(ac, k, { ...home, branch: null });
     const due = d.sales.filter((x) => !x.dnc && x.next_at && x.next_at <= today() && !["won", "refused", "paused"].includes(x.status))
       .map((x) => ({ id: x.id, name: x.name, next_at: x.next_at as string, status: x.status, kind: x.kind }));
-    if (staff) return json({
-      today: today(), sites: [], jobs: [], ptn: [], errors: [], sales: due, approvals: 0, myRequests: 1,
-      leads: d.leads.slice(0, 2).map((l) => ({ id: l.id, area: l.area, name: l.name, phone: "", status: l.status, source: l.source ?? "web", createdAt: l.createdAt, updatedAt: l.updatedAt, wantDate: l.wantDate, total: l.quote?.total ?? 0, type: l.quote?.type ?? "", siteId: l.siteId })),
-      me: { root: false, name: "정예시", can: { leads: true, addLead: true, sites: false, addSite: false, sched: false, ptn: false, sales: true, addSales: true, contractApp: false } },
-    });
+    const leads = !can.leads ? [] : (wide("inq.view") ? d.leads : d.leads.slice(0, 2));
+    const sites = !can.sites ? [] : (wide("site.view") ? d.sites : d.sites.slice(0, 2));
     return json({
-      sales: due, approvals: 1, myRequests: 0,
-      me: { root: true, name: "사장님", can: { leads: true, addLead: true, sites: true, addSite: true, sched: true, ptn: true, sales: true, addSales: true, contractApp: true } },
       today: today(),
-      leads: d.leads.map((l) => ({ id: l.id, area: l.area, name: l.name, phone: l.phone, status: l.status, source: l.source ?? "web", createdAt: l.createdAt, updatedAt: l.updatedAt, wantDate: l.wantDate, total: l.quote?.total ?? 0, type: l.quote?.type ?? "", siteId: l.siteId })),
-      sites: d.sites.map((s) => ({ id: s.id, title: s.title, customer: s.customer, status: s.status, startDate: s.startDate, endDate: s.endDate, completedAt: s.completedAt, crewName: s.crewName ?? "", done: (s.checklist ?? []).filter((c) => c.done).length, total: (s.checklist ?? []).length, plan: s.plan ?? [] })),
-      jobs: [{ id: "J1", org: "예시 인테리어", status: "requested", title: "예시 상가 원상복구", addr: "예시 강남구", createdAt: new Date().toISOString() }],
-      ptn: ptnTodos(d.ptn, []).map((t) => ({ id: t.id, tone: t.tone, title: t.title, detail: t.detail, href: ptnTodoHref(t) })),
-      errors: [],
+      leads: leads.map((l) => ({ id: l.id, area: l.area, name: l.name, phone: wide("cust.pii") ? l.phone : "", status: l.status, source: l.source ?? "web", createdAt: l.createdAt, updatedAt: l.updatedAt, wantDate: l.wantDate, total: l.quote?.total ?? 0, type: l.quote?.type ?? "", siteId: l.siteId })),
+      sites: sites.map((s) => ({ id: s.id, title: s.title, customer: s.customer, status: s.status, startDate: s.startDate, endDate: s.endDate, completedAt: s.completedAt, crewName: s.crewName ?? "", done: (s.checklist ?? []).filter((c) => c.done).length, total: (s.checklist ?? []).length, plan: s.plan ?? [] })),
+      jobs: can.ptn ? [{ id: "J1", org: "예시 인테리어", status: "requested", title: "예시 상가 원상복구", addr: "예시 강남구", createdAt: new Date().toISOString() }] : [],
+      ptn: can.ptn && ac.root ? ptnTodos(d.ptn, []).map((t) => ({ id: t.id, tone: t.tone, title: t.title, detail: t.detail, href: ptnTodoHref(t) })) : [],
+      errors: [], sales: can.sales ? due : [], approvals: ac.root || canAt(ac, "pay.approve", { ...home, branch: null }) ? 1 : 0, myRequests: ac.root ? 0 : 1,
+      me: { root: ac.root, name: ac.name, can },
     });
   }
   if (parts[0] === "leads") {
@@ -231,6 +257,7 @@ export default function DemoShell({ path }: { path: string[] }) {
     return () => window.removeEventListener("click", onClick, true);
   }, [router]);
 
+  const asActor = ready ? demoActor() : ({ root: true, id: "p-root", name: "사장님" } as Actor);
   const adminPath = "/admin" + (path.length ? `/${path.join("/")}` : "");
   const [a, b] = path;
   let screen: React.ReactNode = null;
@@ -245,7 +272,11 @@ export default function DemoShell({ path }: { path: string[] }) {
       const s = db.sites.find((x) => x.id === b);
       screen = s ? <FieldLogEditor key={b} initial={s} /> : <p className="p-6">없는 예시 현장이에요.</p>;
     } else if (a === "schedule") screen = <ScheduleView logs={db.sites.map(summary)} today={today()} />;
-    else if (a === "more") screen = <AdminMore />;
+    else if (a === "more") {
+      const ac = demoActor();
+      const groups = MORE_GROUPS.map((g) => ({ ...g, links: g.links.filter((l) => allowed(ac, l.perm ?? routePerm(l.href))) })).filter((g) => g.links.length);
+      screen = <AdminMore groups={groups} root={ac.root} name={ac.name} />;
+    }
     else if (a === "partners" && b) screen = <PartnerDetail key={b} id={b} base={BASE} />;
     else if (a === "sales" && b) screen = <SalesDetail key={b} id={b} base={BASE} />;
     else if (a === "sales") screen = <SalesList base={BASE} />;
@@ -258,8 +289,26 @@ export default function DemoShell({ path }: { path: string[] }) {
   return (
     <div className="admin-page min-h-screen bg-[#f3f1eb]">
       <p className="bg-[#e85c2c] px-4 py-2 text-center text-sm font-bold text-white">예시 화면이에요 · 가짜 데이터라 눌러도 저장되지 않아요</p>
-      <AdminNav path={adminPath} />
+      <DemoAsBar />
+      <AdminNav path={adminPath} tabs={ready ? (asActor.root ? undefined : allowedTabs(asActor)) : undefined} staffName={ready && !asActor.root ? asActor.name : undefined} />
       {screen ?? <p className="mx-auto max-w-2xl px-4 py-6 text-sm text-slate-500">불러오는 중...</p>}
     </div>
+  );
+}
+
+/** 예시 화면에서 보는 사람 바꾸기 */
+function DemoAsBar() {
+  const [cur, setCur] = useState("");
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCur(demoAs().key);
+  }, []);
+  return (
+    <nav aria-label="보는 사람" className="flex items-center gap-1.5 overflow-x-auto bg-white px-3 py-2 text-[13px]">
+      <span className="shrink-0 text-slate-500">보는 사람</span>
+      {DEMO_AS.map((x) => (
+        <a key={x.key} href={`?as=${x.key}`} className={`shrink-0 rounded-full px-3 py-1 font-semibold ${cur === x.key ? "bg-[#23392f] text-white" : "bg-slate-100 text-slate-600"}`}>{x.label}</a>
+      ))}
+    </nav>
   );
 }

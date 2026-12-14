@@ -133,6 +133,8 @@ export function routePerm(pathname: string, method = "GET"): string {
 export function allowed(actor: Actor, perm: string): boolean {
   if (perm === "any") return true;
   if (perm === "root") return actor.root;
+  if (perm === "app") return actor.root || appRoleOf(actor) !== null;
+  if (perm === "app.manager") return actor.root || appRoleOf(actor) === "manager";
   if (perm.includes("|")) return perm.split("|").some((x) => allowed(actor, x));
   const [key, company] = perm.split("@");
   if (company) return canAt(actor, key, { company, branch: null, team: null, owner: null });
@@ -200,6 +202,8 @@ export const ORG_ERROR: Record<string, string> = {
   BAD_STATUS: "상태 값이 잘못됐어요.",
   BAD_LINK: "링크가 지났거나 이미 썼어요. 관리자에게 새 링크를 받아 주세요.",
   BAD_HASH: "비밀번호를 다시 넣어 주세요.",
+  WEAK_PASS: "비밀번호는 10자 이상이어야 해요. 한글은 24자, 영문·숫자는 72자까지예요.",
+  BAD_OLD_PASS: "지금 비밀번호가 맞지 않아요.",
   SESSION_OLD: "다시 로그인해 주세요.",
   UNAVAILABLE: "서버에 잠깐 닿지 않아요. 잠시 뒤 다시 해 주세요.",
   NOT_CONFIGURED: "서버 설정이 아직 안 됐어요.",
@@ -257,3 +261,29 @@ Object.assign(ORG_ERROR, {
   NOT_PENDING: "이미 처리된 요청이에요.",
   NOT_APPROVED: "승인된 요청이 아니에요.",
 });
+
+// ── 계약서 앱(dada-contract) 역할: DB _org_app_role과 같은 규칙 ─────────────────────
+export type AppRole = "manager" | "leader" | null;
+/** 다다철거(dada) 소속 권한으로 계약서 앱에 어떤 역할로 들어가는지 */
+export function contractAppRole(perms: Perms): AppRole {
+  const wide = (k: string) => perms[k] === "company" || perms[k] === "all";
+  if (wide("contract.edit") && wide("cust.pii")) return "manager";
+  if (perms["site.view"] || perms["site.edit"] || perms["contract.view"]) return "leader";
+  return null;
+}
+export const APP_ROLE_TEXT: Record<"manager" | "leader" | "none", { title: string; sub: string }> = {
+  manager: { title: "실장으로 들어가요", sub: "계약서 작성·모든 현장·일정. 급여·세금 자료는 사장님만" },
+  leader: { title: "팀장으로 들어가요", sub: "자기 이름이 현장 인원에 들어간 현장만 보여요" },
+  none: { title: "못 들어가요", sub: "현장이나 계약 권한이 있어야 들어가요" },
+};
+
+/** 로그인한 사람의 계약서 앱 역할(다다철거 소속 권한을 합쳐서). 사장님은 null이 아니라 따로 본다. */
+export function appRoleOf(actor: Actor): AppRole {
+  if (actor.root) return "manager";
+  const order = ["own", "team", "branch", "company", "all"];
+  const merged: Perms = {};
+  for (const m of actor.m.filter((x) => x.c === DEFAULT_COMPANY)) {
+    for (const [k, v] of Object.entries(actor.r[m.r] ?? {})) if (!merged[k] || order.indexOf(v) > order.indexOf(merged[k])) merged[k] = v;
+  }
+  return contractAppRole(merged);
+}

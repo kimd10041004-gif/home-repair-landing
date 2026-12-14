@@ -4,7 +4,7 @@
 // 처음부터 여러 회사(직영·지점·가맹)를 담을 수 있게 짰고, 지금은 다다철거 본점 하나만 켜져 있다.
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { COMPANY_KIND_LABEL, LOG_LABEL, type Company, type LogItem, type OrgData, type Perms, type Role } from "@/lib/orgShared";
+import { APP_ROLE_TEXT, COMPANY_KIND_LABEL, contractAppRole, LOG_LABEL, type Company, type LogItem, type OrgData, type Perms, type Role } from "@/lib/orgShared";
 import { Empty, Group, PageHead, Row, Segmented, Sheet } from "../partners/ui";
 import { btn, btnBlock, ghost, input, label } from "../partners/parts";
 import { call, errText, PermMatrix, PersonForm, personTone, roleSummary, SetupLinkView, useNames, useOrg, type PersonDraft } from "./shared";
@@ -171,6 +171,10 @@ function RoleEditor({ d, role, usedBy, onCopy, onSaved }: { d: OrgData; role: Ro
       <div className="grid gap-1.5">
         <p className="px-1 text-[13px] text-slate-500">범위: <b>맡은 것만</b>(자기에게 맡겨진 일) · <b>우리 팀</b> · <b>우리 지점</b> · <b>회사 전체</b>. 승인은 돈이 나가거나 되돌리기 어려운 일이에요.</p>
         <PermMatrix perms={perms} onChange={editable ? setPerms : undefined} readOnly={!editable} allowAll={d.root} />
+        <p className="rounded-xl bg-white px-4 py-3 text-[14px] text-slate-600">
+          <b className="text-slate-900">계약서 앱: {APP_ROLE_TEXT[contractAppRole(perms) ?? "none"].title}</b><br />
+          {APP_ROLE_TEXT[contractAppRole(perms) ?? "none"].sub}. 다다철거 소속일 때만이에요.
+        </p>
       </div>
       {!editable && <p className="rounded-xl bg-slate-50 p-3 text-[14px] text-slate-600">{role?.locked ? "사장 역할은 그 회사의 모든 일을 할 수 있고, 바꿀 수 없어요." : "이 기본 역할은 본사만 고칠 수 있어요."}</p>}
       {usedBy > 0 && editable && !isNew && <p className="text-[13px] text-amber-700">이 역할을 쓰는 직원 {usedBy}명에게 바로 적용되고, 그 직원들은 다시 로그인해야 해요.</p>}

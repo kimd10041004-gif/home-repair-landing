@@ -24,11 +24,11 @@ export type MoreGroup = { title: string; note?: string; links: MoreLink[] };
 export const MORE_GROUPS: MoreGroup[] = [
   {
     title: "견적·계약",
-    note: "계약서 앱이라 로그인이 따로예요.",
+    note: "계약서 앱에서 열려요. 직원은 관리 화면과 같은 아이디·비밀번호예요.",
     links: [
-      { href: CONTRACT_APP.quote, label: "견적서 만들기", desc: "단가표로 견적서를 만들고 대표 승인", external: true, perm: "root" },
-      { href: CONTRACT_APP.home, label: "계약서·서명", desc: "계약서 보내기, 변경계약, 완료 확인서", external: true, perm: "root" },
-      { href: CONTRACT_APP.prices, label: "단가표", desc: "철거·설비 단가", external: true, perm: "root" },
+      { href: CONTRACT_APP.quote, label: "견적서 만들기", desc: "단가표로 견적서를 만들고 대표 승인", external: true, perm: "app.manager" },
+      { href: CONTRACT_APP.home, label: "계약서·서명", desc: "계약서 보내기, 변경계약, 완료 확인서", external: true, perm: "app" },
+      { href: CONTRACT_APP.prices, label: "단가표", desc: "철거·설비 단가", external: true, perm: "app.manager" },
     ],
   },
   {
@@ -46,7 +46,7 @@ export const MORE_GROUPS: MoreGroup[] = [
   },
   {
     title: "인건비·정산",
-    note: "계약서 앱이라 로그인이 따로예요.",
+    note: "계약서 앱에서 열려요. 인건비·세금은 사장님만 봐요.",
     links: [{ href: CONTRACT_APP.home, label: "일정·인건비·세금", desc: "팀장·일용직 일당, 업체 일감 수수료, 손익", external: true, perm: "root" }],
   },
   {

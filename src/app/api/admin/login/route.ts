@@ -16,25 +16,18 @@ function setCookie(res: NextResponse, token: string) {
   });
 }
 
-/** 직원 로그인: 직원 계정(DB org_people)의 해시로 확인하고, 권한 사본을 세션에 담는다. */
+/** 직원 로그인: 비밀번호는 DB가 확인한다(계약서 앱과 같은 계정·같은 잠금). 맞으면 권한 사본을 세션에 담는다. */
 async function staffLogin(login: string, password: string, ip: string): Promise<NextResponse> {
-  const found = await orgRpc("oa_login_find", { p_login: login });
-  if (found.error === "LOCKED") return NextResponse.json({ error: "비밀번호를 5번 틀려서 15분 동안 잠겼어요. 잠시 뒤 다시 해 주세요." }, { status: 423 });
-  if (found.error === "UNAVAILABLE" || found.error === "NOT_CONFIGURED" || found.error === "FORBIDDEN") {
+  const r = await orgRpc("oa_login", { p_login: login, p_pass: password, p_ip: ip });
+  if (r.error === "LOCKED") return NextResponse.json({ error: "비밀번호를 5번 틀려서 15분 동안 잠겼어요. 잠시 뒤 다시 해 주세요." }, { status: 423 });
+  if (r.error === "UNAVAILABLE" || r.error === "NOT_CONFIGURED" || r.error === "FORBIDDEN") {
     return NextResponse.json({ error: "지금은 직원 로그인을 할 수 없어요. 잠시 뒤 다시 해 주세요." }, { status: 503 });
   }
-  if (!found.ok || typeof found.hash !== "string" || typeof found.id !== "string") {
-    // 없는 아이디도 같은 시간이 걸리게 한 번 계산한다(아이디가 있는지 알아내기 어렵게)
-    await verifyPassword(password, "pbkdf2$210000$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
-    return NextResponse.json({ error: BAD }, { status: 401 });
-  }
-  const ok = await verifyPassword(password, found.hash);
-  await orgRpc("oa_login_mark", { p_person: found.id, p_ok: ok, p_ip: ip });
-  if (!ok) return NextResponse.json({ error: BAD }, { status: 401 });
-  const me = await orgRpc("oa_me", { p_person: found.id, p_ver: found.ver });
+  if (!r.ok || typeof r.id !== "string") return NextResponse.json({ error: BAD }, { status: 401 });
+  const me = await orgRpc("oa_me", { p_person: r.id, p_ver: r.ver });
   const snap = toSnap(me as Parameters<typeof toSnap>[0]);
   if (!snap || typeof me.ver !== "number") return NextResponse.json({ error: "로그인하지 못했어요. 잠시 뒤 다시 해 주세요." }, { status: 503 });
-  const token = await createSessionToken(login, { p: found.id, v: me.ver, a: snap, t: Date.now() });
+  const token = await createSessionToken(login, { p: r.id, v: me.ver, a: snap, t: Date.now() });
   const res = NextResponse.json({ ok: true, staff: true });
   setCookie(res, token);
   return res;

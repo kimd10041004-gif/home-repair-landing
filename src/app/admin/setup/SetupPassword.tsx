@@ -52,12 +52,12 @@ export default function SetupPassword() {
       {!bad && !who && !done && <p className="text-center text-[15px] text-slate-500">확인하는 중…</p>}
       {done !== null ? (
         <div className="grid gap-4 text-center">
-          <p className="text-[15px]">비밀번호를 정했어요. 아이디 <b className="font-mono">{done}</b>로 로그인해 주세요.</p>
+          <p className="text-[15px]">비밀번호를 정했어요. 아이디 <b className="font-mono">{done}</b>로 로그인해 주세요. 계약서 앱도 같은 아이디·비밀번호예요.</p>
           <Link href="/admin/login" className="flex h-12 items-center justify-center rounded-xl bg-[#23392f] font-semibold text-white">로그인하러 가기</Link>
         </div>
       ) : who ? (
         <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-          <p className="text-[15px] leading-relaxed text-slate-700"><b>{who.name}</b>님, 아이디는 <b className="font-mono">{who.login}</b>예요. 다른 사람이 모르는 비밀번호를 정해 주세요. 관리자도 볼 수 없어요.</p>
+          <p className="text-[15px] leading-relaxed text-slate-700"><b>{who.name}</b>님, 아이디는 <b className="font-mono">{who.login}</b>예요. 다른 사람이 모르는 비밀번호를 정해 주세요. 관리자도 볼 수 없어요. 이 비밀번호 하나로 관리 화면과 계약서 앱에 들어가요.</p>
           <input type="text" autoComplete="username" value={who.login} readOnly hidden />
           <label className="text-[13px] font-medium text-slate-500">새 비밀번호 (10자 이상)
             <input className={input} type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { actorOf } from "@/lib/actor";
 import { canSeeLead, maskLead } from "@/lib/leadAccess";
 import { canSeeSite, maskSite } from "@/lib/siteAccess";
-import { canAt, DEFAULT_BRANCH, DEFAULT_COMPANY, hasAny } from "@/lib/orgShared";
+import { appRoleOf, canAt, DEFAULT_BRANCH, DEFAULT_COMPANY, hasAny } from "@/lib/orgShared";
 import { orgRpc } from "@/lib/orgApi";
 import { actorArg } from "@/lib/actor";
 import type { TodaySales } from "@/lib/todayShared";
@@ -106,7 +106,7 @@ export async function GET(req: NextRequest) {
       name: a.name,
       can: {
         leads: seeLeads, addLead: hasAny(a, "inq.edit"), sites: seeSites, addSite: canAt(a, "site.edit", { ...home }), sched: hasAny(a, "sched.view"),
-        ptn: seePtn, sales: seeSales, addSales: hasAny(a, "sales.edit"), contractApp: a.root,
+        ptn: seePtn, sales: seeSales, addSales: hasAny(a, "sales.edit"), contractApp: a.root || appRoleOf(a) !== null, quote: a.root || appRoleOf(a) === "manager",
       },
     },
     sales: salesDue,

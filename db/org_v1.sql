@@ -310,45 +310,53 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- ── 로그인·세션 ──────────────────────────────────────────────────────────
--- 로그인 아이디로 해시를 찾는다. 비밀번호 확인은 홈페이지 서버가 하고 결과를 oa_login_mark로 알린다.
-create function public.oa_login_find(p_key text, p_login text) returns jsonb
+-- 비밀번호는 DB 안에서만 확인한다(bcrypt, 계약서 앱 직원 계정과 같은 방식). 해시는 DB 밖으로 나가지 않는다.
+-- 홈페이지·계약서 앱·업체 사이트가 모두 이 함수로 확인하므로 틀린 횟수도 한곳에서 센다. 5번 틀리면 15분 잠금.
+create function public._org_login_try(p_login text, p_pass text, p_via text, p_ip text) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$
 declare p public.org_people;
 begin
-  if not public._pa_ok(p_key) then return jsonb_build_object('error', 'FORBIDDEN'); end if;
-  select * into p from public.org_people where login = lower(trim(coalesce(p_login, '')));
-  if not found or p.pass_hash is null or p.status <> 'active' then return jsonb_build_object('error', 'NO_LOGIN'); end if;
-  if p.locked_until is not null and p.locked_until > now() then
-    return jsonb_build_object('error', 'LOCKED', 'until', p.locked_until);
+  select * into p from public.org_people where login = lower(btrim(coalesce(p_login, ''))) for update;
+  if not found or p.pass_hash is null or p.status <> 'active' or p.is_root
+     or not exists(select 1 from public.org_members m join public.org_companies c on c.id = m.company_id and c.status = 'active'
+                    where m.person_id = p.id and m.status = 'active') then
+    perform pg_sleep(0.3);
+    return jsonb_build_object('error', 'BAD_PASS');
   end if;
-  if not exists(select 1 from public.org_members m join public.org_companies c on c.id = m.company_id and c.status = 'active'
-                 where m.person_id = p.id and m.status = 'active') then
-    return jsonb_build_object('error', 'NO_LOGIN');
+  if p.locked_until is not null and p.locked_until > now() then return jsonb_build_object('error', 'LOCKED', 'until', p.locked_until); end if;
+  if extensions.crypt(coalesce(p_pass, ''), p.pass_hash) <> p.pass_hash then
+    update public.org_people
+       set fail_count = case when p.fail_count + 1 >= 5 then 0 else p.fail_count + 1 end,
+           locked_until = case when p.fail_count + 1 >= 5 then now() + interval '15 minutes' else null end
+     where id = p.id;
+    perform public._org_log(p.id, null, case when p.fail_count + 1 >= 5 then 'login.locked' else 'login.fail' end, 'person', p.id,
+      jsonb_build_object('ip', left(coalesce(p_ip, ''), 60), 'via', p_via, 'count', p.fail_count + 1));
+    return jsonb_build_object('error', case when p.fail_count + 1 >= 5 then 'LOCKED' else 'BAD_PASS' end);
   end if;
-  return jsonb_build_object('ok', true, 'id', p.id, 'hash', p.pass_hash, 'ver', p.session_ver);
+  update public.org_people set fail_count = 0, locked_until = null, last_login_at = now() where id = p.id;
+  perform public._org_log(p.id, null, 'login.ok', 'person', p.id, jsonb_build_object('ip', left(coalesce(p_ip, ''), 60), 'via', p_via));
+  return jsonb_build_object('ok', true, 'id', p.id, 'ver', p.session_ver, 'name', p.name, 'login', p.login);
 end $$;
 
--- 로그인 성공·실패 기록. 5번 틀리면 15분 잠금.
-create function public.oa_login_mark(p_key text, p_person text, p_ok boolean, p_ip text) returns jsonb
+-- 홈페이지 직원 로그인
+create function public.oa_login(p_key text, p_login text, p_pass text, p_ip text) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$
-declare p public.org_people;
 begin
   if not public._pa_ok(p_key) then return jsonb_build_object('error', 'FORBIDDEN'); end if;
-  select * into p from public.org_people where id = p_person for update;
-  if not found then return jsonb_build_object('error', 'NOT_FOUND'); end if;
-  if p_ok then
-    update public.org_people set fail_count = 0, locked_until = null, last_login_at = now() where id = p.id;
-    perform public._org_log(p.id, null, 'login.ok', 'person', p.id, jsonb_build_object('ip', left(coalesce(p_ip, ''), 60)));
-    return jsonb_build_object('ok', true);
-  end if;
-  update public.org_people
-     set fail_count = p.fail_count + 1,
-         locked_until = case when p.fail_count + 1 >= 5 then now() + interval '15 minutes' else locked_until end
-   where id = p.id;
-  perform public._org_log(p.id, null, case when p.fail_count + 1 >= 5 then 'login.locked' else 'login.fail' end, 'person', p.id,
-    jsonb_build_object('ip', left(coalesce(p_ip, ''), 60), 'count', p.fail_count + 1));
-  return jsonb_build_object('ok', true, 'locked', p.fail_count + 1 >= 5);
+  return public._org_login_try(p_login, p_pass, 'web', p_ip);
 end $$;
+
+-- 비밀번호 규칙(홈페이지도 같은 규칙으로 먼저 본다). bcrypt는 72바이트까지만 쓴다.
+create function public._org_pass_ok(p_pass text) returns boolean
+language sql immutable as $$
+  select p_pass is not null and char_length(p_pass) >= 10 and octet_length(p_pass) <= 72;
+$$;
+
+-- 아이디가 이미 쓰이는지. 계약서 앱 계정이 같은 DB에 있으면 org_v3이 그쪽도 보게 바꾼다.
+create function public._org_login_taken(p_login text, p_except text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists(select 1 from public.org_people where login = p_login and id is distinct from p_except);
+$$;
 
 -- 로그인한 사람의 소속·권한. 세션 번호가 다르거나 막힌 사람이면 SESSION_OLD.
 -- p_person이 null이면 사장님(환경 설정 계정)으로 본다.
@@ -384,33 +392,35 @@ begin
   return jsonb_build_object('ok', true, 'name', p.name, 'login', p.login);
 end $$;
 
-create function public.oa_setup_set(p_key text, p_token text, p_hash text) returns jsonb
+create function public.oa_setup_set(p_key text, p_token text, p_pass text) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$
 declare p public.org_people;
 begin
   if not public._pa_ok(p_key) then return jsonb_build_object('error', 'FORBIDDEN'); end if;
-  if p_hash is null or p_hash !~ '^pbkdf2\$[0-9]+\$[A-Za-z0-9_-]+\$[A-Za-z0-9_-]+$' then return jsonb_build_object('error', 'BAD_HASH'); end if;
+  if not public._org_pass_ok(p_pass) then return jsonb_build_object('error', 'WEAK_PASS'); end if;
   if p_token is null or char_length(p_token) < 30 then return jsonb_build_object('error', 'BAD_LINK'); end if;
   select * into p from public.org_people where setup_hash = encode(extensions.digest(p_token, 'sha256'), 'hex') for update;
   if not found or p.setup_exp < now() or p.status in ('paused', 'left') then return jsonb_build_object('error', 'BAD_LINK'); end if;
   update public.org_people
-     set pass_hash = p_hash, status = 'active', setup_hash = null, setup_exp = null,
+     set pass_hash = extensions.crypt(p_pass, extensions.gen_salt('bf', 10)), status = 'active', setup_hash = null, setup_exp = null,
          session_ver = p.session_ver + 1, fail_count = 0, locked_until = null, updated_at = now()
    where id = p.id;
   perform public._org_log(p.id, null, 'person.password_set', 'person', p.id, '{}');
   return jsonb_build_object('ok', true, 'login', p.login);
 end $$;
 
--- 내 비밀번호 바꾸기(지금 비밀번호 확인은 홈페이지 서버가 oa_login_find 해시로 먼저 한다)
-create function public.oa_password_change(p_key text, p_person text, p_ver int, p_hash text) returns jsonb
+-- 내 비밀번호 바꾸기. 지금 비밀번호도 DB가 확인한다(틀리면 로그인 실패와 같이 센다).
+create function public.oa_password_change(p_key text, p_person text, p_ver int, p_old text, p_new text) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$
-declare p public.org_people;
+declare p public.org_people; t jsonb;
 begin
   if not public._pa_ok(p_key) then return jsonb_build_object('error', 'FORBIDDEN'); end if;
-  if p_hash is null or p_hash !~ '^pbkdf2\$[0-9]+\$[A-Za-z0-9_-]+\$[A-Za-z0-9_-]+$' then return jsonb_build_object('error', 'BAD_HASH'); end if;
-  select * into p from public.org_people where id = p_person for update;
+  if not public._org_pass_ok(p_new) then return jsonb_build_object('error', 'WEAK_PASS'); end if;
+  select * into p from public.org_people where id = p_person;
   if not found or p.status <> 'active' or p.session_ver <> p_ver or p.is_root then return jsonb_build_object('error', 'SESSION_OLD'); end if;
-  update public.org_people set pass_hash = p_hash, session_ver = p.session_ver + 1, updated_at = now() where id = p.id;
+  t := public._org_login_try(p.login, p_old, 'pw_change', null);
+  if t ? 'error' then return jsonb_build_object('error', case when t->>'error' = 'LOCKED' then 'LOCKED' else 'BAD_OLD_PASS' end); end if;
+  update public.org_people set pass_hash = extensions.crypt(p_new, extensions.gen_salt('bf', 10)), session_ver = p.session_ver + 1, updated_at = now() where id = p.id;
   perform public._org_log(p.id, null, 'person.password_changed', 'person', p.id, '{}');
   return jsonb_build_object('ok', true, 'ver', p.session_ver + 1);
 end $$;
@@ -505,7 +515,7 @@ begin
   if not public._org_covers_role(a, r.perms, v_company, v_branch, v_team) then return jsonb_build_object('error', 'ROLE_TOO_HIGH'); end if;
 
   if isnew then
-    if exists(select 1 from public.org_people where login = v_login) then return jsonb_build_object('error', 'LOGIN_TAKEN'); end if;
+    if public._org_login_taken(v_login, null) then return jsonb_build_object('error', 'LOGIN_TAKEN'); end if;
     pid := public._pid('p');
     tok := 'S' || translate(encode(extensions.gen_random_bytes(24), 'base64'), '+/=', '-_');
     insert into public.org_people(id, login, name, phone, status, setup_hash, setup_exp, created_by)
@@ -521,7 +531,7 @@ begin
   if p.is_root then return jsonb_build_object('error', 'NO_PERM'); end if;
   if p.id = a then return jsonb_build_object('error', 'NOT_SELF'); end if;   -- 자기 역할은 스스로 못 바꿈
   if not public._org_dominates(a, p.id) then return jsonb_build_object('error', 'NO_PERM'); end if;
-  if exists(select 1 from public.org_people where login = v_login and id <> p.id) then return jsonb_build_object('error', 'LOGIN_TAKEN'); end if;
+  if public._org_login_taken(v_login, p.id) then return jsonb_build_object('error', 'LOGIN_TAKEN'); end if;
   update public.org_people set name = v_name, phone = v_phone, login = v_login, updated_at = now() where id = p.id;
   select * into old from public.org_members where person_id = p.id and company_id = v_company and status = 'active';
   if found and (old.branch_id is distinct from v_branch or old.team_id is distinct from v_team or old.role_id <> v_role) then
@@ -733,15 +743,15 @@ end $$;
 revoke execute on function public._org_rank(text), public._org_root(text), public._org_can(text, text, text, text, text, text),
   public._org_rank_at(text, text, text, text, text), public._org_covers_role(text, jsonb, text, text, text),
   public._org_dominates(text, text), public._org_log(text, text, text, text, text, jsonb), public._org_valid_perms(jsonb),
-  public._org_person_json(text) from public, anon, authenticated;
-revoke execute on function public.oa_login_find(text, text), public.oa_login_mark(text, text, boolean, text), public.oa_me(text, text, int),
-  public.oa_setup_check(text, text), public.oa_setup_set(text, text, text), public.oa_password_change(text, text, int, text),
+  public._org_person_json(text), public._org_login_try(text, text, text, text), public._org_login_taken(text, text) from public, anon, authenticated;
+revoke execute on function public.oa_login(text, text, text, text), public.oa_me(text, text, int),
+  public.oa_setup_check(text, text), public.oa_setup_set(text, text, text), public.oa_password_change(text, text, int, text, text),
   public.oa_can(text, text, text, text, text, text, text), public.oa_log_add(text, text, text, text, text, text, jsonb),
   public.oa_org(text, text), public.oa_person_save(text, text, jsonb), public.oa_person_setup_link(text, text, text),
   public.oa_person_status(text, text, text, text), public.oa_role_save(text, text, jsonb), public.oa_unit_save(text, text, text, jsonb),
   public.oa_log_list(text, text, jsonb) from public;
-grant execute on function public.oa_login_find(text, text), public.oa_login_mark(text, text, boolean, text), public.oa_me(text, text, int),
-  public.oa_setup_check(text, text), public.oa_setup_set(text, text, text), public.oa_password_change(text, text, int, text),
+grant execute on function public.oa_login(text, text, text, text), public.oa_me(text, text, int),
+  public.oa_setup_check(text, text), public.oa_setup_set(text, text, text), public.oa_password_change(text, text, int, text, text),
   public.oa_can(text, text, text, text, text, text, text), public.oa_log_add(text, text, text, text, text, text, jsonb),
   public.oa_org(text, text), public.oa_person_save(text, text, jsonb), public.oa_person_setup_link(text, text, text),
   public.oa_person_status(text, text, text, text), public.oa_role_save(text, text, jsonb), public.oa_unit_save(text, text, text, jsonb),

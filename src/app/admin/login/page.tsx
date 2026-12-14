@@ -41,7 +41,7 @@ function LoginForm() {
   return (
     <div className="mx-auto flex min-h-[70vh] max-w-sm flex-col justify-center px-4">
       <h1 className="text-center text-2xl font-bold text-brand-navy">다다 관리 로그인</h1>
-      <p className="mt-2 text-center text-sm text-slate-500">직원은 받은 아이디로 로그인해요. 비밀번호를 잊었으면 관리자에게 새 링크를 받아 주세요.</p>
+      <p className="mt-2 text-center text-sm text-slate-500">직원은 받은 아이디로 로그인해요. 같은 아이디로 계약서 앱에도 들어가요. 비밀번호를 잊었으면 관리자에게 새 링크를 받아 주세요.</p>
       <form onSubmit={handleSubmit} className="mt-8 flex flex-col gap-4">
         <div>
           <label htmlFor="username" className="text-sm font-medium text-slate-700">

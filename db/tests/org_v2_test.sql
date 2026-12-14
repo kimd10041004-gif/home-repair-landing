@@ -3,7 +3,7 @@
 create temp table t_ids(name text primary key, v text);
 create function pg_temp.k() returns text language sql as $$ select repeat('k', 40) $$;
 create function pg_temp.id(n text) returns text language sql as $$ select v from t_ids where name = n $$;
-create function pg_temp.hash() returns text language sql as $$ select 'pbkdf2$210000$c2FsdHNhbHQ$aGFzaGhhc2g' $$;
+create function pg_temp.hash() returns text language sql as $$ select 'test-pass-1234' $$;
 create function pg_temp.mk(n text, login text, role text) returns text language plpgsql as $$
 declare r jsonb; begin
   r := public.oa_person_save(pg_temp.k(), null, jsonb_build_object('name', n, 'login', login, 'company', 'dada', 'branch', 'dada-main', 'role', role));
@@ -90,7 +90,7 @@ end $$;
 do $$ declare r jsonb; begin
   r := public.oa_people_perms(pg_temp.k());
   assert jsonb_array_length(r -> 'people') = 5, 'active staff';
-  assert not (r::text like '%pbkdf2%'), 'no hash';
+  assert not (r::text like '%$2a$%' or r::text like '%$2b$%'), 'no hash';
   assert exists(select 1 from public.org_log where action = 'approval.approve') and exists(select 1 from public.org_log where action = 'sales.dnc'), 'logged';
   raise notice 'PASS 4 알림 대상·기록';
 end $$;

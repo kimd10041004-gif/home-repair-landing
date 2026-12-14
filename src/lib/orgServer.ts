@@ -38,7 +38,7 @@ export function setupUrl(req: NextRequest, token: string): string {
 export const PASSWORD_MIN = 10;
 export function passwordProblem(pw: unknown): string | null {
   if (typeof pw !== "string" || pw.length < PASSWORD_MIN) return `비밀번호는 ${PASSWORD_MIN}자 이상이어야 해요.`;
-  if (pw.length > 128) return "비밀번호가 너무 길어요.";
+  if (new TextEncoder().encode(pw).length > 72) return "비밀번호가 너무 길어요. 한글은 24자, 영문·숫자는 72자까지예요.";
   if (/^(.)\1+$/.test(pw) || /^(0123456789|1234567890|qwertyuiop|password)/i.test(pw)) return "너무 쉬운 비밀번호예요.";
   return null;
 }

@@ -6,7 +6,7 @@ select encode(extensions.digest(repeat('k', 40), 'sha256'), 'hex'), 'test' on co
 create temp table t_ids(name text primary key, v text);
 create function pg_temp.k() returns text language sql as $$ select repeat('k', 40) $$;
 create function pg_temp.id(n text) returns text language sql as $$ select v from t_ids where name = n $$;
-create function pg_temp.hash() returns text language sql as $$ select 'pbkdf2$210000$c2FsdHNhbHQ$aGFzaGhhc2g' $$;
+create function pg_temp.hash() returns text language sql as $$ select 'test-pass-1234' $$;
 
 -- 1. 처음 값
 do $$ begin
@@ -25,7 +25,7 @@ do $$ declare r jsonb; tok text; begin
   assert r ->> 'ok' = 'true', 'add kim ' || r::text;
   insert into t_ids values ('kim', r ->> 'id'), ('kim_tok', r ->> 'setup');
   assert (r #>> '{person,status}') = 'invited', 'invited';
-  assert (public.oa_login_find(pg_temp.k(), 'kim') ->> 'error') = 'NO_LOGIN', 'no pass yet';
+  assert (public.oa_login(pg_temp.k(), 'kim', pg_temp.hash(), '') ->> 'error') = 'BAD_PASS', 'no pass yet';
   assert (public.oa_person_save(pg_temp.k(), null, '{"name":"중복","login":"kim","company":"dada","role":"r-inbound"}') ->> 'error') = 'LOGIN_TAKEN', 'dup login';
   assert (public.oa_person_save(pg_temp.k(), null, '{"name":"x","login":"A!","company":"dada","role":"r-inbound"}') ->> 'error') = 'BAD_LOGIN', 'bad login';
   assert (public.oa_person_save(pg_temp.k(), null, '{"name":"x","login":"xxx","company":"nope","role":"r-inbound"}') ->> 'error') = 'BAD_UNIT', 'bad unit';
@@ -33,11 +33,16 @@ do $$ declare r jsonb; tok text; begin
   tok := pg_temp.id('kim_tok');
   assert (public.oa_setup_check(pg_temp.k(), tok) ->> 'name') = '김실장', 'setup check';
   assert (public.oa_setup_check(pg_temp.k(), tok || 'x') ->> 'error') = 'BAD_LINK', 'bad link';
-  assert (public.oa_setup_set(pg_temp.k(), tok, 'plain') ->> 'error') = 'BAD_HASH', 'hash only';
+  assert (public.oa_setup_set(pg_temp.k(), tok, 'short') ->> 'error') = 'WEAK_PASS', 'weak pass';
+  assert (public.oa_setup_set(pg_temp.k(), tok, repeat('가', 30)) ->> 'error') = 'WEAK_PASS', 'over 72 bytes';
   assert (public.oa_setup_set(pg_temp.k(), tok, pg_temp.hash()) ->> 'ok') = 'true', 'setup set';
   assert (public.oa_setup_set(pg_temp.k(), tok, pg_temp.hash()) ->> 'error') = 'BAD_LINK', 'link used once';
-  r := public.oa_login_find(pg_temp.k(), 'KIM ');
-  assert r ->> 'ok' = 'true' and r ->> 'hash' = pg_temp.hash(), 'login find';
+  assert (select pass_hash like '$2%' from public.org_people where id = pg_temp.id('kim')), 'bcrypt stored';
+  assert (public.oa_login(pg_temp.k(), 'kim', 'wrong-pass-00', '') ->> 'error') = 'BAD_PASS', 'wrong pass';
+  assert (public.oa_login('wrong', 'kim', pg_temp.hash(), '') ->> 'error') = 'FORBIDDEN', 'login needs key';
+  r := public.oa_login(pg_temp.k(), 'KIM ', pg_temp.hash(), '1.2.3.4');
+  assert r ->> 'ok' = 'true' and r ->> 'id' = pg_temp.id('kim') and not (r ? 'hash'), 'login ' || r::text;
+  assert (select fail_count from public.org_people where id = pg_temp.id('kim')) = 0, 'reset fails';
   insert into t_ids values ('kim_ver', r ->> 'ver');
   r := public.oa_me(pg_temp.k(), pg_temp.id('kim'), pg_temp.id('kim_ver')::int);
   assert r ->> 'ok' = 'true' and r #>> '{roles,r-manager,name}' = '실장', 'me ' || r::text;
@@ -122,7 +127,7 @@ do $$ declare r jsonb; v int; i int; begin
   r := public.oa_person_status(pg_temp.k(), pg_temp.id('kim'), pg_temp.id('park'), 'paused');
   assert r ->> 'ok' = 'true', 'kim pauses park ' || r::text;
   assert (public.oa_me(pg_temp.k(), pg_temp.id('park'), v) ->> 'error') = 'SESSION_OLD', 'paused logged out';
-  assert (public.oa_login_find(pg_temp.k(), 'park') ->> 'error') = 'NO_LOGIN', 'paused no login';
+  assert (public.oa_login(pg_temp.k(), 'park', pg_temp.hash(), '') ->> 'error') = 'BAD_PASS', 'paused no login';
   assert not public._org_can(pg_temp.id('park'), 'inq.view', 'dada', null, null, pg_temp.id('park')), 'paused no perm';
   assert (public.oa_person_status(pg_temp.k(), null, pg_temp.id('park'), 'active') ->> 'ok') = 'true', 'reopen';
   assert (public.oa_person_status(pg_temp.k(), null, pg_temp.id('choi2'), 'active') ->> 'error') = 'NO_PASS', 'invited cannot be active';
@@ -131,18 +136,22 @@ do $$ declare r jsonb; v int; i int; begin
   assert (public.oa_setup_check(pg_temp.k(), 'S' || repeat('x', 40)) ->> 'error') = 'BAD_LINK', 'link';
   assert (public.oa_person_status(pg_temp.k(), null, pg_temp.id('choi2'), 'active') ->> 'error') = 'LEFT', 'left is final';
   -- 5번 틀리면 잠금
-  for i in 1..5 loop perform public.oa_login_mark(pg_temp.k(), pg_temp.id('park'), false, '1.2.3.4'); end loop;
-  assert (public.oa_login_find(pg_temp.k(), 'park') ->> 'error') = 'LOCKED', 'locked';
+  for i in 1..4 loop assert (public.oa_login(pg_temp.k(), 'park', 'wrong-pass-00', '1.2.3.4') ->> 'error') = 'BAD_PASS', 'wrong ' || i; end loop;
+  assert (public.oa_login(pg_temp.k(), 'park', 'wrong-pass-00', '1.2.3.4') ->> 'error') = 'LOCKED', 'fifth locks';
+  assert (public.oa_login(pg_temp.k(), 'park', pg_temp.hash(), '1.2.3.4') ->> 'error') = 'LOCKED', 'locked even with right pass';
   update public.org_people set locked_until = now() - interval '1 second' where id = pg_temp.id('park');
-  assert (public.oa_login_find(pg_temp.k(), 'park') ->> 'ok') = 'true', 'unlock after time';
-  perform public.oa_login_mark(pg_temp.k(), pg_temp.id('park'), true, '1.2.3.4');
+  assert (public.oa_login(pg_temp.k(), 'park', pg_temp.hash(), '1.2.3.4') ->> 'ok') = 'true', 'unlock after time';
   assert (select fail_count from public.org_people where id = pg_temp.id('park')) = 0, 'reset fails';
   -- 비밀번호 다시 정하기 링크: 로그인 끊김
   v := (select session_ver from public.org_people where id = pg_temp.id('park'));
   r := public.oa_person_setup_link(pg_temp.k(), null, pg_temp.id('park'));
   assert r ->> 'ok' = 'true' and (select session_ver from public.org_people where id = pg_temp.id('park')) = v + 1, 'reset link logs out';
-  assert (public.oa_password_change(pg_temp.k(), pg_temp.id('park'), v, pg_temp.hash()) ->> 'error') = 'SESSION_OLD', 'change needs current session';
-  assert (public.oa_password_change(pg_temp.k(), pg_temp.id('park'), v + 1, pg_temp.hash()) ->> 'ok') = 'true', 'change';
+  assert (public.oa_password_change(pg_temp.k(), pg_temp.id('park'), v, pg_temp.hash(), 'new-pass-5678') ->> 'error') = 'SESSION_OLD', 'change needs current session';
+  assert (public.oa_password_change(pg_temp.k(), pg_temp.id('park'), v + 1, 'wrong-pass-00', 'new-pass-5678') ->> 'error') = 'BAD_OLD_PASS', 'old pass checked';
+  assert (public.oa_password_change(pg_temp.k(), pg_temp.id('park'), v + 1, pg_temp.hash(), 'short') ->> 'error') = 'WEAK_PASS', 'weak new';
+  assert (public.oa_password_change(pg_temp.k(), pg_temp.id('park'), v + 1, pg_temp.hash(), 'new-pass-5678') ->> 'ok') = 'true', 'change';
+  assert (public.oa_login(pg_temp.k(), 'park', 'new-pass-5678', '') ->> 'ok') = 'true', 'new pass works';
+  assert (public.oa_password_change(pg_temp.k(), pg_temp.id('park'), v + 2, 'new-pass-5678', pg_temp.hash()) ->> 'ok') = 'true', 'change back';
   raise notice 'PASS 6 막기·그만둠·잠금·비밀번호 다시 정하기';
 end $$;
 
@@ -186,7 +195,7 @@ do $$ declare r jsonb; begin
   -- 회사를 끄면 그 회사 사람은 권한이 없다
   update public.org_companies set status = 'off' where id = 'gm-gangnam';
   assert not public._org_can(pg_temp.id('jung'), 'inq.view', 'gm-gangnam', null, null, null), 'off company';
-  assert (public.oa_login_find(pg_temp.k(), 'jung') ->> 'error') = 'NO_LOGIN', 'off company no login';
+  assert (public.oa_login(pg_temp.k(), 'jung', pg_temp.hash(), '') ->> 'error') = 'BAD_PASS', 'off company no login';
   update public.org_companies set status = 'active' where id = 'gm-gangnam';
   raise notice 'PASS 8 가맹점 분리';
 end $$;
@@ -205,7 +214,7 @@ do $$ declare r jsonb; n int; begin
   r := public.oa_log_list(pg_temp.k(), null, '{"type":"lead","id":"L1"}');
   assert jsonb_array_length(r -> 'items') = 1, 'filter';
   -- 사람 기록에 비밀번호 해시·링크 원문이 없다
-  select count(*) into n from public.org_log where detail::text like '%pbkdf2%' or detail::text like '%"setup"%';
+  select count(*) into n from public.org_log where detail::text like '%$2%' or detail::text like '%pass%' or detail::text like '%"setup"%';
   assert n = 0, 'no secrets in log';
   raise notice 'PASS 9 기록';
 end $$;
@@ -225,7 +234,7 @@ reset role;
 -- 11. 화면용 정보에 비밀이 없다
 do $$ declare r jsonb; begin
   r := public.oa_org(pg_temp.k(), null);
-  assert r::text not like '%pbkdf2%', 'no hash';
+  assert r::text not like '%$2a$%' and r::text not like '%$2b$%' and r::text not like '%pass_hash%', 'no hash';
   assert r::text not like '%setup_hash%', 'no setup hash';
   raise notice 'PASS 11 화면 정보에 비밀 없음';
 end $$;

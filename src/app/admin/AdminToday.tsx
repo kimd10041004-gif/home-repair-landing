@@ -6,7 +6,7 @@ import { siteTextOn, stages, todos, type TodayData } from "@/lib/todayShared";
 import { CONTRACT_APP } from "./adminLinks";
 
 const ERR_TEXT: Record<string, string> = { leads: "상담 접수함", sites: "현장 일지", jobs: "업체 일감", partners: "업체 할 일", sales: "영업 연락" };
-const ALL_CAN = { leads: true, addLead: true, sites: true, addSite: true, sched: true, ptn: true, sales: false, addSales: false, contractApp: true };
+const ALL_CAN = { leads: true, addLead: true, sites: true, addSite: true, sched: true, ptn: true, sales: false, addSales: false, contractApp: true, quote: true };
 
 function addDays(ymd: string, n: number): string {
   const d = new Date(`${ymd}T12:00:00+09:00`);
@@ -195,12 +195,12 @@ export default function AdminToday() {
         <div className="mt-2 grid grid-cols-2 gap-2">
           {can.addLead && <Link href="/admin/leads?new=1" className="flex min-h-14 items-center justify-center rounded-xl bg-[#23392f] px-2 text-center font-semibold text-white">+ 문의 직접 넣기</Link>}
           {can.addSales && <Link href="/admin/sales?new=1" className="flex min-h-14 items-center justify-center rounded-xl bg-[#23392f] px-2 text-center font-semibold text-white">+ 연락할 곳 추가</Link>}
-          {can.contractApp && <a href={CONTRACT_APP.quote} target="_blank" rel="noopener noreferrer" className="flex min-h-14 items-center justify-center rounded-xl bg-[#e85c2c] px-2 text-center font-semibold text-white">견적서 만들기 ↗</a>}
+          {can.quote && <a href={CONTRACT_APP.quote} target="_blank" rel="noopener noreferrer" className="flex min-h-14 items-center justify-center rounded-xl bg-[#e85c2c] px-2 text-center font-semibold text-white">견적서 만들기 ↗</a>}
           {can.addSite && <Link href="/admin/sites" className="flex min-h-14 items-center justify-center rounded-xl border border-[#23392f] bg-white px-2 text-center font-semibold">현장 일지 만들기</Link>}
           {can.contractApp && <a href={CONTRACT_APP.home} target="_blank" rel="noopener noreferrer" className="flex min-h-14 items-center justify-center rounded-xl border border-slate-300 bg-white px-2 text-center font-semibold">계약서 앱 ↗</a>}
           {!me.root && <Link href="/admin/account" className="flex min-h-14 items-center justify-center rounded-xl border border-slate-300 bg-white px-2 text-center font-semibold">내 계정</Link>}
         </div>
-        {can.contractApp && <p className="mt-2 text-xs leading-5 text-slate-500">견적서·계약서·인건비는 계약서 앱(admin.bandeutjipsuri.co.kr)에 있어요. 로그인이 따로예요.</p>}
+        {can.contractApp && <p className="mt-2 text-xs leading-5 text-slate-500">견적서·계약서·인건비는 계약서 앱에 있어요. 직원은 같은 아이디·비밀번호로 들어가요.</p>}
       </section>
     </div>
   );

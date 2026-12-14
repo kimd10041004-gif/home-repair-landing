@@ -13,6 +13,9 @@ const ymd = (n: number) => {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(d);
 };
 const ago = (h: number) => new Date(Date.now() - h * 3600000).toISOString();
+/** 서울 시각 'YYYY-MM-DDTHH:mm' (h시간 뒤, 음수면 전) */
+const seoulAt = (h: number) => new Date(Date.now() + 9 * 3600000 + h * 3600000).toISOString().slice(0, 16);
+const by = (who: "park" | "root") => (who === "park" ? { by: "pDemoPark1", byName: "박예시" } : { by: "p-root", byName: "사장님" });
 let n = 0;
 const id = (p: string) => `${p}Demo${String(++n).padStart(4, "0")}xxxxxxxxxxxxxx`.slice(0, 24);
 
@@ -24,9 +27,12 @@ export function demoLeads(): Lead[] {
   return [
     lead({ area: "예시 수원시 영통구 매탄동", status: "new", name: "예시 고객A", assignee: "pDemoPark1", phone: "010-0000-0001", wantDate: ymd(9), quote: { kind: "home", type: "아파트 전체", pyeong: 25, total: 1750000, pay: 1750000, subsidy: 0, summary: "- 아파트 전체 철거 (25평 × 7만원): 1,750,000원" } }, 0.5),
     lead({ area: "예시 인천 연수구 연수동", status: "new", source: "daangn", memo: "상가 20평 원상복구 문의, 채팅으로 사진 받음", consentAt: "" }, 6),
-    lead({ area: "예시 용인 수지구 풍덕천동", status: "quoted", source: "sellinhae", name: "예시 고객B", phone: "010-0000-0002", wantDate: ymd(25), consentAt: "", note: "33평, 엘베 있음. 견적 451만 보냄" }, 120, 80),
-    lead({ area: "예시 서울 관악구 신림동", status: "contacted", source: "phone", name: "예시 고객C", assignee: "pDemoPark1", phone: "010-0000-0003", consentAt: "" }, 30, 28),
-    lead({ area: "예시 성남 분당구 정자동", status: "visit", name: "예시 고객D", assignee: "pDemoPark1", phone: "010-0000-0004", wantDate: ymd(4), visitAt: `${ymd(1)}T14:00` }, 50, 20),
+    lead({ area: "예시 용인 수지구 풍덕천동", status: "quoted", source: "sellinhae", name: "예시 고객B", phone: "010-0000-0002", wantDate: ymd(25), consentAt: "", note: "33평, 엘베 있음. 견적 451만 보냄", quoteAmount: 4510000,
+      log: [{ at: ago(118), ...by("root"), kind: "chat", text: "셀인해 채팅으로 평면도 받음" }, { at: ago(118), ...by("root"), kind: "status", text: "새 문의 → 연락함" }, { at: ago(80), ...by("root"), kind: "status", text: "연락함 → 견적 보냄" }] }, 120, 80),
+    lead({ area: "예시 서울 관악구 신림동", status: "contacted", source: "phone", name: "예시 고객C", assignee: "pDemoPark1", phone: "010-0000-0003", consentAt: "", nextAt: seoulAt(-0.5),
+      log: [{ at: ago(28), ...by("park"), kind: "call", text: "다음 주 방문 원함, 평면도 문자로 받기로" }, { at: ago(28), ...by("park"), kind: "status", text: "새 문의 → 연락함" }, { at: ago(4), ...by("park"), kind: "noanswer" }, { at: ago(4), ...by("park"), kind: "next", text: "다음 연락 약속 잡음" }] }, 30, 4),
+    lead({ area: "예시 성남 분당구 정자동", status: "visit", name: "예시 고객D", assignee: "pDemoPark1", phone: "010-0000-0004", wantDate: ymd(4), visitAt: `${ymd(1)}T14:00`,
+      log: [{ at: ago(48), ...by("park"), kind: "call", text: "내일 오후 방문 약속" }, { at: ago(20), ...by("park"), kind: "visit", text: "방문 약속 잡음" }] }, 50, 20),
     lead({ area: "예시 화성 동탄", status: "won", source: "referral", name: "예시 고객E", phone: "010-0000-0005", consentAt: "" }, 200, 150),
     lead({ area: "예시 부천 중동", status: "lost", name: "예시 고객F", phone: "010-0000-0006" }, 400, 300),
   ];

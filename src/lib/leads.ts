@@ -10,7 +10,7 @@
 
 import { del, list, put } from "@vercel/blob";
 
-import { LEAD_SOURCES, LEAD_STATUS_LABEL, type Lead, type LeadQuote, type LeadSource, type LeadState, type LeadStatus, type LeadSubmission } from "./leadShared";
+import { LEAD_CONTACT_KINDS, LEAD_SOURCES, LEAD_STATUS_LABEL, visitText, type Lead, type LeadContactKind, type LeadLogItem, type LeadQuote, type LeadSource, type LeadState, type LeadStatus, type LeadSubmission } from "./leadShared";
 export { LEAD_STATUS_LABEL, type Lead, type LeadQuote, type LeadState, type LeadStatus, type LeadSubmission };
 
 const STATUSES = Object.keys(LEAD_STATUS_LABEL) as LeadStatus[];
@@ -161,11 +161,26 @@ export async function updateLeadState(id: string, input: unknown): Promise<Lead 
     ...(str(ne.memo, 2000) !== undefined ? { memo: str(ne.memo, 2000) } : {}),
   };
   if (Object.keys(edits).length) state.edits = edits;
+  // 다음 연락 약속: 계약·보류로 끝나면 지운다. 안 보내면 그대로
+  const nextAt = state.status === "won" || state.status === "lost" ? "" : r.nextAt === "" ? "" : typeof r.nextAt === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(r.nextAt) ? r.nextAt : prev.nextAt;
+  if (nextAt) state.nextAt = nextAt;
+  // 연락·진행 기록: 이전 기록에 이번 변경을 이어 붙인다(누가는 API가 _by로 넣는다)
+  const by = typeof r._by === "string" ? r._by.slice(0, 40) : "";
+  const byName = typeof r._byName === "string" && r._byName ? r._byName.slice(0, 40) : undefined;
+  const at = state.updatedAt;
+  const add: LeadLogItem[] = [];
+  const c = (r.contact && typeof r.contact === "object" ? r.contact : null) as Record<string, unknown> | null;
+  if (c && LEAD_CONTACT_KINDS.includes(c.kind as LeadContactKind)) add.push({ at, by, byName, kind: c.kind as LeadContactKind, ...(str(c.text, 200) ? { text: str(c.text, 200) } : {}) });
+  if (state.status !== prev.status) add.push({ at, by, byName, kind: "status", text: `${LEAD_STATUS_LABEL[prev.status]} → ${LEAD_STATUS_LABEL[state.status]}` });
+  if ((state.visitAt ?? "") !== (prev.visitAt ?? "")) add.push({ at, by, byName, kind: "visit", text: state.visitAt ? `방문 약속 ${visitText(state.visitAt)}` : "방문 약속 지움" });
+  if (state.nextAt && state.nextAt !== prev.nextAt) add.push({ at, by, byName, kind: "next", text: `다음 연락 ${visitText(state.nextAt)}` });
+  const log = [...(prev.log ?? []), ...add].slice(-60);
+  if (log.length) state.log = log;
   await putJson(`${ROOT}${id}/s-${String(Date.now()).padStart(13, "0")}-${token(6)}.json`, state);
   const e = state.edits ?? {};
   // prev에는 지난 값이 덮여 있고 지운 값(visitAt·quoteAmount)도 남아 있으니, 그 둘은 state 기준으로 다시 맞춘다
-  const { visitAt: _v, quoteAmount: _q, ...base } = prev;
-  void _v; void _q;
+  const { visitAt: _v, quoteAmount: _q, nextAt: _n, log: _l, ...base } = prev;
+  void _v; void _q; void _n; void _l;
   return { ...base, ...(e.name !== undefined ? { name: e.name } : {}), ...(e.phone !== undefined ? { phone: e.phone } : {}), ...(e.area ? { area: e.area } : {}), ...(e.memo !== undefined ? { memo: e.memo } : {}), ...state };
 }
 

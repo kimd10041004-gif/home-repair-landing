@@ -29,7 +29,7 @@ function fetchToday(): Promise<{ ok: boolean; data: unknown }> {
 
 const TODO_TONE: Record<string, Tone> = { urgent: "urgent", normal: "wait", info: "none" };
 /** 큰 카드 버튼 이름: '열기' 대신 할 일 그대로 */
-const OPEN_LABEL: Record<string, string> = { lead: "상담 열기", quoted: "상담 열기", stale: "상담 열기", late: "완료 처리하기", crew: "팀장 정하기", job: "견적 요청 보기", ptn: "업체에서 보기" };
+const OPEN_LABEL: Record<string, string> = { lead: "상담 열기", next: "상담 열기", quoted: "상담 열기", stale: "상담 열기", late: "완료 처리하기", crew: "팀장 정하기", job: "견적 요청 보기", ptn: "업체에서 보기" };
 const openLabel = (id: string) => OPEN_LABEL[id.split("-")[0]] ?? "열기";
 
 /** 묶음 오른쪽 '전체 보기 ›' (모든 묶음이 같은 모양) */

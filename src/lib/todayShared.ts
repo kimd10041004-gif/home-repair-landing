@@ -1,7 +1,7 @@
 // 관리자 홈 '오늘' 화면: 서버(api/admin/today)와 화면이 함께 쓰는 타입과 계산.
 // 상담(홈페이지 접수함) → 현장(현장 일지) → 업체 일감을 한 흐름으로 묶어 '지금 할 일'을 고른다.
 
-import type { LeadSource, LeadStatus } from "./leadShared";
+import { nextDue, visitText, type LeadSource, type LeadStatus } from "./leadShared";
 import type { FieldPlanItem, FieldStatus } from "./fieldLog";
 import { crewHas } from "./orgShared";
 
@@ -20,6 +20,8 @@ export type TodayLead = {
   siteId: string;
   /** 방문 약속(YYYY-MM-DDTHH:mm) */
   visitAt?: string;
+  /** 다음 연락 약속(YYYY-MM-DDTHH:mm, 진행 중인 상담만) */
+  nextAt?: string;
 };
 export type TodaySite = {
   id: string;
@@ -86,7 +88,8 @@ const telHref = (phone: string) => (phone ? `tel:${phone.replace(/[^0-9]/g, "")}
 export function todos(d: TodayData, now = Date.now()): Todo[] {
   const out: Todo[] = [];
   const who = (l: TodayLead) => [l.name, l.type].filter(Boolean).join(" · ");
-  for (const l of d.leads.filter((x) => x.status === "new").sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
+  // 새 문의: 연락해 봤는데 안 받아서 다음 연락을 잡아 둔 것은 그 시각에 '다시 연락'으로 뜬다
+  for (const l of d.leads.filter((x) => x.status === "new" && !x.nextAt).sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
     const h = Math.floor((now - Date.parse(l.createdAt)) / 3600000);
     const min = Math.round((now - Date.parse(l.createdAt)) / 60000); // 상담 목록과 같은 말(방금·N분 전·N시간 전)
     out.push({
@@ -98,10 +101,16 @@ export function todos(d: TodayData, now = Date.now()): Todo[] {
       action: l.phone ? { label: "전화", href: telHref(l.phone) } : undefined,
     });
   }
-  for (const l of d.leads.filter((x) => x.status === "quoted" && daysSince(x.updatedAt, now) >= 3)) {
+  // 다음 연락 약속 시각이 된 상담(이 상담은 아래 '견적 답 확인'·'멈춤'과 겹치지 않게 뺀다)
+  const nextNow = new Set<string>();
+  for (const l of d.leads.filter((x) => nextDue(x.nextAt, now)).sort((a, b) => (a.nextAt ?? "").localeCompare(b.nextAt ?? ""))) {
+    nextNow.add(l.id);
+    out.push({ id: `next-${l.id}`, tone: "urgent", title: `${l.area} 다시 연락`, detail: [`${visitText(l.nextAt)} 약속`, who(l)].filter(Boolean).join(" · "), href: `/admin/leads/${l.id}`, action: l.phone ? { label: "전화", href: telHref(l.phone) } : undefined });
+  }
+  for (const l of d.leads.filter((x) => x.status === "quoted" && daysSince(x.updatedAt, now) >= 3 && !nextNow.has(x.id))) {
     out.push({ id: `quoted-${l.id}`, tone: "normal", title: `${l.area} 견적 답 확인`, detail: `견적 보낸 지 ${daysSince(l.updatedAt, now)}일 · ${who(l) || "손님"}`, href: `/admin/leads/${l.id}`, action: l.phone ? { label: "전화", href: telHref(l.phone) } : undefined });
   }
-  for (const l of d.leads.filter((x) => (x.status === "contacted" || x.status === "visit") && daysSince(x.updatedAt, now) >= 5)) {
+  for (const l of d.leads.filter((x) => (x.status === "contacted" || x.status === "visit") && daysSince(x.updatedAt, now) >= 5 && !nextNow.has(x.id))) {
     out.push({ id: `stale-${l.id}`, tone: "info", title: `${l.area} 상담이 멈춰 있어요`, detail: `마지막 변경 ${daysSince(l.updatedAt, now)}일 전 · 견적 보내기 또는 보류`, href: `/admin/leads/${l.id}` });
   }
   for (const s of d.sites.filter((x) => !x.schedOnly).filter((x) => x.status !== "done" && x.endDate && x.endDate < d.today)) {

@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
     const status = (body as Record<string, unknown>).status;
     const place = placeFor(a);
     // 이미 통화한 문의는 '연락함'으로 바로 넣을 수 있다.
-    await updateLeadState(parsed.lead.id, { ...(status === "contacted" ? { status: "contacted" } : {}), ...place });
+    await updateLeadState(parsed.lead.id, { ...(status === "contacted" ? { status: "contacted" } : {}), ...place, _by: a.id, _byName: a.root ? "사장님" : a.name });
     return NextResponse.json({ id: parsed.lead.id }, { status: 201 });
   } catch (error) {
     console.error("[api/admin/leads] manual save failed", error);

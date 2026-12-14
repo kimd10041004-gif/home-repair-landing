@@ -3,7 +3,7 @@
 import { particle } from "@/lib/josa";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { LEAD_SOURCE_LABEL, LEAD_STAGE_LABEL, LEAD_STATUS_LABEL, leadSubStatus, leadSource, visitText, type Lead, type LeadStatus } from "@/lib/leadShared";
+import { LEAD_CONTACT_LABEL, LEAD_SOURCE_LABEL, LEAD_STAGE_LABEL, LEAD_STATUS_LABEL, leadSubStatus, leadSource, nextDue, noAnswerStreak, seoulNowMinute, visitText, type Lead, type LeadContactKind, type LeadLogItem, type LeadStatus } from "@/lib/leadShared";
 import { manwon } from "@/lib/pricing";
 import { ago, STATUS_CHIP } from "../LeadsInbox";
 import { Chip, ContactBar, DetailLayout, Group, Slot, Icon, MoreMenu, NextCard, Notice, Page, PageHead, Row, Sheet, btn, btnBlock, ghost, ghostOnWhite, input, label, ask, useNotice, NoticeLine, shortDate } from "../../ds";
@@ -29,6 +29,23 @@ function seoulDayAfter(k: number): string {
   return new Date(Date.now() + 9 * 3600_000 + k * 86400_000).toISOString().slice(0, 10);
 }
 
+/** 다음 연락 빠른 고르기(오늘 저녁은 저녁 6시 전에만) */
+function nextPresets(): { label: string; at: string }[] {
+  const now = seoulNowMinute();
+  const out: { label: string; at: string }[] = [];
+  if (now.slice(11) < "17:30") out.push({ label: "오늘 저녁 6시", at: `${seoulDayAfter(0)}T18:00` });
+  out.push({ label: "내일 오전 10시", at: `${seoulDayAfter(1)}T10:00` }, { label: "모레 오전 10시", at: `${seoulDayAfter(2)}T10:00` }, { label: "일주일 뒤", at: `${seoulDayAfter(7)}T10:00` });
+  return out;
+}
+
+/** 기록 시각(서울): 12/14 오후 3:20 */
+function atText(iso: string): string {
+  const t = new Date(Date.parse(iso) + 9 * 3600_000).toISOString();
+  const h = Number(t.slice(11, 13));
+  return `${Number(t.slice(5, 7))}/${Number(t.slice(8, 10))} ${h < 12 ? "오전" : "오후"} ${h % 12 || 12}:${t.slice(14, 16)}`;
+}
+const LOG_TITLE: Record<LeadLogItem["kind"], string> = { ...LEAD_CONTACT_LABEL, status: "진행 상태", visit: "방문", next: "다음 연락" };
+
 export default function LeadDetail({ initial, canEdit = true, canAssign = true, canDelete = true }: { initial: Lead; canEdit?: boolean; canAssign?: boolean; canDelete?: boolean }) {
   const [openedAt] = useState(() => Date.now()); // 견적 보낸 지 며칠(화면 연 때 기준)
   const router = useRouter();
@@ -47,7 +64,12 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
   const [busy, setBusy] = useState(false);
   const say = useNotice();
   const [link, setLink] = useState("");
-  const [sheet, setSheet] = useState<null | "status" | "assign" | "contract" | "visit" | "quote" | "edit">(null);
+  const [sheet, setSheet] = useState<null | "status" | "assign" | "contract" | "visit" | "quote" | "edit" | "contact" | "next">(null);
+  // 연락 남기기: 어떻게 연락했는지 + 한 줄 + 다음 연락
+  const [ck, setCk] = useState<LeadContactKind>("call");
+  const [cText, setCText] = useState("");
+  const [cNext, setCNext] = useState(""); // 'YYYY-MM-DDTHH:mm' 또는 ""(안 정함)
+  const [allLog, setAllLog] = useState(false);
   // 방문 약속·견적 금액·손님 정보 고치기 칸
   const [visitDay, setVisitDay] = useState(() => (initial.visitAt ?? "").slice(0, 10));
   const [visitTime, setVisitTime] = useState(() => (initial.visitAt ?? "").slice(11, 16) || "10:00");
@@ -144,9 +166,27 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
   const smsBody = `안녕하세요, 다다철거입니다. ${leadSource(lead) === "web" ? "홈페이지로 남겨주신" : "문의 주신"} ${lead.area} 철거 상담 건으로 연락드렸습니다.`;
 
   const src = leadSource(lead);
+  const chatOnly = !digits && !lead.piiHidden;
+  // 연락 남기기 칸 열기. 안 받음이면 다음 연락을 내일 오전으로 미리 골라 둔다
+  function openContact(kind: LeadContactKind = chatOnly ? "chat" : "call") {
+    setCk(kind);
+    setCText("");
+    setCNext(kind === "noanswer" ? `${seoulDayAfter(1)}T10:00` : "");
+    setSheet("contact");
+  }
+  function saveContact() {
+    const nextLabel = cNext ? ` 다음 연락은 ${visitText(cNext)}예요.` : "";
+    const toContacted = lead.status === "new" && ck !== "noanswer";
+    setSheet(null);
+    void save({ contact: { kind: ck, text: cText }, nextAt: cNext, ...(toContacted ? { status: "contacted" } : {}) },
+      `'${LEAD_CONTACT_LABEL[ck]}'${particle(LEAD_CONTACT_LABEL[ck], "로")} 남겼어요.${toContacted ? " 상태가 '연락함'이 됐어요." : ""}${nextLabel}`);
+  }
+  const dueNext = nextDue(lead.nextAt);
+  const missed = noAnswerStreak(lead.log);
   // 상태마다 큰 버튼 하나
   const nextAction: { label: string; run: () => void } | null = !canEdit ? null
-    : lead.status === "new" ? { label: digits || lead.piiHidden ? "연락했어요" : `${LEAD_SOURCE_LABEL[leadSource(lead)]} 채팅으로 연락했어요`, run: () => void save({ status: "contacted" }, "'연락함'으로 바꿨어요.") }
+    : dueNext ? { label: "연락 결과 남기기", run: () => openContact() }
+    : lead.status === "new" ? { label: digits || lead.piiHidden ? "연락했어요" : `${LEAD_SOURCE_LABEL[leadSource(lead)]} 채팅으로 연락했어요`, run: () => openContact() }
     : lead.status === "contacted" ? { label: "방문 날짜 잡기", run: () => setSheet("visit") }
     : lead.status === "visit" ? { label: "견적 보냈어요", run: () => setSheet("quote") }
     : lead.status === "quoted" ? { label: "계약 연결하기", run: () => setSheet("contract") }
@@ -186,14 +226,17 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
         // 견적 보낸 지 3일이 지났으면: 다시 연락이 먼저(전화가 큰 버튼), 계약 연결은 옆에
         const quotedDays = lead.status === "quoted" ? Math.floor((openedAt - Date.parse(lead.updatedAt)) / 86400000) : 0;
         const nudge = lead.status === "quoted" && quotedDays >= 3;
-        const text = lead.status === "new" && !digits && !lead.piiHidden ? `${LEAD_SOURCE_LABEL[src]} 채팅으로 먼저 연락하고 '연락했어요'를 눌러 주세요.`
+        const text = dueNext ? `${visitText(lead.nextAt)}에 다시 연락하기로 했어요.${missed ? ` 지금까지 ${missed}번 안 받았어요.` : ""} 연락하고 결과를 남겨 주세요.`
+          : lead.nextAt && (lead.status === "new" || lead.status === "contacted") ? `${missed ? `${missed}번 안 받았어요. ` : ""}${visitText(lead.nextAt)}에 다시 연락해요. 그때 '오늘' 화면에 떠요.`
+          : lead.status === "new" && !digits && !lead.piiHidden ? `${LEAD_SOURCE_LABEL[src]} 채팅으로 먼저 연락하고 '연락했어요'를 눌러 주세요.`
           : nudge ? `견적 보낸 지 ${quotedDays}일 지났어요. ${digits && !lead.piiHidden ? "위 전화로" : "채팅으로"} 한 번 더 연락하고, 계약하면 연결해 주세요.`
           : lead.status === "visit" && lead.visitAt ? `${visitText(lead.visitAt)} 방문이에요. 다녀온 뒤 견적서를 보내고 '견적 보냈어요'를 눌러 주세요.` : NEXT[lead.status];
         // 전화는 위 연락처 칸의 큰 버튼 하나로(같은 버튼 두 개 안 둠). 여기서는 계약 연결을 옆으로
         const action = nudge && nextAction
           ? <button type="button" disabled={busy} onClick={nextAction.run} className={`${ghost} w-full`}>{nextAction.label}</button>
-          : nextAction && <button type="button" disabled={busy} onClick={nextAction.run} className={lead.status === "new" && digits ? `${ghost} w-full` : btnBlock}>{nextAction.label}</button>;
-        return <NextCard tone={lead.status === "new" || nudge ? "urgent" : "none"} text={text} action={action} />;
+          : nextAction && <button type="button" disabled={busy} onClick={nextAction.run} className={lead.status === "new" && digits && !dueNext ? `${ghost} w-full` : btnBlock}>{nextAction.label}</button>;
+        const waiting = Boolean(lead.nextAt && !dueNext && (lead.status === "new" || lead.status === "contacted"));
+        return <NextCard tone={dueNext || (lead.status === "new" && !waiting) || nudge ? "urgent" : waiting ? "wait" : "none"} title={dueNext ? "다시 연락할 시간" : undefined} text={text} action={action} />;
       })()}
 
           </Slot>
@@ -241,6 +284,8 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
           <Slot n={2}>
       <Group title="진행">
         <Row title="진행 상태" onClick={canEdit ? () => setSheet("status") : undefined} right={<Chip tone={STATUS_CHIP[lead.status]}>{stageText(lead.status)}</Chip>} />
+        {lead.status !== "won" && lead.status !== "lost" && <Row title="다음 연락" onClick={canEdit ? () => { setCNext(lead.nextAt ?? ""); setSheet("next"); } : undefined}
+          right={<span className={`text-[15px] font-medium ${dueNext ? "text-[#d22030]" : lead.nextAt ? "text-[#191f28]" : "text-[#8b95a1]"}`}>{lead.nextAt ? visitText(lead.nextAt) : "안 정함"}</span>} />}
         {(lead.visitAt || lead.status === "visit") && <Row title="방문 약속" onClick={canEdit ? () => setSheet("visit") : undefined}
           right={<span className={`text-[15px] font-medium ${lead.visitAt ? "text-[#191f28]" : "text-[#8b95a1]"}`}>{lead.visitAt ? visitText(lead.visitAt) : "날짜 안 정함"}</span>} />}
         {lead.quoteAmount ? <Row title="보낸 견적" onClick={canEdit ? () => setSheet("quote") : undefined} right={<span className="text-[15px] font-medium text-[#191f28]">{lead.quoteAmount.toLocaleString("ko-KR")}원</span>} /> : null}
@@ -253,6 +298,22 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
 
           </Slot>
           <Slot n={4}>
+      {(() => {
+        const items = [...(lead.log ?? [])].reverse();
+        const shown = allLog ? items : items.slice(0, 5);
+        return (
+          <Group title={<>연락 기록{items.length ? <span className="font-medium text-[#8b95a1]"> {items.length}</span> : null}</>}
+            aside={canEdit ? <button type="button" onClick={() => openContact()} className="-my-2 inline-flex min-h-11 items-center gap-1 text-[14px] font-semibold text-[#23392f]"><Icon name="plus" size={16} />남기기</button> : undefined}
+            footer={items.length > 5 ? <button type="button" onClick={() => setAllLog(!allLog)} className="font-semibold text-[#4e5968] underline underline-offset-2">{allLog ? "최근 5개만 보기" : `${items.length}개 모두 보기`}</button> : undefined}>
+            {shown.length ? shown.map((x, i) => {
+              const contact = x.kind in LEAD_CONTACT_LABEL;
+              return <Row key={`${x.at}-${i}`} title={<span className={contact ? "" : "font-medium text-[#6b7684]"}>{LOG_TITLE[x.kind]}{x.text ? <span className={contact ? "font-normal text-[#4e5968]" : ""}> · {x.text}</span> : null}</span>}
+                sub={[atText(x.at), x.byName].filter(Boolean).join(" · ")}
+                right={x.kind === "noanswer" ? <Chip tone="warn">안 받음</Chip> : undefined} />;
+            }) : <li className="px-4 py-4 text-[14px] text-[#8b95a1]">아직 기록이 없어요. 전화·문자 뒤 &lsquo;남기기&rsquo;로 결과를 적어 두면 다른 사람도 이어서 볼 수 있어요.</li>}
+          </Group>
+        );
+      })()}
       <section className="grid gap-2">
         <label className="px-1 text-[15px] font-bold" htmlFor="lead-note">내부 메모 <span className="font-medium text-[#8b95a1]">손님에게 안 보여요</span></label>
         <div className="grid gap-2 rounded-2xl bg-white p-4">
@@ -263,6 +324,30 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
 
           </Slot>
         </>} />
+
+      <Sheet open={sheet === "contact"} title="연락 남기기" onClose={() => setSheet(null)}>
+        <fieldset>
+          <legend className={label}>어떻게 됐나요?</legend>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {(chatOnly ? (["chat", "noanswer"] as LeadContactKind[]) : (["call", "noanswer", "sms", "chat"] as LeadContactKind[])).map((k) => (
+              <button key={k} type="button" aria-pressed={ck === k} onClick={() => { setCk(k); if (k === "noanswer" && !cNext) setCNext(`${seoulDayAfter(1)}T10:00`); }}
+                className={`inline-flex h-12 items-center justify-center rounded-xl text-[15px] font-semibold ${ck === k ? "bg-[#23392f] text-white" : "bg-white text-[#4e5968] ring-1 ring-[#e5e8eb]"}`}>{k === "noanswer" && chatOnly ? "답이 없어요" : LEAD_CONTACT_LABEL[k]}</button>
+            ))}
+          </div>
+        </fieldset>
+        <label className={label}>한 줄 메모 (선택)
+          <input className={input} value={cText} maxLength={200} onChange={(e) => setCText(e.target.value)} placeholder={ck === "noanswer" ? "예: 문자 남겨 둠" : "예: 다음 주 수요일 이후 방문 원함"} />
+        </label>
+        <NextPick value={cNext} onChange={setCNext} />
+        <button type="button" className={btnBlock} disabled={busy} onClick={saveContact}>남기기</button>
+        {lead.status === "new" && ck !== "noanswer" && <p className="-mt-1 text-center text-[13px] text-[#8b95a1]">남기면 &lsquo;새 문의&rsquo;가 &lsquo;연락함&rsquo;으로 바뀌어요.</p>}
+      </Sheet>
+
+      <Sheet open={sheet === "next"} title="다음 연락 정하기" onClose={() => setSheet(null)}>
+        <p className="-mt-2 text-[14px] text-[#6b7684]">그 시각이 되면 &lsquo;오늘&rsquo; 화면 맨 위와 상담 목록에 떠요.</p>
+        <NextPick value={cNext} onChange={setCNext} />
+        <button type="button" className={btnBlock} disabled={busy} onClick={() => { setSheet(null); void save({ nextAt: cNext }, cNext ? `다음 연락을 ${visitText(cNext)}로 정했어요.` : "다음 연락을 비웠어요."); }}>저장</button>
+      </Sheet>
 
       <Sheet open={sheet === "visit"} title="방문 날짜 잡기" onClose={() => setSheet(null)}>
         <p className="-mt-2 text-[14px] text-[#6b7684]">정하면 &lsquo;방문 예정&rsquo;이 되고, 일정과 그날 &lsquo;오늘&rsquo; 화면에 떠요.</p>
@@ -332,5 +417,27 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
         )}
       </Sheet>
     </Page>
+  );
+}
+
+/** 다음 연락 고르기: 빠른 버튼 + 날짜·시각 + 안 정함 */
+function NextPick({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const presets = nextPresets();
+  const day = value.slice(0, 10);
+  const time = value.slice(11, 16) || "10:00";
+  return (
+    <fieldset className="grid gap-2">
+      <legend className={label}>다음 연락</legend>
+      <div className="mt-1 flex flex-wrap gap-2">
+        <button type="button" aria-pressed={!value} onClick={() => onChange("")} className={`inline-flex h-10 items-center rounded-full px-4 text-[14px] font-semibold ${!value ? "bg-[#23392f] text-white" : "bg-white text-[#4e5968] ring-1 ring-[#e5e8eb]"}`}>안 정함</button>
+        {presets.map((x) => (
+          <button key={x.at} type="button" aria-pressed={value === x.at} onClick={() => onChange(x.at)} className={`inline-flex h-10 items-center rounded-full px-4 text-[14px] font-semibold ${value === x.at ? "bg-[#23392f] text-white" : "bg-white text-[#4e5968] ring-1 ring-[#e5e8eb]"}`}>{x.label}</button>
+        ))}
+      </div>
+      <div className="grid grid-cols-[1fr_120px] gap-2">
+        <label className={label}>날짜<input type="date" className={input} value={day} onChange={(e) => onChange(e.target.value ? `${e.target.value}T${time}` : "")} /></label>
+        <label className={label}>시각<input type="time" step={1800} className={input} value={value ? time : ""} disabled={!value} onChange={(e) => onChange(`${day}T${e.target.value || "10:00"}`)} /></label>
+      </div>
+    </fieldset>
   );
 }

@@ -68,7 +68,40 @@ export type LeadState = {
   quoteAmount?: number;
   /** 직원이 고친 손님 정보(처음 받은 신청은 그대로 두고 위에 덮어 보여 준다) */
   edits?: { name?: string; phone?: string; area?: string; memo?: string };
+  /** 다음 연락 약속(2026-12-16T10:00, 서울 시각). 부재중이면 다시 걸 때. 계약·보류되면 지워진다 */
+  nextAt?: string;
+  /** 연락·진행 기록(오래된 것부터, 최근 60개). 누가 언제 무엇을 했는지 */
+  log?: LeadLogItem[];
 };
+
+/** 연락 기록 종류: 연락 결과 4가지 + 자동으로 남는 진행 기록 */
+export type LeadContactKind = "call" | "noanswer" | "sms" | "chat";
+export const LEAD_CONTACT_KINDS: LeadContactKind[] = ["call", "noanswer", "sms", "chat"];
+export const LEAD_CONTACT_LABEL: Record<LeadContactKind, string> = { call: "통화함", noanswer: "안 받음", sms: "문자 보냄", chat: "채팅함" };
+export type LeadLogItem = {
+  at: string; // ISO
+  by: string; // org_people.id 또는 p-root
+  byName?: string;
+  kind: LeadContactKind | "status" | "visit" | "next";
+  text?: string;
+};
+
+/** 마지막으로 연락이 닿은 뒤 '안 받음'이 몇 번 이어졌는지 */
+export function noAnswerStreak(log?: LeadLogItem[]): number {
+  let n = 0;
+  for (const x of [...(log ?? [])].reverse()) {
+    if (x.kind === "noanswer") n++;
+    else if (x.kind === "call" || x.kind === "sms" || x.kind === "chat") break;
+  }
+  return n;
+}
+
+/** 지금(서울) 기준 'YYYY-MM-DDTHH:mm' */
+export function seoulNowMinute(now = Date.now()): string {
+  return new Date(now + 9 * 3600_000).toISOString().slice(0, 16);
+}
+/** 다음 연락 때가 됐는지(지금 이전 또는 같은 시각) */
+export const nextDue = (nextAt?: string, now = Date.now()): boolean => Boolean(nextAt && nextAt <= seoulNowMinute(now));
 
 /** 방문 약속 글자: 12/16 오후 2시 */
 export function visitText(v?: string): string {

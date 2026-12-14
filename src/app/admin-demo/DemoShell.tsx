@@ -19,7 +19,7 @@ import AdminDashboard from "../admin/AdminDashboard";
 import type { SiteData } from "@/lib/siteData";
 import PartnersAdmin from "../admin/partners/PartnersAdmin";
 import PartnerDetail from "../admin/partners/[id]/PartnerDetail";
-import { LEAD_SOURCES, type Lead, type LeadSource } from "@/lib/leadShared";
+import { LEAD_CONTACT_KINDS, LEAD_SOURCES, LEAD_STATUS_LABEL, visitText, type Lead, type LeadContactKind, type LeadLogItem, type LeadSource } from "@/lib/leadShared";
 import type { FieldLog } from "@/lib/fieldLog";
 import { demoApprovals, demoKinds, demoLeads, demoOrg, demoOrgLog, demoPartners, demoSales, demoSalesLog, demoSites } from "./fixtures";
 import SalesList from "../admin/sales/SalesList";
@@ -97,7 +97,7 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
     const sites = !can.sites ? (can.sched ? d.sites.map((x) => ({ ...x, schedOnly: true })) : []) : (wide("site.view") ? d.sites : d.sites.slice(0, 2));
     return json({
       today: today(),
-      leads: leads.map((l) => ({ id: l.id, area: l.area, name: l.name, phone: seePii(ac, l) ? l.phone : "", status: l.status, source: l.source ?? "web", createdAt: l.createdAt, updatedAt: l.updatedAt, wantDate: l.wantDate, total: l.quote?.total ?? 0, type: l.quote?.type ?? "", siteId: l.siteId, ...(l.visitAt && l.status === "visit" ? { visitAt: l.visitAt } : {}) })),
+      leads: leads.map((l) => ({ id: l.id, area: l.area, name: l.name, phone: seePii(ac, l) ? l.phone : "", status: l.status, source: l.source ?? "web", createdAt: l.createdAt, updatedAt: l.updatedAt, wantDate: l.wantDate, total: l.quote?.total ?? 0, type: l.quote?.type ?? "", siteId: l.siteId, ...(l.visitAt && l.status === "visit" ? { visitAt: l.visitAt } : {}), ...(l.nextAt && l.status !== "won" && l.status !== "lost" ? { nextAt: l.nextAt } : {}) })),
       sites: sites.map((s) => ({ id: s.id, title: s.title, customer: s.customer, status: s.status, startDate: s.startDate, endDate: s.endDate, completedAt: s.completedAt, crewName: s.crewName ?? "", done: (s.checklist ?? []).filter((c) => c.done).length, total: (s.checklist ?? []).length, plan: s.plan ?? [], ...("schedOnly" in s ? { schedOnly: true } : {}) })),
       jobs: [], // 예시 업체 일감은 '시험' 업체 것이라 실제 서버처럼 오늘 화면에는 안 넣는다
       ptn: can.ptn && ac.root ? ptnTodos(d.ptn, []).map((t) => ({ id: t.id, tone: t.tone, title: t.title, detail: t.detail, href: ptnTodoHref(t) })) : [],
@@ -128,12 +128,24 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
     }
     const l = d.leads.find((x) => x.id === parts[1]);
     if (l && !parts[2] && method === "PUT") {
+      const was = { status: l.status, visitAt: l.visitAt ?? "", nextAt: l.nextAt ?? "" };
       const ed = (b.edits && typeof b.edits === "object" ? b.edits : {}) as Record<string, unknown>;
     const edPick = Object.fromEntries(["name", "phone", "area", "memo"].filter((k) => typeof ed[k] === "string").map((k) => [k, String(ed[k])]));
     Object.assign(l, typeof b.status === "string" ? { status: b.status } : {}, typeof b.note === "string" ? { note: b.note } : {},
       typeof b.visitAt === "string" ? { visitAt: b.visitAt || undefined } : {},
       "quoteAmount" in b ? { quoteAmount: typeof b.quoteAmount === "number" ? b.quoteAmount : undefined } : {},
+      typeof b.nextAt === "string" ? { nextAt: b.nextAt || undefined } : {},
       edPick, { updatedAt: new Date().toISOString() });
+      if (l.status === "won" || l.status === "lost") l.nextAt = undefined;
+      // 실제 서버(leads.ts)처럼 연락·진행 기록을 이어 붙인다
+      const at = l.updatedAt, by = ac.id, byName = ac.root ? "사장님" : ac.name;
+      const add: LeadLogItem[] = [];
+      const c = (b.contact && typeof b.contact === "object" ? b.contact : null) as Record<string, unknown> | null;
+      if (c && LEAD_CONTACT_KINDS.includes(c.kind as LeadContactKind)) add.push({ at, by, byName, kind: c.kind as LeadContactKind, ...(typeof c.text === "string" && c.text.trim() ? { text: c.text.trim().slice(0, 200) } : {}) });
+      if (l.status !== was.status) add.push({ at, by, byName, kind: "status", text: `${LEAD_STATUS_LABEL[was.status]} → ${LEAD_STATUS_LABEL[l.status]}` });
+      if ((l.visitAt ?? "") !== was.visitAt) add.push({ at, by, byName, kind: "visit", text: l.visitAt ? `방문 약속 ${visitText(l.visitAt)}` : "방문 약속 지움" });
+      if (l.nextAt && l.nextAt !== was.nextAt) add.push({ at, by, byName, kind: "next", text: `다음 연락 ${visitText(l.nextAt)}` });
+      if (add.length) l.log = [...(l.log ?? []), ...add].slice(-60);
       return json(l);
     }
   }
@@ -163,7 +175,7 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
       if (r && p) r.linked = { id: p.id, name: p.name };
       return json({ ok: true, name: nm || null });
     }
-    if (parts[1] === "people") return json({ me: "p-root", people: d.org.people.filter((p) => p.status === "active").map((p) => ({ id: p.id, name: p.name })), teams: d.org.teams.map((t) => ({ id: t.id, name: t.name })) });
+    if (parts[1] === "people") return json({ me: demoActor().id, people: d.org.people.filter((p) => p.status === "active").map((p) => ({ id: p.id, name: p.name })), teams: d.org.teams.map((t) => ({ id: t.id, name: t.name })) });
     if (!parts[1] && method === "GET") return json(d.org);
     if (!parts[1] && method === "POST") return json({ ok: true, id: "pDemoAdded", setupUrl: `${window.location.origin}/admin/setup?t=S예시링크-실제로는-한-번만-보여요` }, 201);
     if (parts[1] && method === "POST" && b.action === "link") return json({ ok: true, setupUrl: `${window.location.origin}/admin/setup?t=S예시링크-실제로는-한-번만-보여요` });

@@ -35,7 +35,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
           .join("\n")
       : "";
     await saveMeta(sanitizeMeta({ customer: lead.name ? `${lead.name} 고객님` : "", scope, addr: lead.area }, meta));
-    await updateLeadState(id, { status: "won", siteId: created.id });
+    await updateLeadState(id, { status: "won", siteId: created.id, _by: a.id, _byName: a.root ? "사장님" : a.name });
     return NextResponse.json({ siteId: created.id }, { status: 201 });
   } catch (error) {
     console.error("[api/admin/leads/:id/convert] failed", error);

@@ -34,7 +34,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
       siteId = (await createFieldLog(d.title, d.startDate, d.endDate, { customer: d.customer, scope: d.scope, contractNo: d.contractNo, plan })).id;
     }
     const note = lead.note.includes(d.contractNo) || !d.contractNo ? lead.note : `${lead.note ? lead.note + "\n" : ""}계약서 ${d.contractNo} 연결`;
-    await updateLeadState(id, { status: "won", siteId, note });
+    await updateLeadState(id, { status: "won", siteId, note, _by: a.id, _byName: a.root ? "사장님" : a.name });
     return NextResponse.json({ siteId, contractNo: d.contractNo });
   } catch (error) {
     console.error("[api/admin/leads/:id/contract] failed", error);

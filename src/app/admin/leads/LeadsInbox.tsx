@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { LEAD_SOURCE_LABEL, LEAD_SOURCES, LEAD_STAGE_LABEL, leadSubStatus, leadSource, visitText, type Lead, type LeadSource, type LeadStatus } from "@/lib/leadShared";
+import { LEAD_SOURCE_LABEL, LEAD_SOURCES, LEAD_STAGE_LABEL, leadSubStatus, leadSource, nextDue, noAnswerStreak, visitText, type Lead, type LeadSource, type LeadStatus } from "@/lib/leadShared";
 import { manwon } from "@/lib/pricing";
 import { AddButton, Empty, FilterChips, Group, Icon, ListLayout, MiniChips, Notice, Page, PageHead, Row, SearchBox, Sheet, Skeleton, btn, ghost, input as dsInput, label as dsLabel, textarea, type ChipTone, fmtPhone, phoneOk, shortDate, dayText } from "../ds";
 
@@ -38,6 +38,8 @@ export function ago(iso: string): string {
 
 /** 진행 중인데 오래 멈춘 상담 표시: 새 문의는 3시간, 견적 보냄은 3일, 상담 중은 5일 */
 function staleText(l: Lead): string | null {
+  // 다음 연락을 잡아 둔 상담, 연락해 봤는데 안 받은 새 문의는 '멈춤'이 아니다
+  if (l.nextAt || (l.status === "new" && noAnswerStreak(l.log) > 0)) return null;
   const h = (Date.now() - Date.parse(l.status === "new" ? l.createdAt : l.updatedAt)) / 3600000;
   if (l.status === "new" && h >= 3) return "아직 연락 전";
   if (l.status === "quoted" && h >= 72) return `견적 보낸 지 ${Math.floor(h / 24)}일`;
@@ -167,7 +169,9 @@ export default function LeadsInbox({ base = "/admin" }: { base?: string }) {
       (leads ?? [])
         .filter((l) => t.match(l.status))
         .filter((l) => owner === "all" || (owner === "me" ? l.assignee === staff?.me : !l.assignee))
-        .filter((l) => !query || [l.area, l.name, l.phone.replace(/-/g, ""), l.memo, l.note, l.quote?.type ?? "", LEAD_SOURCE_LABEL[leadSource(l)]].some((v) => v.includes(query))),
+        .filter((l) => !query || [l.area, l.name, l.phone.replace(/-/g, ""), l.memo, l.note, l.quote?.type ?? "", LEAD_SOURCE_LABEL[leadSource(l)]].some((v) => v.includes(query)))
+        // 다음 연락 시간이 된 상담을 맨 위로(나머지 순서는 그대로)
+        .sort((a, b) => Number(nextDue(b.nextAt)) - Number(nextDue(a.nextAt))),
     [leads, t, query, owner, staff?.me],
   );
 
@@ -175,12 +179,13 @@ export default function LeadsInbox({ base = "/admin" }: { base?: string }) {
   const newCount = count("new");
   const openCount = count("open");
   const multi = Boolean(staff && staff.people.length > 1);
+  const dueCount = (leads ?? []).filter((l) => l.status !== "won" && l.status !== "lost" && nextDue(l.nextAt)).length;
 
   return (
     <Page wide>
       <PageHead section="leads"
         title="상담"
-        sub={leads ? (newCount ? <>진행 중 {openCount}건 · <b className="font-semibold text-[#d22030]">새 문의 {newCount}건</b></> : `진행 중 ${openCount}건 · 새 문의 없음`) : "홈페이지 신청과 직접 넣은 문의가 함께 모여요"}
+        sub={leads ? <>진행 중 {openCount}건 · {newCount ? <b className="font-semibold text-[#d22030]">새 문의 {newCount}건</b> : "새 문의 없음"}{dueCount ? <> · <b className="font-semibold text-[#d22030]">다시 연락 {dueCount}건</b></> : null}</> : "홈페이지 신청과 직접 넣은 문의가 함께 모여요"}
         right={<>
           <button type="button" onClick={() => void load()} aria-label="새로고침" className="grid h-11 w-11 place-items-center rounded-full bg-white text-[#4e5968] ring-1 ring-[#e5e8eb]"><Icon name="refresh" size={19} /></button>
           <AddButton label="새 상담" onClick={() => setAdding(true)} />
@@ -208,13 +213,15 @@ export default function LeadsInbox({ base = "/admin" }: { base?: string }) {
         <Group footer="개인정보 보관: 상담이 끝난 신청은 마지막 변경일부터 1년이 지나면 자동으로 지워져요.">
           {shown.map((l) => {
             const stale = staleText(l);
+            const due = l.status !== "won" && l.status !== "lost" && nextDue(l.nextAt);
+            const missed = noAnswerStreak(l.log);
             const src = leadSource(l);
             return (
               <Row key={l.id} href={`/admin/leads/${l.id}`}
                 chip={{ text: LEAD_STAGE_LABEL[l.status], tone: STATUS_CHIP[l.status] }}
                 title={l.area}
                 sub={[l.quote?.type, l.quote ? `예상 ${manwon(l.quote.total)}` : "", l.photos.length ? `사진 ${l.photos.length}장` : "", l.name].filter(Boolean).join(" · ") || l.memo || "내용 없음"}
-                meta={<>{l.status === "visit" && l.visitAt ? `방문 ${visitText(l.visitAt)} · ` : leadSubStatus(l.status) ? `${leadSubStatus(l.status)} · ` : ""}{LEAD_SOURCE_LABEL[src]} · {ago(l.createdAt)}{l.wantDate ? ` · 희망 ${shortDate(l.wantDate)}` : ""}{multi && l.assignee ? ` · 담당 ${l.assignee === staff?.me ? "나" : nameOf(l.assignee)}` : ""}{stale && <b className="font-semibold text-[#d22030]"> · {stale}</b>}</>}
+                meta={<>{due ? <b className="font-semibold text-[#d22030]">다시 연락 {visitText(l.nextAt)} · </b> : l.nextAt && l.status !== "won" && l.status !== "lost" ? `다음 연락 ${visitText(l.nextAt)} · ` : ""}{missed ? `안 받음 ${missed}번 · ` : ""}{l.status === "visit" && l.visitAt ? `방문 ${visitText(l.visitAt)} · ` : leadSubStatus(l.status) ? `${leadSubStatus(l.status)} · ` : ""}{LEAD_SOURCE_LABEL[src]} · {ago(l.createdAt)}{l.wantDate ? ` · 희망 ${shortDate(l.wantDate)}` : ""}{multi && l.assignee ? ` · 담당 ${l.assignee === staff?.me ? "나" : nameOf(l.assignee)}` : ""}{stale && <b className="font-semibold text-[#d22030]"> · {stale}</b>}</>}
               />
             );
           })}

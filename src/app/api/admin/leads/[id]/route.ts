@@ -36,8 +36,12 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
   if (!lead || !canSeeLead(a, lead)) return NOT_FOUND();
   if (!canEditLead(a, lead)) return NextResponse.json({ error: "이 상담을 고칠 권한이 없어요." }, { status: 403 });
   // 회사·지점 옮기기는 아직 사장님만(2단계 이후 지점 사이 넘기기)
-  const { company: _c, branch: _b, ...rest } = body;
-  const input: Record<string, unknown> = a.root ? body : rest;
+  // _by·_byName(기록에 남는 사람)은 서버가 넣는다. 화면이 보낸 값은 버린다
+  const { company: _c, branch: _b, _by: _x, _byName: _y, ...rest } = body;
+  void _x; void _y;
+  const input: Record<string, unknown> = a.root ? { ...rest, ...(body.company !== undefined ? { company: body.company } : {}), ...(body.branch !== undefined ? { branch: body.branch } : {}) } : rest;
+  input._by = a.id;
+  input._byName = a.root ? "사장님" : a.name;
   void _c;
   void _b;
   // 손님 연락처를 볼 수 없는 사람은 이름·전화를 고칠 수 없다(지역·메모만)

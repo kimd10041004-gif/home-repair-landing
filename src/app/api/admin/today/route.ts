@@ -95,6 +95,7 @@ export async function GET(req: NextRequest) {
       type: l.quote?.type ?? "",
       siteId: l.siteId,
       ...(l.visitAt && l.status === "visit" ? { visitAt: l.visitAt } : {}),
+      ...(l.nextAt && l.status !== "won" && l.status !== "lost" ? { nextAt: l.nextAt } : {}),
     })),
     sites: sites.map((s) => ({
       id: s.id,

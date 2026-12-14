@@ -121,7 +121,7 @@ export default function AdminToday() {
             <span className="block text-[20px] font-bold leading-snug tracking-[-0.01em] text-[#191f28]">{heroSales.name} 연락</span>
             <span className="block text-[15px] text-[#6b7684]">연락할 날이 {daysLate(heroSales.next_at)}일 지났어요</span>
           </Link>
-          <Link href={`/admin/sales/${heroSales.id}`} className="inline-flex h-12 items-center justify-center rounded-xl bg-[#23392f] text-[15px] font-semibold text-white lg:justify-self-start lg:px-8">연락하고 기록 남기기</Link>
+          <Link href={`/admin/sales/${heroSales.id}`} className="inline-flex h-12 items-center justify-center rounded-xl bg-[#23392f] text-[15px] font-semibold text-white wide:justify-self-start wide:px-8">연락하고 기록 남기기</Link>
         </div>
       )}
       {heroSite && (
@@ -131,7 +131,7 @@ export default function AdminToday() {
             <span className="block text-[20px] font-bold leading-snug tracking-[-0.01em] text-[#191f28]">{heroSite.s.title}</span>
             <span className="block text-[15px] text-[#6b7684]">{heroSite.text}{heroSite.s.customer ? ` · ${heroSite.s.customer}` : ""}</span>
           </Link>
-          <Link href={`/admin/sites/${heroSite.s.id}`} className="inline-flex h-12 items-center justify-center rounded-xl bg-[#23392f] text-[15px] font-semibold text-white lg:justify-self-start lg:px-8">현장 일지 열고 소식 올리기</Link>
+          <Link href={`/admin/sites/${heroSite.s.id}`} className="inline-flex h-12 items-center justify-center rounded-xl bg-[#23392f] text-[15px] font-semibold text-white wide:justify-self-start wide:px-8">현장 일지 열고 소식 올리기</Link>
         </div>
       )}
       {top && (can.leads || can.sites || can.ptn) && (
@@ -142,8 +142,8 @@ export default function AdminToday() {
             <span className="block text-[15px] text-[#6b7684]">{top.detail}</span>
           </Link>
           {top.action
-            ? <div className="grid grid-cols-2 gap-2 lg:flex"><Link href={top.href} className="inline-flex h-12 items-center justify-center rounded-xl bg-[#f2f4f6] px-6 text-[15px] font-semibold text-[#191f28]">{openLabel(top.id)}</Link><a href={top.action.href} className="inline-flex h-12 items-center justify-center gap-1.5 rounded-xl bg-[#23392f] px-6 text-[15px] font-semibold text-white transition-transform active:scale-[0.97]"><Icon name="phone" size={18} />손님께 {top.action.label}</a></div>
-            : <Link href={top.href} className="inline-flex h-12 items-center justify-center rounded-xl bg-[#23392f] text-[15px] font-semibold text-white lg:justify-self-start lg:px-8">{openLabel(top.id)}</Link>}
+            ? <div className="grid grid-cols-2 gap-2 wide:flex"><Link href={top.href} className="inline-flex h-12 items-center justify-center rounded-xl bg-[#f2f4f6] px-6 text-[15px] font-semibold text-[#191f28]">{openLabel(top.id)}</Link><a href={top.action.href} className="inline-flex h-12 items-center justify-center gap-1.5 rounded-xl bg-[#23392f] px-6 text-[15px] font-semibold text-white transition-transform active:scale-[0.97]"><Icon name="phone" size={18} />손님께 {top.action.label}</a></div>
+            : <Link href={top.href} className="inline-flex h-12 items-center justify-center rounded-xl bg-[#23392f] text-[15px] font-semibold text-white wide:justify-self-start wide:px-8">{openLabel(top.id)}</Link>}
         </div>
       )}
 
@@ -264,9 +264,9 @@ export default function AdminToday() {
       {data.errors.length > 0 && <Notice tone="warn">{josa(data.errors.map((e) => ERR_TEXT[e] ?? e).join(", "), "을")} 불러오지 못해 빠진 내용이 있어요.</Notice>}
 
       {/* 휴대폰: 한 줄로. PC: 왼쪽(먼저 할 일·승인·단계·바로 하기) / 오른쪽(할 일 목록·연락·현장) */}
-      <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
-        <div className="grid gap-6">{hero}{leader ? <>{mineGroup}{appr}</> : appr}{flow}{go && <div className="hidden lg:grid">{go}</div>}</div>
-        <div className="grid gap-6">{work}{go && <div className="grid lg:hidden">{go}</div>}</div>
+      <div className="grid gap-6 wide:grid-cols-2 wide:items-start">
+        <div className="grid gap-6">{hero}{leader ? <>{mineGroup}{appr}</> : appr}{flow}{go && <div className="hidden wide:grid">{go}</div>}</div>
+        <div className="grid gap-6">{work}{go && <div className="grid wide:hidden">{go}</div>}</div>
       </div>
     </Page>
   );

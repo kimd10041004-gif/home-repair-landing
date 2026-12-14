@@ -131,7 +131,7 @@ export function SectionBadge({ section, size = 40 }: { section: SectionKey; size
 // ── 화면 틀 ────────────────────────────────────────────────────────────────
 /** 화면 하나를 감싼다(옆 여백 16, 묶음 사이 24, 아래 탭 높이만큼 비움) */
 export function Page({ children, narrow, wide }: { children: React.ReactNode; narrow?: boolean; /** PC(큰 화면)에서 넓게: 두 줄 배치용 */ wide?: boolean }) {
-  return <div className={`mx-auto grid ${narrow ? "max-w-lg" : wide ? "max-w-2xl lg:max-w-5xl" : "max-w-2xl"} gap-6 px-4 pb-32 pt-5 text-[#191f28]`}>{children}</div>;
+  return <div className={`mx-auto grid ${narrow ? "max-w-lg" : wide ? "max-w-2xl wide:max-w-5xl" : "max-w-2xl"} gap-6 px-4 pb-32 pt-5 text-[#191f28]`}>{children}</div>;
 }
 
 /** PC에서 두 칸으로 넓게 쓰는 목록 화면(위 막대 폭도 이것에 맞춘다) */
@@ -140,8 +140,8 @@ export const WIDE_SECTIONS = ["today", "leads", "sales", "sites", "schedule", "p
 /** 목록 화면 PC 배치: 왼쪽(찾기·거르기·요약, 스크롤해도 붙어 있음) / 오른쪽(목록). 휴대폰은 위아래 한 줄. */
 export function ListLayout({ side, children }: { side: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start lg:gap-8">
-      <aside className="grid min-w-0 gap-3 lg:sticky lg:top-[72px]">{side}</aside>
+    <div className="grid gap-6 wide:grid-cols-[300px_minmax(0,1fr)] wide:items-start wide:gap-8">
+      <aside className="grid min-w-0 gap-3 wide:sticky wide:top-[72px]">{side}</aside>
       <div className="grid min-w-0 gap-6">{children}</div>
     </div>
   );
@@ -151,16 +151,16 @@ export function ListLayout({ side, children }: { side: React.ReactNode; children
  *  휴대폰은 한 줄이고, 순서는 각 칸의 Slot n(1부터)대로 지금과 같게 둔다. */
 export function DetailLayout({ main, side }: { main: React.ReactNode; side: React.ReactNode }) {
   return (
-    <div className="contents lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-8">
-      <div className="contents lg:grid lg:min-w-0 lg:gap-6">{main}</div>
-      <div className="contents lg:sticky lg:top-[72px] lg:grid lg:min-w-0 lg:gap-6">{side}</div>
+    <div className="contents wide:grid wide:grid-cols-[minmax(0,1fr)_360px] wide:items-start wide:gap-8">
+      <div className="contents wide:grid wide:min-w-0 wide:gap-6">{main}</div>
+      <div className="contents wide:sticky wide:top-[72px] wide:grid wide:min-w-0 wide:gap-6">{side}</div>
     </div>
   );
 }
 const SLOT_ORDER = ["order-1", "order-2", "order-3", "order-4", "order-5", "order-6", "order-7", "order-8", "order-9", "order-10", "order-11", "order-12"];
 /** DetailLayout 안의 한 덩어리. n = 휴대폰에서의 순서 */
 export function Slot({ n, children }: { n: number; children: React.ReactNode }) {
-  return <div className={`${SLOT_ORDER[Math.min(Math.max(n, 1), 12) - 1]} grid min-w-0 gap-6 empty:hidden lg:order-none`}>{children}</div>;
+  return <div className={`${SLOT_ORDER[Math.min(Math.max(n, 1), 12) - 1]} grid min-w-0 gap-6 empty:hidden wide:order-none`}>{children}</div>;
 }
 
 /** 화면 머리: (뒤로) · 구역 표시 · 큰 제목 · 회색 한 줄 · 오른쪽 작은 버튼.
@@ -175,7 +175,7 @@ export function PageHead({ title, sub, back, right, eyebrow, section, badge }: {
         <Link href={back.href} className={sc && !showBadge
           // 상세 화면: '‹ 상담'을 그 구역 색 칩으로(어느 메뉴 안에 있는지)
           ? "inline-flex min-h-9 items-center gap-1 justify-self-start rounded-full py-1 pl-2 pr-3 text-[14px] font-bold active:opacity-80"
-          : `-ml-2 inline-flex min-h-11 items-center gap-0.5 justify-self-start rounded-lg px-1.5 text-[15px] font-semibold text-[#4e5968] active:bg-white ${back.pcHide ? "lg:hidden" : ""}`}
+          : `-ml-2 inline-flex min-h-11 items-center gap-0.5 justify-self-start rounded-lg px-1.5 text-[15px] font-semibold text-[#4e5968] active:bg-white ${back.pcHide ? "wide:hidden" : ""}`}
           style={sc && !showBadge ? { background: sc.tint, color: sc.color } : undefined} >
           <Icon name="back" size={sc && !showBadge ? 16 : 20} />{back.label}
         </Link>
@@ -282,7 +282,7 @@ export function FilterChips<T extends string>({ items, value, onChange, label }:
     if (left < el.scrollLeft || left + on.offsetWidth > el.scrollLeft + el.clientWidth - 28) el.scrollLeft = Math.max(0, left - 16);
   }, [value]);
   return (
-    <div ref={box} role="tablist" aria-label={label} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] [mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)] lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0 lg:[mask-image:none]">
+    <div ref={box} role="tablist" aria-label={label} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] [mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)] wide:mx-0 wide:flex-wrap wide:overflow-visible wide:px-0 wide:[mask-image:none]">
       {items.map((t) => {
         const on = value === t.key;
         return (

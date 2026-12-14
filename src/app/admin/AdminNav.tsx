@@ -77,7 +77,7 @@ export default function AdminNav({ path: pathProp, tabs, staffName, menus }: { p
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-[#e5e8eb]/70 bg-[#f2f4f6]/90 backdrop-blur-md">
-        <div className={`mx-auto flex max-w-2xl ${wide ? "lg:max-w-5xl" : ""} items-center gap-2 px-4 py-1.5`}>
+        <div className={`mx-auto flex max-w-2xl ${wide ? "wide:max-w-5xl" : ""} items-center gap-2 px-4 py-1.5`}>
           <Link href="/admin" aria-label="다다 관리 처음으로" className="flex min-h-11 items-center gap-2">
             <span className="grid h-8 w-9 place-items-center rounded-lg bg-[#23392f] text-[12px] font-black tracking-[-0.04em] text-white">다다</span>
           </Link>

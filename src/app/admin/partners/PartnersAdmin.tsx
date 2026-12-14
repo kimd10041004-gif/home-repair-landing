@@ -76,7 +76,7 @@ function TodoTab({ list, jobs, base, open }: { list: PtnList; jobs: Job[]; base:
   const lockNote = locked > 0 ? `업체 ${locked}곳은 가입 링크를 아직 못 보내요. 가입할 때 하는 휴대폰 본인확인 서비스 연결이 끝나면 보낼 수 있어요. 업체 정보 정리·담당자 계정·현장 요청은 지금도 돼요.` : undefined;
   if (!todos.length) return <div className="grid gap-2"><Empty title="지금 처리할 업체 일이 없어요" text="견적 요청, 가입 승인, 정산서, 지급이 생기면 여기에 떠요." />{lockNote && <p className="px-1 text-[13px] text-[#6b7684]">{lockNote}</p>}</div>;
   return (
-    <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
+    <div className="grid gap-6 wide:grid-cols-2 wide:items-start">
       <div className="grid gap-6">
       {reqJobs.length > 0 && (
         <Group title={`견적 요청 ${reqJobs.length}`}>
@@ -156,15 +156,15 @@ function JobsTab({ jobs: all, open }: { jobs: Job[]; open: (s: SheetState) => vo
     <Row key={j.id} tone={tone} title={j.data.title} sub={`${j.org_name}${j.org_is_test ? " (연습용)" : ""} · ${JOB_STATUS_TEXT[j.status]}${j.contract?.no ? ` · ${j.contract.no}` : ""}`}
       right={j.quote_total != null ? wonText(j.quote_total) : undefined} onClick={() => open({ kind: "job", job: j })} />
   );
-  const testBox = testN > 0 && <label className="flex min-h-11 items-center gap-2 px-1 text-[14px] text-[#4e5968] lg:col-span-2"><input type="checkbox" className="h-5 w-5 accent-[#23392f]" checked={showTest} onChange={(e) => setShowTest(e.target.checked)} /> 연습용 업체도 보기 ({testN}건)</label>;
+  const testBox = testN > 0 && <label className="flex min-h-11 items-center gap-2 px-1 text-[14px] text-[#4e5968] wide:col-span-2"><input type="checkbox" className="h-5 w-5 accent-[#23392f]" checked={showTest} onChange={(e) => setShowTest(e.target.checked)} /> 연습용 업체도 보기 ({testN}건)</label>;
   if (!jobs.length) return <div className="grid gap-2"><Empty title="업체가 맡긴 현장이 아직 없어요" text="업체 계정으로 맡긴 현장이 여기 모여요." />{testBox}</div>;
   return (
-    <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
+    <div className="grid gap-6 wide:grid-cols-2 wide:items-start">
       <Group title={`새 요청 ${req.length}`}>{req.length ? req.map((j) => row(j, "urgent")) : <Row title={<span className="font-medium text-[#8b95a1]">새 견적 요청이 없어요</span>} />}</Group>
       <Group title={`진행 중 ${going.length}`}>{going.length ? going.map((j) => row(j, "wait")) : <Row title={<span className="font-medium text-[#8b95a1]">진행 중인 업체 현장이 없어요</span>} />}</Group>
       {done.length > 0 && (showDone
         ? <Group title={`끝난 현장 ${done.length}`}>{done.map((j) => row(j, "done"))}</Group>
-        : <button type="button" className={`${ghost} justify-self-center lg:col-span-2`} onClick={() => setShowDone(true)}>끝난 현장 {done.length}건 보기</button>)}
+        : <button type="button" className={`${ghost} justify-self-center wide:col-span-2`} onClick={() => setShowDone(true)}>끝난 현장 {done.length}건 보기</button>)}
       {testBox}
     </div>
   );
@@ -198,10 +198,10 @@ function MonthTab({ list, open }: { list: PtnList; open: (s: SheetState) => void
         <p className="text-[17px] font-bold">{month.slice(0, 4)}년 {monthLabel(month)}{month === cur ? " (진행 중)" : ""}</p>
         <button type="button" className="grid h-10 w-10 place-items-center rounded-xl text-xl text-[#4e5968] disabled:opacity-30" disabled={month >= cur} onClick={() => setMonth(addMonth(month, 1))} aria-label="다음 달"><Icon name="chev" size={22} /></button>
       </div>
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
+      <div className="grid grid-cols-2 gap-2 wide:grid-cols-1">
         <a href="#settle-pay" className="rounded-2xl bg-white p-4 active:bg-[#f9fafb]"><p className="text-[13px] text-[#6b7684]">다다가 줄 돈</p><p className="mt-1 text-xl font-bold tabular-nums text-[#d22030]">{wonText(pay)}</p></a>
         <a href="#settle-receive" className="rounded-2xl bg-white p-4 active:bg-[#f9fafb]"><p className="text-[13px] text-[#6b7684]">고객사에서 받을 돈</p><p className="mt-1 text-xl font-bold tabular-nums text-[#0e7a3e]">{wonText(receive)}</p></a>
-        <p className="col-span-2 px-1 text-[13px] text-[#6b7684] lg:col-span-1">
+        <p className="col-span-2 px-1 text-[13px] text-[#6b7684] wide:col-span-1">
           {signed.length ? `정산서 ${sent}/${signed.length}곳 보냄 · 지급·입금 기록 ${paid}곳` : "가입 서명한 업체가 아직 없어요"}
           {rows.length > signed.length ? ` · 가입 전 ${rows.length - signed.length}곳` : ""}
         </p>

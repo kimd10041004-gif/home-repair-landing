@@ -118,7 +118,7 @@ export function Card({ title, aside, children, note }: { title: string; aside?: 
 export function SaveBar({ left, sub, onSave, saving, disabled, label: lb = "저장" }: { left: React.ReactNode; sub?: React.ReactNode; onSave: () => void; saving: boolean; disabled?: boolean; label?: string }) {
   return (
     <div className="fixed inset-x-0 bottom-[calc(58px+env(safe-area-inset-bottom))] z-30 px-3 pb-2 md:bottom-0 md:pb-4">
-      <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 rounded-2xl bg-white p-3 pl-4 shadow-[0_4px_20px_rgba(0,0,0,0.10)] lg:max-w-5xl">
+      <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 rounded-2xl bg-white p-3 pl-4 shadow-[0_4px_20px_rgba(0,0,0,0.10)] wide:max-w-5xl">
         <div className="min-w-0" role="status">
           <p className="truncate text-[17px] font-bold tabular-nums text-[#191f28]">{left}</p>
           {sub ? <p className="truncate text-[12px] text-[#6b7684]">{sub}</p> : null}

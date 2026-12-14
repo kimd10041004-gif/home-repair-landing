@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+/* 관리 화면의 '넓은 화면' 배치는 창 폭이 아니라 관리 화면 칸의 폭으로 정한다.
+   PC에서 옆 칸을 띄워 왼쪽이 좁아지면 왼쪽 화면도 저절로 한 줄 배치가 된다. */
+@custom-variant wide {
+  @container admin-main (width >= 64rem) {
+    @slot;
+  }
+}
+
 /*
  * 이 사이트는 밝고 화사한 톤을 유지하기 위해 다크모드를 사용하지 않는다.
  * 사용자의 OS가 다크모드여도 배경이 어두워지지 않도록 항상 라이트 팔레트를 고정한다.
@@ -88,7 +96,7 @@ body:has(.admin-page) #main-content{padding-bottom:0}
 html:has(.admin-page){scrollbar-gutter:stable}
 
 /* 관리 화면 글꼴·숫자 */
-.admin-page{font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;letter-spacing:-0.01em;word-break:keep-all;-webkit-tap-highlight-color:transparent}
+.admin-page{container:admin-main/inline-size;font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;letter-spacing:-0.01em;word-break:keep-all;-webkit-tap-highlight-color:transparent}
 .admin-page input,.admin-page button,.admin-page textarea,.admin-page select{font-family:inherit;letter-spacing:inherit}
 @keyframes ds-up{from{transform:translateY(100%)}to{transform:translateY(0)}}
 @keyframes ds-fade{from{opacity:0}to{opacity:1}}

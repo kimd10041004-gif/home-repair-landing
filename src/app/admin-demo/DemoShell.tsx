@@ -30,6 +30,7 @@ import ContractEditor from "../admin/docs/c/ContractEditor";
 import ContractView from "../admin/docs/c/[id]/ContractView";
 import QuoteView from "../admin/docs/q/[id]/QuoteView";
 import SalesList from "../admin/sales/SalesList";
+import AdminNotFound from "../admin/not-found";
 import SalesDetail from "../admin/sales/[id]/SalesDetail";
 import ApprovalsInbox from "../admin/approvals/ApprovalsInbox";
 import StaffAdmin from "../admin/staff/StaffAdmin";
@@ -797,7 +798,7 @@ export default function DemoShell({ path, siteData }: { path: string[]; siteData
     else if (a === "leads" && !b) screen = <LeadsInbox base={BASE} />;
     else if (a === "leads" && b) {
       const l = db.leads.find((x) => x.id === b && seeLead(asActor, x));
-      screen = l ? <LeadDetail key={b} initial={maskL(asActor, l)} canEdit={editLead(asActor, l)} canAssign={asActor.root} canDelete={canAt(asActor, "inq.approve", leadCtxOf(l))} /> : <p className="p-6">없는 예시 상담이에요.</p>;
+      screen = l ? <LeadDetail key={b} initial={maskL(asActor, l)} canEdit={editLead(asActor, l)} canAssign={asActor.root} canDelete={canAt(asActor, "inq.approve", leadCtxOf(l))} /> : <AdminNotFound />;
     } else if (a === "sites" && !b) {
       const addSite = canAt(asActor, "site.edit", { company: "dada", branch: "dada-main", team: null, owner: null });
       screen = <SitesList canAdd={addSite} crew={addSite ? null : myCrewName(asActor)} linked={!asActor.root && Boolean(asActor.appName)} />;
@@ -805,7 +806,7 @@ export default function DemoShell({ path, siteData }: { path: string[]; siteData
     else if (a === "sites" && b) {
       const s = db.sites.find((x) => x.id === b);
       screen = s ? <FieldLogEditor key={b} initial={s} canTeam={canAt(asActor, "site.edit", { company: "dada", branch: "dada-main", team: null, owner: null })} crew={canAt(asActor, "site.edit", { company: "dada", branch: "dada-main", team: null, owner: null }) ? null : myCrewName(asActor)}
-        lead={(() => { const l = db.leads.find((x) => x.siteId === s.id && seeLead(asActor, x)); return l ? { id: l.id, area: l.area, phone: seePii(asActor, l) ? l.phone : "" } : null; })()} /> : <p className="p-6">없는 예시 현장이에요.</p>;
+        lead={(() => { const l = db.leads.find((x) => x.siteId === s.id && seeLead(asActor, x)); return l ? { id: l.id, area: l.area, phone: seePii(asActor, l) ? l.phone : "" } : null; })()} /> : <AdminNotFound />;
     } else if (a === "schedule") screen = <ScheduleView logs={db.sites.map(summary)} today={today()} start={scheduleStart(sp.get("from"), today())} visits={hasAny(asActor, "inq.view") ? db.leads.filter((l) => l.status === "visit" && l.visitAt && seeLead(asActor, l)).map((l) => ({ id: l.id, area: l.area, name: l.name, visitAt: l.visitAt as string })) : []} crew={canAt(asActor, "site.edit", { company: "dada", branch: "dada-main", team: null, owner: null }) ? null : myCrewName(asActor)}
       contracts={asActor.root || appRoleOf(asActor) === "manager" ? db.contracts.filter((c) => c.status === "signed" && !c.data.done && c.data.work?.start && c.data.no && !db?.sites.some((x) => x.contractNo === c.data.no)).map((c) => ({ id: c.id, no: c.data.no as string, title: c.data.title || c.data.client?.name || "계약서", start: c.data.work?.start as string })) : []} />;
     else if (a === "more") {

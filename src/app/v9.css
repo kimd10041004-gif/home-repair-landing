@@ -732,3 +732,24 @@ body:has(.v9-calcbar) .v9-bottom{display:none}
 .v9 .merits .mex .tot dd{color:var(--brand)}
 .v9 .merits .mex-n{margin:10px 0 0;color:var(--muted);font-size:12px}
 @media(min-width:900px){.v9 .merits .mgrid{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start}.v9 .merits .mlist{grid-template-columns:repeat(3,minmax(0,1fr))}.v9 .merits .mex{position:sticky;top:96px}}
+/* 공사대금 결제 (2026-12-15) */
+.v9.pay .pay-items{list-style:none;padding:0;margin:0;display:grid;gap:14px}
+.v9.pay .pay-items li{padding:20px;display:grid;gap:14px}
+.v9.pay .pay-items h2{font-size:20px;font-weight:800;margin:2px 0 6px}
+.v9.pay .pay-when{font-size:13px;font-weight:700;color:var(--accent)}
+.v9.pay .pay-price{margin-top:8px;font-size:14px;color:var(--muted)}.v9.pay .pay-price b{color:var(--ink)}
+.v9.pay .pay-notes{margin-top:20px;padding:18px 20px;display:grid;gap:10px;font-size:14px;color:var(--muted)}.v9.pay .pay-notes b{color:var(--ink);margin-right:6px}.v9.pay .pay-notes a{text-decoration:underline}
+.v9.pay .pay-form{padding:20px;display:grid;gap:18px}
+.v9.pay .pay-form fieldset{border:0;padding:0;margin:0;display:grid;gap:10px}
+.v9.pay .pay-form legend{font-weight:800;font-size:16px;margin-bottom:6px}
+.v9.pay .pay-form label{display:grid;gap:6px;font-size:14px;font-weight:600}
+.v9.pay .pay-form label small{font-weight:400;color:var(--muted)}
+.v9.pay .pay-form input[type=text],.v9.pay .pay-form input:not([type]),.v9.pay .pay-form input[type=email]{min-height:48px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font-size:16px}
+.v9.pay .pay-sum{font-size:15px}.v9.pay .pay-sum b{font-size:20px}
+.v9.pay .pay-methods{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.v9.pay .pay-methods label{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 14px;border:1.5px solid var(--line);border-radius:12px;cursor:pointer}
+.v9.pay .pay-methods label.on{border-color:var(--brand)}
+.v9.pay .pay-agree{display:flex!important;align-items:flex-start;gap:8px;font-weight:400!important}.v9.pay .pay-agree a{text-decoration:underline}
+.v9.pay .pay-err,.v9.pay .pay-warn{color:#c0392b;font-size:14px}
+.v9.pay .btn[disabled]{opacity:.6}
+@media(min-width:900px){.v9.pay .pay-items li{grid-template-columns:1fr auto;align-items:center}}

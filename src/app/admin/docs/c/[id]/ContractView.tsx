@@ -205,11 +205,11 @@ export default function ContractView({ id }: { id: string }) {
                 {k.pays.dep ? <Row title="계약금" sub={`${num(c.pay?.dep)}% · 계약할 때`} right={won(k.pays.dep)} /> : null}
                 {k.pays.mid ? <Row title="중도금" sub={`${num(c.pay?.mid)}%${c.pay?.midWhen ? ` · ${c.pay.midWhen}` : ""}`} right={won(k.pays.mid)} /> : null}
                 {k.pays.bal ? <Row title="잔금" sub={`${num(c.pay?.bal)}% · ${num(c.pay?.balDays) ? `완료 확인 후 ${num(c.pay?.balDays)}일 이내` : "완료 확인 당일"}`} right={won(k.pays.bal)} /> : null}
+                {coExt > 0 && <Row title="추가 공사 포함 받을 돈" sub="손님이 서명했거나 합의한 추가 공사를 더했어요" strong right={won(grand)} />}
                 {(c.payments ?? []).map((p, i) => (
                   <Row key={p.id ?? i} lead={<span aria-hidden className="mt-[8px] h-2 w-2 shrink-0 self-start rounded-full bg-[#1f9d55]" />}
                     title={`${PAY_KIND[p.kind ?? ""] ?? p.kind ?? "받은 돈"} 받음`} sub={[p.date ? dayShort(p.date) : "", p.method, p.payer, p.memo].filter(Boolean).join(" · ") || undefined} right={won(num(p.amount))} />
                 ))}
-                {coExt > 0 && <Row title="추가 공사 포함 받을 돈" sub="손님이 서명했거나 합의한 추가 공사를 더했어요" strong right={won(grand)} />}
                 {(c.payments ?? []).length > 0 && <Row title="받은 돈 합계" strong right={won(paid)} rightSub={left > 0 ? `남은 돈 ${won(left)}` : "다 받았어요"} />}
               </Group>
             )}

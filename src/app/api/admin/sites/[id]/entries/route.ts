@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { guardSite } from "@/lib/siteAccess";
 import { appendEntry, getFieldLog, sanitizeEntry } from "@/lib/fieldLog";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function POST(req: NextRequest, { params }: Ctx) {
   const { id } = await params;
+  const g = await guardSite(req, id, "edit");
+  if (g instanceof NextResponse) return g;
   let body: unknown;
   try {
     body = await req.json();

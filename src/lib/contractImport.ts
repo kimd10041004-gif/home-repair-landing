@@ -59,7 +59,7 @@ async function rpc(fn: string, token: string): Promise<{ status: number; body: u
   return { status: res.status, body: await res.json().catch(() => null) };
 }
 
-type Raw = {
+export type Raw = {
   no?: string;
   client_name?: string;
   client?: { name?: string };
@@ -85,7 +85,7 @@ export function shortArea(addr: string): string {
   return keep.join(" ");
 }
 
-function summarize(r: Raw): ContractSummary {
+export function summarize(r: Raw): ContractSummary {
   const workName = str(r.work?.name, 60);
   const siteType = str(r.site?.type, 20) === "기타" ? str(r.site?.typeEtc, 20) : str(r.site?.type, 20);
   const area = shortArea(str(r.site?.addr, 120));

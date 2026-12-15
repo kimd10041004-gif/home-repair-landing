@@ -1,3 +1,4 @@
+import { dayText, isOffDay, nextBizDay } from "./holidays";
 // 업체 명부(ptn_partners): 관리 화면과 서버가 함께 쓰는 타입·문구. 서버 비밀값은 여기 두지 않는다.
 // 업체 명부는 하나다. 업체 가입(약관 서명)·월 정산서 화면은 업체용 사이트(dada-partner)에 있고,
 // 명부 관리·업체 계정·업체 현장 요청은 홈페이지 관리 화면에서 한다.
@@ -132,6 +133,8 @@ export function stmtMessage(name: string, month: string, url: string, objectDays
 }
 
 export const PTN_ERROR_TEXT: Record<string, string> = {
+  NO_LEAD_PERM: "상담을 넣을 권한이 없어요. 사장님께 부탁해 주세요.",
+  JOB_CANCELED: "업체가 취소한 요청이라 상담으로 받을 수 없어요.",
   NOT_CONFIGURED: "이 서버에는 관리 설정이 없어 업체 기능을 연결할 수 없어요.",
   FORBIDDEN: "업체 기능이 아직 계약서 DB에 연결되지 않았어요.",
   BAD_KIND: "업체 종류를 골라 주세요.",
@@ -146,6 +149,8 @@ export const PTN_ERROR_TEXT: Record<string, string> = {
   NO_PORTAL: "외주 협력업체와 소개처는 업체 화면(현장 요청)을 쓰지 않아요.",
   NO_CONTRACT: "그 계약서를 찾을 수 없어요. 목록에서 다시 골라 주세요.",
   NO_STMT: "그 달 정산서가 없어요. 정산서를 먼저 만들어 주세요.",
+  NEED_APPROVAL: "지급은 승인을 받은 뒤 기록할 수 있어요. 먼저 지급 승인을 요청해 주세요.",
+  AMOUNT_DIFF: "승인받은 금액과 달라요. 승인받은 금액으로 기록하거나 다시 요청해 주세요.",
   BAD_DATE: "날짜를 다시 골라 주세요.",
   BAD_AMOUNT: "금액을 숫자로 넣어 주세요.",
   NOT_FOUND: "업체를 찾을 수 없어요.",
@@ -165,7 +170,7 @@ export function ptnErrorText(code: string | undefined): string {
 // ── 화면에서 쓰는 계산: 진행 단계, 다음 할 일, 할 일 목록, 월 정산 ──────────────────
 
 /** 달마다 일정에 적힌 업체 일감. base는 정산 조건의 부가세 기준으로 맞춘 금액, calc는 그걸로 계산한 정산 금액 */
-export type MonthJobs = { month: string; count: number; amount: number; paid: number; base?: number; calc?: number; rateDiff?: boolean };
+export type MonthJobs = { month: string; count: number; /** 그중 계약서에서 온 일감 */ contracts?: number; amount: number; paid: number; base?: number; calc?: number; rateDiff?: boolean };
 export type StmtPaid = { on: string; amount: number; memo: string; at: string };
 export type StmtState = { status: "sent" | "confirmed" | "objected"; due_at: string; deemed: boolean; token: string; calc: number | null; amount: number | null; answered_at: string | null; paid?: StmtPaid | null };
 export type PickContract = { id: string; no: string | null; title: string | null; who: string | null; addr: string | null; date: string | null; status: string | null };
@@ -218,6 +223,24 @@ export type NextAction =
   | { kind: "none"; text: string };
 
 /** 업체 한 곳의 다음 할 일 하나 */
+// ── 지급일·입금일 ────────────────────────────────────────────────────────────
+export { dayText, isOffDay, nextBizDay };
+// 사장님 규칙: 업체 수수료·고객사 입금·외주 지급은 다음 달 20일, 소개처는 25일. 그날이 주말·공휴일이면 다음 영업일.
+/** 그 달 일감의 지급(입금)일: 다음 달 20일, 쉬는 날이면 다음 영업일.
+ *  소개처는 착수한 달의 다음 달 25일(사장님 결정 12/15), 주말이면 그 전 평일, 공휴일이면 다음 영업일 */
+export function payDate(month: string, mode?: string): string {
+  if (mode !== "referral") return nextBizDay(`${addMonth(month, 1)}-20`);
+  const d = `${addMonth(month, 1)}-25`;
+  const dow = new Date(`${d}T12:00:00Z`).getUTCDay();
+  if (dow === 0 || dow === 6) {
+    const t = new Date(`${d}T12:00:00Z`);
+    t.setUTCDate(t.getUTCDate() - (dow === 6 ? 1 : 2));
+    const fri = t.toISOString().slice(0, 10);
+    return isOffDay(fri) ? nextBizDay(d) : fri;
+  }
+  return nextBizDay(d);
+}
+
 export function nextAction(p: PtnPartner, idvLive: boolean, now = new Date()): NextAction {
   const locked = !p.test && !idvLive;
   if (p.status === "stopped") return { kind: "stopped", text: "거래 중지된 업체예요." };
@@ -225,7 +248,7 @@ export function nextAction(p: PtnPartner, idvLive: boolean, now = new Date()): N
   const obj = Object.entries(p.stmt_months ?? {}).find(([, s]) => s.status === "objected");
   if (obj) return { kind: "objection", text: `${monthLabel(obj[0])} 정산서에 이의가 들어왔어요. 내용을 보고 연락해 주세요.`, month: obj[0] };
   const j = p.join;
-  if (!j) return { kind: "invite", text: locked ? "본인인증이 열리면 가입 링크를 보낼 수 있어요." : "가입 링크를 만들어 업체에 보내 주세요.", locked };
+  if (!j) return { kind: "invite", text: locked ? "가입 링크는 휴대폰 본인확인 서비스 연결이 끝나면 보낼 수 있어요. 그동안 기본 정보와 담당자 계정은 정리할 수 있어요." : "가입 링크를 만들어 업체에 보내 주세요.", locked };
   if (j.status === "pending") {
     if (new Date(j.expires_at).getTime() < now.getTime()) return { kind: "reinvite", text: "가입 링크 기한(14일)이 지났어요. 새로 만들어 보내 주세요.", locked };
     return { kind: "wait_sign", text: j.views ? `업체가 링크를 ${j.views}번 열었고, 아직 서명 전이에요.` : "업체가 아직 가입 링크를 열지 않았어요." };
@@ -235,7 +258,7 @@ export function nextAction(p: PtnPartner, idvLive: boolean, now = new Date()): N
   const lastJobs = (p.months ?? []).find((m) => m.month === last);
   if (lastJobs && lastJobs.count > 0 && !(p.stmt_months ?? {})[last]) return { kind: "statement", text: `${monthLabel(last)} 일감 ${lastJobs.count}건 정산서를 만들어 보내 주세요.`, month: last };
   // 확인된 정산서인데 지급(입금) 기록이 없고 지급일이 됐으면
-  const payDay = (m: string) => `${addMonth(m, 1)}-${p.settle?.mode === "referral" ? "25" : "20"}`;
+  const payDay = (m: string) => payDate(m, p.settle?.mode);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(now);
   const due = Object.entries(p.stmt_months ?? {}).filter(([m, s]) => (s.status === "confirmed" || s.deemed) && !s.paid && today >= payDay(m)).sort(([a], [b]) => a.localeCompare(b))[0];
   if (due) {
@@ -253,9 +276,10 @@ export function nextAction(p: PtnPartner, idvLive: boolean, now = new Date()): N
 export type PtnTodo = { id: string; tone: "urgent" | "normal" | "info"; title: string; detail: string; partnerId?: string; action: NextAction["kind"] | "job" | "found"; month?: string };
 
 /** 업체 쪽 할 일 전체 (관리 화면 '할 일'과 오늘 화면이 같이 씀). 시험 업체는 뺀다. */
-export function ptnTodos(list: PtnList, jobs: { id: string; status: string; org_name: string; org_is_test?: boolean; data?: { title?: string } }[], now = new Date()): PtnTodo[] {
+export function ptnTodos(list: PtnList, jobs: { id: string; status: string; org_name: string; org_is_test?: boolean; data?: { title?: string }; lead?: unknown }[], now = new Date()): PtnTodo[] {
   const out: PtnTodo[] = [];
-  for (const j of jobs.filter((x) => x.status === "requested" && !x.org_is_test))
+  // 상담으로 이어진 요청은 상담 쪽 할 일(새 문의)로 보이므로 여기서는 빼기
+  for (const j of jobs.filter((x) => x.status === "requested" && !x.org_is_test && !x.lead))
     out.push({ id: `job-${j.id}`, tone: "urgent", title: `${j.org_name} 견적 요청`, detail: j.data?.title ?? "", action: "job" });
   for (const p of list.data.filter((x) => !x.test)) {
     const a = nextAction(p, !!list.idv_live, now);
@@ -266,7 +290,7 @@ export function ptnTodos(list: PtnList, jobs: { id: string; status: string; org_
     out.push({ id: `p-${p.id}-${a.kind}`, tone: a.kind === "objection" || a.kind === "approve" || late ? "urgent" : "normal", title: p.name, detail: a.text, partnerId: p.id, action: a.kind, month: "month" in a ? a.month : undefined });
   }
   for (const f of list.found)
-    out.push({ id: `found-${f.co}`, tone: "info", title: `미분류: ${f.co}`, detail: `일정에 일감 ${f.jobs}건이 있는데 명부에 없어요. 종류를 골라 등록해 주세요.`, action: "found" });
+    out.push({ id: `found-${f.co}`, tone: "info", title: `등록 안 된 업체: ${f.co}`, detail: `일정에 일감 ${f.jobs}건이 있는데 업체 목록에 없어요. 종류를 골라 등록해 주세요.`, action: "found" });
   return out;
 }
 

@@ -75,33 +75,33 @@ export default function PushToggle() {
     setMsg(r ? `시험 알림을 ${r.sent}대에 보냈습니다.${r.failed ? ` (${r.failed}대 실패)` : ""}` : "보내지 못했습니다.");
   }
 
-  if (state === "loading") return null;
-  const box = "mt-4 rounded-xl border p-4 text-sm leading-6";
+  if (state === "loading") return <div aria-hidden className="h-[68px] animate-pulse rounded-2xl bg-white" />;
+  const box = "grid gap-1 rounded-2xl bg-white p-4 text-[14px] leading-6 text-[#4e5968]";
   if (state === "on")
     return (
-      <div className={`${box} border-emerald-300 bg-emerald-50`}>
-        <p className="font-semibold">이 휴대폰으로 새 상담·팀장 소식 알림을 받고 있어요.</p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <button type="button" onClick={test} className="min-h-10 rounded-lg border border-slate-300 bg-white px-3">시험 알림 보내기</button>
-          <button type="button" onClick={disable} className="min-h-10 rounded-lg border border-slate-300 bg-white px-3">이 휴대폰 알림 끄기</button>
+      <div className={box}>
+        <p className="flex items-center gap-2 text-[16px] font-bold text-[#191f28]"><span aria-hidden className="h-2 w-2 rounded-full bg-[#12a150]" />알림 켜짐</p><p>이 휴대폰으로 새 상담·팀장 소식 알림을 받고 있어요.</p>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <button type="button" onClick={test} className="h-11 rounded-xl bg-[#f2f4f6] text-[14px] font-semibold text-[#191f28]">시험 알림 보내기</button>
+          <button type="button" onClick={disable} className="h-11 rounded-xl bg-[#f2f4f6] text-[14px] font-semibold text-[#191f28]">알림 끄기</button>
         </div>
-        {msg && <p className="mt-2 text-slate-600">{msg}</p>}
+        {msg && <p className="mt-1 text-[13px] text-[#6b7684]">{msg}</p>}
       </div>
     );
   if (state === "off")
     return (
-      <div className={`${box} border-amber-300 bg-amber-50`}>
-        <p className="font-semibold">새 상담 신청이 오면 휴대폰으로 알려드릴까요?</p>
-        <p className="text-slate-600">팀장이 현장 소식을 올릴 때도 알려드립니다.{devices ? ` (지금 ${devices}대 등록됨)` : ""}</p>
-        <button type="button" onClick={enable} className="mt-2 min-h-12 w-full rounded-lg bg-[#23392f] font-semibold text-white">이 휴대폰으로 알림 받기</button>
-        {msg && <p className="mt-2 text-slate-600">{msg}</p>}
+      <div className={box}>
+        <p className="text-[16px] font-bold text-[#191f28]">새 상담이 오면 바로 알려드릴까요?</p>
+        <p>팀장이 현장 소식을 올릴 때도 알려드립니다.{devices ? ` (지금 ${devices}대 등록됨)` : ""}</p>
+        <button type="button" onClick={enable} className="mt-2 h-12 w-full rounded-xl bg-[#23392f] text-[15px] font-semibold text-white">이 휴대폰으로 알림 받기</button>
+        {msg && <p className="mt-1 text-[13px] text-[#6b7684]">{msg}</p>}
       </div>
     );
   if (state === "install")
     return (
-      <div className={`${box} border-amber-300 bg-amber-50`}>
-        <p className="font-semibold">아이폰에서 알림을 받으려면 홈 화면에 먼저 추가해 주세요.</p>
-        <ol className="mt-1 list-decimal pl-5 text-slate-700">
+      <div className={box}>
+        <p className="text-[16px] font-bold text-[#191f28]">아이폰에서 알림을 받으려면 홈 화면에 먼저 추가해 주세요.</p>
+        <ol className="mt-1 list-decimal pl-5">
           <li>사파리 아래쪽 <b>공유 버튼(□↑)</b>을 누릅니다.</li>
           <li><b>홈 화면에 추가</b>를 누르고, 이름은 그대로 &lsquo;다다 관리&rsquo;로 둡니다.</li>
           <li>홈 화면의 <b>다다 관리</b> 아이콘으로 열고 로그인합니다.</li>
@@ -111,12 +111,12 @@ export default function PushToggle() {
     );
   if (state === "denied")
     return (
-      <div className={`${box} border-slate-300 bg-slate-50`}>
-        <p className="font-semibold">이 휴대폰에서 알림이 차단돼 있어요.</p>
-        <p className="text-slate-600">아이폰: 설정 → 알림 → 다다 관리 → 알림 허용을 켜 주세요. 안드로이드: 크롬 → 사이트 설정 → 알림에서 허용해 주세요.</p>
+      <div className={box}>
+        <p className="text-[16px] font-bold text-[#191f28]">이 휴대폰에서 알림이 차단돼 있어요.</p>
+        <p>아이폰: 설정 → 알림 → 다다 관리 → 알림 허용을 켜 주세요. 안드로이드: 크롬 → 사이트 설정 → 알림에서 허용해 주세요.</p>
       </div>
     );
   if (state === "server-off")
-    return <p className="mt-4 rounded-lg bg-slate-100 p-3 text-xs text-slate-500">휴대폰 알림 준비 중입니다. (서버 알림 키가 아직 설정되지 않았습니다)</p>;
-  return <p className="mt-4 rounded-lg bg-slate-100 p-3 text-xs text-slate-500">이 브라우저는 알림을 지원하지 않아요. 휴대폰의 사파리(아이폰)나 크롬(안드로이드)으로 열어 주세요.</p>;
+    return <p className="rounded-2xl bg-white p-4 text-[14px] text-[#8b95a1]">휴대폰 알림 준비 중입니다. (서버 알림 키가 아직 설정되지 않았습니다)</p>;
+  return <p className="rounded-2xl bg-white p-4 text-[14px] text-[#8b95a1]">이 브라우저는 알림을 지원하지 않아요. 휴대폰의 사파리(아이폰)나 크롬(안드로이드)으로 열어 주세요.</p>;
 }

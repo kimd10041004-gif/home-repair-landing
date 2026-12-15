@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import DemoShell from "../DemoShell";
+import { DEFAULT_SITE_DATA } from "@/lib/siteData";
 
 export const metadata: Metadata = { title: "관리자 예시 화면", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ export default async function AdminDemoPage({ params }: { params: Promise<{ p?: 
   const { p } = await params;
   return (
     <Suspense fallback={null}>
-      <DemoShell path={p ?? []} />
+      <DemoShell path={p ?? []} siteData={(p ?? [])[0] === "site" ? DEFAULT_SITE_DATA : undefined} />
     </Suspense>
   );
 }

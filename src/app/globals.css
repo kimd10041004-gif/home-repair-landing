@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+/* 관리 화면의 '넓은 화면' 배치는 창 폭이 아니라 관리 화면 칸의 폭으로 정한다.
+   PC에서 옆 칸을 띄워 왼쪽이 좁아지면 왼쪽 화면도 저절로 한 줄 배치가 된다. */
+@custom-variant wide {
+  @container admin-main (width >= 64rem) {
+    @slot;
+  }
+}
+
 /*
  * 이 사이트는 밝고 화사한 톤을 유지하기 위해 다크모드를 사용하지 않는다.
  * 사용자의 OS가 다크모드여도 배경이 어두워지지 않도록 항상 라이트 팔레트를 고정한다.
@@ -85,3 +93,38 @@ body:has(.admin-page) .dada-mobile-contact,body:has(.admin-page) .dada-floating-
 /* 관리자·팀장 화면은 앱처럼: 손님용 사이트 머리글·바닥글 숨김 */
 body:has(.admin-page) .dada-header,body:has(.admin-page) footer{display:none!important}
 body:has(.admin-page) #main-content{padding-bottom:0}
+html:has(.admin-page){scrollbar-gutter:stable}
+
+/* 관리 화면 글꼴·숫자 */
+.admin-page{container:admin-main/inline-size;font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;letter-spacing:-0.01em;word-break:keep-all;-webkit-tap-highlight-color:transparent}
+.admin-page input,.admin-page button,.admin-page textarea,.admin-page select{font-family:inherit;letter-spacing:inherit}
+@keyframes ds-up{from{transform:translateY(100%)}to{transform:translateY(0)}}
+@keyframes ds-fade{from{opacity:0}to{opacity:1}}
+@keyframes ds-pop{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:scale(1)}}
+@keyframes ds-toast{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.ds-sheet{animation:ds-up .28s cubic-bezier(.2,.8,.2,1)}
+@media(min-width:768px){.ds-sheet{animation:ds-pop .2s ease-out}}
+.ds-fade{animation:ds-fade .2s ease-out}
+.ds-pop{animation:ds-pop .18s ease-out}
+.ds-toast{animation:ds-toast .22s ease-out}
+@media(prefers-reduced-motion:reduce){.ds-sheet,.ds-fade,.ds-pop,.ds-toast{animation:none}}
+.admin-page .tabular-nums,.admin-page time{font-variant-numeric:tabular-nums}
+
+/* 서류 보기(계약서 본문·견적서)를 인쇄하면 서류만 나오게 */
+@media print {
+  body.dada-printing-doc * { visibility: hidden; }
+  body.dada-printing-doc .dada-doc-overlay, body.dada-printing-doc .dada-doc-overlay * { visibility: visible; }
+  body.dada-printing-doc .dada-doc-overlay { position: absolute; inset: 0; height: auto; }
+  @page { size: A4; margin: 14mm; }
+}
+
+/* PC 두 화면 나란히: 오른쪽 칸만큼 왼쪽 화면이 비켜 선다(아래 고정 막대도) */
+@media (min-width: 1024px) {
+  body.admin-split .admin-page { padding-right: var(--side-w, 50vw); }
+  body.admin-split .admin-page .fixed.inset-x-0 { right: var(--side-w, 50vw); }
+  /* 두 칸일 때 왼쪽 위 메뉴는 아이콘만(이름은 마우스를 올리면) */
+  body.admin-split .admin-page .nav-lbl, body.admin-split .admin-page .nav-who, body.admin-split .admin-page .nav-kbd { display: none; }
+}
+
+/* 옆 칸 안에 띄운 관리 화면: 예시 화면 띠·보는 사람 막대 숨김 */
+html.admin-embed .demo-chrome{display:none!important}

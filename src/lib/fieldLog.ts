@@ -38,8 +38,12 @@ export type FieldMeta = {
   completedAt: string; // YYYY-MM-DD
   plan?: FieldPlanItem[]; // 날짜별 작업 계획
   crewName?: string; // 담당 팀장
+  addr?: string; // 현장 주소(관리자·팀장 화면에만. 고객님 화면에는 안 나간다)
   checklist?: FieldCheckItem[]; // 공정 체크리스트
   contractNo?: string; // 계약서 앱에서 불러온 경우 계약 번호(중복 생성 방지)
+  company?: string; // 어느 회사 현장인지(없으면 다다철거)
+  branch?: string; // 어느 지점(없으면 본점)
+  team?: string; // 맡은 팀(org_teams.id). 팀장은 자기 팀 현장만 본다
   crewKey: string;
   createdAt: string;
   updatedAt: string;
@@ -119,8 +123,11 @@ export function sanitizeMeta(input: unknown, prev: FieldMeta): FieldMeta {
           .sort((a, b) => a.date.localeCompare(b.date))
       : (prev.plan ?? []),
     crewName: typeof r.crewName === "string" ? s(r.crewName, 20).trim() : (prev.crewName ?? ""),
+    addr: typeof r.addr === "string" ? s(r.addr, 100).trim() : prev.addr,
     checklist: Array.isArray(r.checklist) ? sanitizeChecklist(r.checklist, prev.checklist ?? []) : (prev.checklist ?? defaultChecklist()),
     contractNo: prev.contractNo,
+    // 맡은 팀: 바꿀 수 있는지는 API(siteAccess)가 먼저 확인한다. 여기서는 값 모양만. 빈 값이면 팀 없음.
+    team: r.team === "" ? undefined : typeof r.team === "string" && /^[a-z0-9][a-z0-9-]{1,39}$/.test(r.team) ? r.team : prev.team,
     crewKey: r.regenerateCrewKey === true ? newCrewKey() : prev.crewKey,
     updatedAt: new Date().toISOString(),
   };
@@ -221,6 +228,17 @@ async function loadMeta(id: string, items: BlobItem[]): Promise<FieldMeta | null
   return meta ? { ...meta, checklist: meta.checklist ?? defaultChecklist(), crewName: meta.crewName ?? "" } : null;
 }
 
+/** 현장 정보만(기록·사진 없이). 업체 화면 진행 보기처럼 날짜·상태만 필요할 때 */
+export async function getFieldMeta(id: string): Promise<FieldMeta | null> {
+  if (!isValidFieldLogId(id)) return null;
+  try {
+    return await loadMeta(id, await listAll(`${ROOT}${id}/`));
+  } catch (error) {
+    console.error("[fieldLog] meta failed", error);
+    return null;
+  }
+}
+
 export async function getFieldLog(id: string): Promise<FieldLog | null> {
   if (!isValidFieldLogId(id)) return null;
   try {
@@ -311,7 +329,10 @@ export async function listFieldLogs(): Promise<FieldLogSummary[]> {
 
 /** 고객 화면에 넘기기 전 팀장 열쇠를 뺀다. */
 export function publicLog(log: FieldLog): FieldLog {
-  return { ...log, crewKey: "" };
+  // 고객님·팀장 링크 화면용: 팀장 열쇠와 현장 주소는 빼고 보낸다(주소는 팀장 화면에만 따로 넘긴다)
+  const { addr: _a, ...rest } = log;
+  void _a;
+  return { ...rest, crewKey: "" };
 }
 
 // ── 화면용 도우미 ─────────────────────────────────────────────────────────

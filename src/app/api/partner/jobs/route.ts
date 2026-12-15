@@ -1,6 +1,9 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { PARTNER_COOKIE, partnerRpc } from "@/lib/partnerApi";
 import { calcQuote, type QuoteInput } from "@/lib/pricing";
+import { normalizePhone } from "@/lib/leads";
+import { leadFromJob, notifyNewJob } from "@/lib/partnerPortal";
+import type { PartnerJob, PartnerMe } from "@/lib/partnerShared";
 
 const STORE_TYPES = ["store", "food", "office"] as const;
 const HOME_TYPES = ["apartment", "oneroom", "officetel"] as const;
@@ -40,6 +43,10 @@ export async function POST(req: NextRequest) {
     if (r.ready) est = { gross: r.gross, discount: r.discount, supply: r.supply, vat: r.vat, total: r.total };
   }
 
+  // 연락받을 번호(선택): 다다 담당자가 전화할 업체 쪽 번호. 상담에만 적고 업체 현장 자료(DB)에는 넣지 않는다
+  const rawPhone = str(b.phone, 20);
+  const phone = rawPhone ? normalizePhone(rawPhone) : "";
+  if (phone === null) return NextResponse.json({ error: "BAD_PHONE" }, { status: 400 });
   const job = {
     id: str(b.id, 40) || undefined,
     title: str(b.title, 60),
@@ -55,5 +62,22 @@ export async function POST(req: NextRequest) {
   };
   const r = await partnerRpc("partner_job_save", { p_token: tok, p_job: job });
   if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.error === "BAD_SESSION" ? 401 : 400 });
-  return NextResponse.json({ ok: true, id: r.data }, { status: 201 });
+  // 새 요청은 관리 화면 '상담'으로 바로 들어가게(담당자를 정하면 업체 화면에 이름이 보인다). 시험 업체는 넣지 않는다.
+  // 상담을 못 넣어도 요청은 저장됐으니 업체에는 성공으로 답하고, 관리 화면 업체 '현장'에서 '상담으로 받기'로 넣을 수 있다.
+  let lead = false;
+  if (!job.id) {
+    try {
+      const h = await partnerRpc("partner_home", { p_token: tok });
+      const me = h.me as PartnerMe | undefined;
+      const saved = (Array.isArray(h.jobs) ? (h.jobs as PartnerJob[]) : []).find((x) => x.id === r.data);
+      if (me && saved && !me.is_test) {
+        const l = await leadFromJob(saved, { id: me.org_id, name: me.org_name }, phone ? { name: me.name, phone } : undefined);
+        lead = true;
+        after(() => notifyNewJob(l, me.org_name));
+      }
+    } catch (e) {
+      console.error("[api/partner/jobs] lead failed", e);
+    }
+  }
+  return NextResponse.json({ ok: true, id: r.data, lead }, { status: 201 });
 }

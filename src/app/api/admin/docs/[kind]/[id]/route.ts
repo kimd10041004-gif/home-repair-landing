@@ -68,3 +68,17 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
   }
   return NextResponse.json(r);
 }
+
+// 견적서 지우기(견적서 도구 견적 목록의 '삭제'). 지운 견적서는 DB 보관함(doc_trash)에 통째로 남는다(docs_v7)
+export async function DELETE(req: NextRequest, { params }: Ctx) {
+  const a = await needActor(req);
+  if (a instanceof NextResponse) return a;
+  const { kind, id } = await params;
+  if (kind !== "q" || badKind(kind, id)) return notFound();
+  const r = await orgRpc("oa_doc_quote_delete", { p_actor: actorArg(a), p_id: id });
+  if (r.error) {
+    const [text, status] = SAVE_ERR[String(r.error)] ?? ["지우지 못했어요. 잠시 뒤 다시 눌러 주세요.", 503];
+    return NextResponse.json({ error: text, code: r.error }, { status });
+  }
+  return NextResponse.json({ ok: true });
+}

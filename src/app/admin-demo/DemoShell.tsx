@@ -47,7 +47,7 @@ const demoRoster: { name: string; role: string; linked: { id: string; name: stri
   { name: "박기사", role: "leader", linked: null },
   { name: "김반장", role: "", linked: null },
 ];
-type Db = { doclinks: Record<string, { partnerId: string; quoteId?: string; by: string; at: string }>; qrules: Record<string, { rule: PartnerQuoteRule; updatedAt: string; updatedBy: string }>; leads: Lead[]; sites: FieldLog[]; ptn: PtnList; log: Record<string, { at: string; ev: string }[]>; org: OrgData; sales: SalesTarget[]; contracts: DemoContract[]; quotes: { id: string; updated: number; data: QuoteData }[] };
+type Db = { doclinks: Record<string, { partnerId: string; quoteId?: string; by: string; at: string }>; qrules: Record<string, { rule: PartnerQuoteRule; updatedAt: string; updatedBy: string }>; leads: Lead[]; sites: FieldLog[]; ptn: PtnList; log: Record<string, { at: string; ev: string }[]>; org: OrgData; sales: SalesTarget[]; contracts: DemoContract[]; quotes: { id: string; updated: number; data: QuoteData }[]; biz: Record<string, string> };
 let db: Db | null = null;
 
 // 보는 사람 바꾸기(?as=): 역할마다 아래 탭·더보기·오늘 화면이 어떻게 달라지는지 보여 준다
@@ -427,6 +427,8 @@ function docs(parts: string[], method: string, b: Record<string, unknown>): Resp
   if (parts[1] === "q" && parts[2] && !parts[3] && method === "PUT") {
     if (!qe && !qo) return json({ error: "고칠 권한이 없어요." }, 403);
     const inp = { ...((b.quote ?? {}) as QuoteBody) };
+    // 견적 번호는 직접 고칠 수 있음(docs_v7: 견적서 도구처럼). 이상한 글자면 무시
+    const typedNo = typeof inp.no === "string" && /^[0-9A-Za-z가-힣_.() -]{1,30}$/.test(inp.no.trim()) ? inp.no.trim() : "";
     delete inp.approval; delete (inp as Record<string, unknown>).id; delete inp.no;
     if (!pii) { delete inp.phone; delete inp.custEmail; delete inp.custRegno; }
     const isNew = parts[2] === "new";
@@ -435,7 +437,7 @@ function docs(parts: string[], method: string, b: Record<string, unknown>): Resp
     const id = old?.id ?? `QDemoN${Date.now().toString(36)}`;
     const oq = old?.data.quote ?? {};
     const { approval: oa, ...oqRest } = oq;
-    const no = oq.no || old?.data.no || `DD-${ymdNow.slice(2).replace(/-/g, "")}-${String(d.quotes.length + 1).padStart(2, "0")}`;
+    const no = typedNo || oq.no || old?.data.no || `DD-${ymdNow.slice(2).replace(/-/g, "")}-${String(d.quotes.length + 1).padStart(2, "0")}`;
     const nq: QuoteBody = { ...oqRest, ...inp, no, date: inp.date || oq.date || ymdNow };
     const kept = Boolean(oa) && same(oqRest, nq);
     if (kept) nq.approval = oa;
@@ -450,6 +452,24 @@ function docs(parts: string[], method: string, b: Record<string, unknown>): Resp
     if (!q?.data.quote) return json({ error: "찾을 수 없어요." }, 404);
     if (b.on) q.data.quote.approval = { at: Date.now() }; else delete q.data.quote.approval;
     q.updated = Date.now();
+    return json({ ok: true });
+  }
+  // 견적서 지우기(실제 DB oa_doc_quote_delete: 보관함에 남기고 지움)
+  if (parts[1] === "q" && parts[2] && !parts[3] && method === "DELETE") {
+    if (!qe && !qo) return json({ error: "고칠 권한이 없어요." }, 403);
+    const i = d.quotes.findIndex((x) => x.id === parts[2] && (qe || x.data.by === ac.id));
+    if (i < 0) return json({ error: "찾을 수 없어요." }, 404);
+    d.quotes.splice(i, 1);
+    return json({ ok: true });
+  }
+  // 공급자 정보(실제 DB oa_doc_biz·oa_doc_biz_save: 읽기는 견적 쓰는 사람, 고치기는 대표만)
+  if (parts[1] === "biz" && method === "GET") {
+    if (!qe && !qo) return json({ error: "권한이 없어요." }, 403);
+    return json({ ok: true, biz: d.biz, canEdit: ac.root });
+  }
+  if (parts[1] === "biz" && method === "PUT") {
+    if (!ac.root) return json({ error: "공급자 정보는 대표만 고칠 수 있어요." }, 403);
+    for (const k of ["name", "rep", "bizno", "phone", "addr", "kakao", "stamp"]) if (typeof b[k] === "string") (d.biz as Record<string, string>)[k] = b[k] as string;
     return json({ ok: true });
   }
   // 추가 공사(실제: oa_doc_co_save·oa_doc_co_void, 계약서 앱 op_co_save와 같은 계산)
@@ -586,7 +606,7 @@ function docs(parts: string[], method: string, b: Record<string, unknown>): Resp
   if (parts[1] === "q" && parts[3] === "paper") {
     const q = d.quotes.find((x) => x.id === parts[2]);
     if (!q?.data.quote || !seeQ(q)) return json({ error: "견적서를 찾을 수 없어요." }, 404);
-    return json({ ok: true, quote: q.data.quote, biz: { name: "다다철거", rep: "예시대표", bizno: "000-00-00000", phone: "010-0000-0000", addr: "예시시 예시로 1", kakao: "예시카톡" } });
+    return json({ ok: true, quote: q.data.quote, biz: d.biz });
   }
   if (parts[1] === "c" && parts[3] === "body") {
     if (!w || w.role === "leader") return json({ error: "계약서 본문은 사장님·실장만 볼 수 있어요." }, 403);
@@ -757,7 +777,7 @@ function partners(parts: string[], method: string, b: Record<string, unknown>, u
 function install() {
   if (db || typeof window === "undefined") return;
   // 예시 업체 견적 기준: 일감 주는 업체(평당 단가 낮춤, 진입비 없음), 고객사(할인 10%)
-  db = { doclinks: { CDemo0003: { partnerId: "pDemoJob01", by: "사장님", at: new Date(Date.now() - 86400000 * 12).toISOString() } }, qrules: {
+  db = { biz: { name: "다다철거", rep: "예시대표", bizno: "000-00-00000", phone: "010-0000-0000", addr: "예시시 예시로 1", kakao: "예시카톡", stamp: "" }, doclinks: { CDemo0003: { partnerId: "pDemoJob01", by: "사장님", at: new Date(Date.now() - 86400000 * 12).toISOString() } }, qrules: {
     pDemoJob01: { rule: { prices: { aptFull: 65000, waste25: 580000 }, entry: "waive", note: "협력 업체 단가 적용" }, updatedAt: new Date(Date.now() - 86400000 * 3).toISOString(), updatedBy: "사장님" },
     pDemoCli01: { rule: { discountPct: 10, roundDown: true, note: "고객사 할인 10% 적용" }, updatedAt: new Date(Date.now() - 86400000 * 9).toISOString(), updatedBy: "김예시" },
   }, leads: demoLeads(), sites: demoSites(), ptn: demoPartners(), log: {}, org: demoOrg(), sales: demoSales(), contracts: demoContracts(), quotes: demoQuotes() };

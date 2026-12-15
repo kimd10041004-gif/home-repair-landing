@@ -377,3 +377,44 @@ export function bizFromSettings(st: Record<string, unknown> | null | undefined):
   for (const k in MAP) { const v = st[MAP[k]]; if (v != null && v !== "") b[k] = String(v); }
   return b;
 }
+
+const FONT_CSS = "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@700;900&display=swap";
+/** 견적서 도구와 같은 글꼴을 화면에 불러 둔다(그림 그리기 전에) */
+export function ensureQuoteFonts() {
+  if (typeof document === "undefined" || document.querySelector(`link[href="${FONT_CSS}"]`)) return;
+  const l = document.createElement("link"); l.rel = "stylesheet"; l.href = FONT_CSS; document.head.appendChild(l);
+}
+const TYPE_LABEL: Record<string, string> = { apt: "아파트", oneroom: "원룸", officetel: "오피스텔", store: "상가" };
+/** 그림 파일 이름(견적서 도구 fileName과 같음): 견적서_아파트_김민수_20261215.png */
+export function quoteFileName(q: { siteType?: string; customer?: string; date?: string }): string {
+  const who = String(q.customer ?? "").trim().replace(/[\\/:*?"<>|\s]+/g, "") || "고객";
+  const t = new Date();
+  const today = `${t.getFullYear()}${String(t.getMonth() + 1).padStart(2, "0")}${String(t.getDate()).padStart(2, "0")}`;
+  const d = (q.date || "").replace(/-/g, "") || today;
+  return `견적서_${TYPE_LABEL[q.siteType ?? ""] ?? "아파트"}_${who}_${d}.png`;
+}
+/** 그림 저장(내려받기) */
+export function saveQuoteImage(blob: Blob, file: string) {
+  const url = URL.createObjectURL(blob), a = document.createElement("a");
+  a.href = url; a.download = file; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+/** 카톡으로 보내기(휴대폰 공유 창). 안 되면 저장하고 false */
+export async function shareQuoteImage(blob: Blob, file: string, bizName?: string): Promise<"shared" | "cancel" | "saved"> {
+  const f = new File([blob], file, { type: "image/png" });
+  const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
+  if (nav.share && nav.canShare?.({ files: [f] })) {
+    try { await nav.share({ files: [f], title: "견적서", text: `${(bizName || "").trim() || "다다철거"} 견적서입니다.` }); return "shared"; }
+    catch (e) { if (e instanceof Error && e.name === "AbortError") return "cancel"; }
+  }
+  saveQuoteImage(blob, file);
+  return "saved";
+}
+/** 그림 복사(PC 카톡 대화창에 붙여넣기) */
+export async function copyQuoteImage(blob: Blob): Promise<boolean> {
+  try {
+    if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") return false;
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+    return true;
+  } catch { return false; }
+}

@@ -15,7 +15,7 @@ export type ContractSum = {
 
 export type QuoteSum = {
   id: string; no?: string; title?: string; customer?: string; site?: string; siteType?: string;
-  total?: number; vatLabel?: string; date?: string; updated?: number; approved?: boolean; sample?: boolean;
+  total?: number; vatLabel?: string; date?: string; updated?: number; approved?: boolean; sample?: boolean; contractAt?: number;
 };
 
 export type DocList = { ok: boolean; role?: "owner" | "manager" | "leader" | null; canContract: boolean; canQuote: boolean; quoteOwn?: boolean; contracts: ContractSum[]; quotes: QuoteSum[] };
@@ -63,7 +63,8 @@ export type ContractDetail = {
   canMakeSite?: boolean;
 };
 
-export type QuoteItem = { id?: string; key?: string; name?: string; spec?: string; qty?: string; unit?: string; price?: string; areaLink?: boolean };
+export type QuoteItem = { id?: string; key?: string; name?: string; spec?: string; qty?: string; unit?: string; price?: string; areaLink?: boolean;
+  /** 고객 글 자동 채우기가 붙인 '확인할 것'(견적서 도구와 같음). 항목을 고치면 지워진다 */ check?: string; zone?: string };
 export type QuoteData = {
   /** 쓴 직원(새 화면에서 만든 견적서). '맡은 것만' 견적 권한이 자기 견적서를 찾을 때 */
   by?: string;
@@ -73,7 +74,8 @@ export type QuoteData = {
     site?: string; siteType?: string; area?: string; floor?: string; elevator?: string; parking?: string; workTime?: string; schedule?: string;
     items?: QuoteItem[]; stages?: { id?: string; name?: string; pct?: string; when?: string }[];
     vat?: string; discount?: string; roundDown?: boolean; validDays?: string; include?: string; exclude?: string; remarks?: string;
-    proof?: string; proofWhen?: string; account?: string; tpl?: string; sample?: boolean; titleAuto?: boolean; approval?: { at?: number };
+    proof?: string; proofWhen?: string; account?: string; tpl?: string; sample?: boolean; titleAuto?: boolean; approval?: { at?: number; sig?: unknown };
+    /** 이 견적으로 계약서를 만든 때(견적서 도구 목록의 '계약서 만듦') */ contractAt?: number;
     /** 업체별 견적 기준을 적용한 견적서(새 관리 화면). 계약서 앱 견적서 도구는 이 칸을 쓰지 않고 그대로 둔다 */
     partner?: QuotePartner;
   };
@@ -405,3 +407,59 @@ export function payTag(ps: PayState): { text: string; tone: "done" | "due" | "ov
 }
 /** 오늘 날짜(한국 시간) YYYY-MM-DD */
 export const ymdKst = (ms: number) => new Date(ms + 9 * 3600000).toISOString().slice(0, 10);
+
+/** 금액 한글(견적서 도구 hangul과 같음): 1230000 → "일백이십삼만" (견적서에 "일금 …원정") */
+export function wonHangul(n: number): string {
+  n = Math.floor(Math.max(0, n));
+  if (n === 0) return "영";
+  const d = ["", "일", "이", "삼", "사", "오", "육", "칠", "팔", "구"], small = ["", "십", "백", "천"], big = ["", "만", "억", "조"];
+  let s = "", i = 0;
+  while (n > 0) {
+    let chunk = n % 10000, c = "", k = 0;
+    if (chunk) { while (chunk > 0) { const dig = chunk % 10; if (dig) c = d[dig] + small[k] + c; chunk = Math.floor(chunk / 10); k++; } s = c + big[i] + s; }
+    n = Math.floor(n / 10000); i++;
+  }
+  return s;
+}
+/** 단계별 금액(견적서 도구 stageAmounts와 같음): 비율 합이 100이면 천 원 아래 버리고 끝 단계가 나머지 */
+export function stageAmounts(stages: { pct?: string }[], total: number): { amounts: number[]; sumPct: number } {
+  const pcts = stages.map((s) => toQty(s.pct));
+  const sumPct = Math.round(pcts.reduce((a, b) => a + b, 0) * 100) / 100;
+  if (sumPct === 100 && stages.length) {
+    const out = pcts.map((p) => Math.floor((total * p) / 100 / 1000) * 1000);
+    out[out.length - 1] = total - out.slice(0, -1).reduce((a, b) => a + b, 0);
+    return { amounts: out, sumPct };
+  }
+  return { amounts: pcts.map((p) => Math.round((total * p) / 100)), sumPct };
+}
+/** 견적 유효기간 끝나는 날(견적서 도구 validity와 같음): "2026. 12. 29.까지 (14일)" */
+export function quoteValidity(date?: string, validDays?: string): string {
+  const n = toInt(validDays), m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date ?? "");
+  if (!n || !m) return "";
+  const dt = new Date(+m[1], +m[2] - 1, +m[3] + n);
+  return `${dt.getFullYear()}. ${dt.getMonth() + 1}. ${dt.getDate()}.까지 (${n}일)`;
+}
+/** 현장 유형별 면적 칸 이름(catalog.js areaLabel) */
+export const AREA_LABEL: Record<string, string> = { apt: "면적 (공급 평형)", oneroom: "면적 (전용 평)", officetel: "면적 (전용 평)", store: "면적 (전용 평)" };
+/** 견적서 도구 선택지(승강기·작업 시간·주차·업종·지급 시점). 빈 값 = 표시 안 함 */
+export const QUOTE_ELEVATOR = ["있음", "없음 (계단 반출)", "사다리차 필요"];
+export const QUOTE_WORKTIME = ["평일 주간", "야간", "주말", "야간·주말", "협의"];
+export const QUOTE_PARKING = ["가능", "불가 (원거리 대기)", "협의"];
+export const QUOTE_BIZKIND = ["음식점", "카페", "주점", "사무실", "학원", "병원·의원", "미용실", "매장(판매점)", "헬스·필라테스", "PC방"];
+export const QUOTE_WHEN = ["계약 시", "착공 당일", "작업 중간", "작업 완료 후", "작업 완료 확인 후 3일 이내"];
+/** 견적서 도구 결제 일정 빠른 선택(30·70, 50·50, 10·40·50, 일시불) */
+export function stagePreset(sp: string): { name: string; pct: string; when: string }[] {
+  const p = sp.split(",");
+  const names = p.length === 1 ? ["완료 후 일시불"] : p.length === 2 ? ["계약금", "잔금"] : ["계약금", "중도금", "잔금"];
+  const whens = p.length === 1 ? ["작업 완료 후"] : p.length === 2 ? ["계약 시", "작업 완료 후"] : ["계약 시", "작업 중간", "작업 완료 후"];
+  return p.map((v, i) => ({ name: names[i], pct: v, when: whens[i] }));
+}
+/** 증빙 경고(견적서 도구 updateProofUI와 같은 문구 뜻) */
+export function proofAlert(q: QuoteBody): string {
+  if (q.proof !== "tax") return "";
+  if (q.customerType !== "biz") return "손님이 개인이면 세금계산서 대신 현금영수증을 주로 발행해요. 사업자 손님이면 손님 구분에서 ‘사업자’를 고르고 사업자등록번호를 넣어 주세요.";
+  if (!String(q.custRegno ?? "").trim()) return "세금계산서를 발행하려면 손님 사업자등록번호가 필요해요.";
+  if (!String(q.custEmail ?? "").trim()) return "전자세금계산서를 받을 손님 이메일이 비어 있어요.";
+  if (q.vat === "none") return "세금계산서를 발행하면서 ‘부가세 미적용’으로 되어 있어요. 일반과세자라면 부가세 방식을 다시 확인해 주세요.";
+  return "";
+}

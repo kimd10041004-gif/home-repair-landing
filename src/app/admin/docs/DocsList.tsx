@@ -4,7 +4,7 @@
 // 견적서·계약서 쓰기·고치기는 새 화면에서, 서명 요청·변경 계약·완료 확인·손님용 견적서(PDF)는 계약서 앱에서.
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { CLIENT_KIND, contractStage, dayShort, msText, payOfSum, payTag, reqText, VAT_LABEL, won, ymdKst, type ContractStage, type ContractSum, type DocList, type DocMeta, type QuoteSum } from "@/lib/docsShared";
+import { CLIENT_KIND, contractStage, dayShort, msText, payOfSum, payTag, reqText, SITE_TYPE, VAT_LABEL, won, ymdKst, type ContractStage, type ContractSum, type DocList, type DocMeta, type QuoteSum } from "@/lib/docsShared";
 import { withAs } from "./form";
 import { Empty, FilterChips, Group, Icon, ListLayout, Notice, Page, PageHead, Row, SearchBox, Segmented, Skeleton, smallBtn, type ChipTone } from "../ds";
 
@@ -127,10 +127,10 @@ function QuoteRow({ x }: { x: QuoteSum }) {
     <Row href={`/admin/docs/q/${x.id}`}
       chip={x.approved ? { text: "대표 승인", tone: "success" } : { text: "승인 전", tone: "neutral" }}
       title={x.title || x.site || "제목 없는 견적서"}
-      sub={[x.customer, x.siteType].filter(Boolean).join(" · ") || undefined}
+      sub={[x.customer, x.siteType ? SITE_TYPE[x.siteType] ?? x.siteType : ""].filter(Boolean).join(" · ") || undefined}
       right={typeof x.total === "number" ? won(x.total) : undefined}
       rightSub={x.vatLabel}
-      meta={[x.date ? `견적일 ${dayShort(x.date)}` : "", x.no ? `No. ${x.no}` : "", x.sample ? "예시 견적" : ""].filter(Boolean).join(" · ") || undefined}
+      meta={[x.date ? `견적일 ${dayShort(x.date)}` : "", x.no ? `No. ${x.no}` : "", x.contractAt ? "계약서 만듦" : "", x.sample ? "예시 견적" : ""].filter(Boolean).join(" · ") || undefined}
     />
   );
 }

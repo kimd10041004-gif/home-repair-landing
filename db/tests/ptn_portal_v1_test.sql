@@ -14,7 +14,7 @@ do $$ declare r jsonb; pid text; it jsonb; begin
     ('cV5other1', 'signed', '{"no":"DD-V5-02","work":{"start":"2026-12-23"}}', now()),
     ('cV5void01', 'void', '{"no":"DD-V5-03"}', now()) on conflict do nothing;
   insert into public.ptn_doc_jobs(contract_id, partner_id) values ('cV5other1', 'pV50002') on conflict do nothing;
-  r := public.oa_person_save(pg_temp.k(), null, jsonb_build_object('name', '최담당5', 'login', 'choi5', 'company', 'dada', 'branch', 'dada-main', 'role', 'r-inbound'));
+  r := public.oa_person_save(pg_temp.k(), null, jsonb_build_object('name', '최담당5', 'login', 'choi5', 'phone', '010-1234-5678', 'company', 'dada', 'branch', 'dada-main', 'role', 'r-inbound'));
   pid := r ->> 'id';
   assert (public.oa_setup_set(pg_temp.k(), r ->> 'setup', 'test-pass-1234') ->> 'ok') = 'true', 'pw';
 
@@ -32,9 +32,10 @@ do $$ declare r jsonb; pid text; it jsonb; begin
   it := r -> 'items';
   assert it ? 'jV5000001a' and it ? 'jV5000002b' and not (it ? 'jV5000003c') and not (it ? 'jNoSuch000'), 'own jobs only ' || it::text;
   raise notice 'PASS 2 자기 업체 현장만(남의 업체·없는 현장은 답 없음)';
-  assert it -> 'jV5000001a' -> 'person' = jsonb_build_object('name', '최담당5', 'root', false), 'person ' || it::text;
-  assert it -> 'jV5000002b' -> 'person' ->> 'name' = '대표', 'root ' || it::text;
-  raise notice 'PASS 3 직원은 이름만(사장님은 대표)';
+  assert it -> 'jV5000001a' -> 'person' = jsonb_build_object('name', '최담당5', 'root', false, 'phone', '01012345678'), 'person ' || it::text;
+  assert it -> 'jV5000002b' -> 'person' ->> 'name' = '대표' and not (it -> 'jV5000002b' -> 'person' ? 'phone'), 'root ' || it::text;
+  assert position('choi5' in r::text) = 0, 'no login';
+  raise notice 'PASS 3 직원은 이름·휴대폰만(아이디 없음, 번호 없는 사장님은 대표·번호 없음)';
   assert it -> 'jV5000001a' -> 'contract' = '{"no":"DD-V5-01","status":"signed","signedAt":1765843200000,"start":"2026-12-22","end":"2026-12-24","done":false}'::jsonb, 'contract ' || it::text;
   assert position('010-0000-0000' in r::text) = 0 and position('990000' in r::text) = 0, 'no pii/amount';
   raise notice 'PASS 4 계약서는 번호·상태·날짜만(손님 전화·금액 없음)';

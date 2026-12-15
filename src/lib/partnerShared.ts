@@ -78,8 +78,8 @@ export const CONTRACT_STATE_TEXT: Record<PartnerContractState, string> = { draft
 
 export type PartnerProgress = {
   stage: PartnerStage;
-  /** 다다 담당자(이름만). root면 대표가 직접 */
-  person?: { name: string; root?: boolean };
+  /** 다다 담당자 이름·휴대폰(사장님 결정 12/15: 업체가 담당자에게 바로 걸 수 있게, 숫자만). root면 대표가 직접 */
+  person?: { name: string; root?: boolean; phone?: string };
   /** 다음 일정: 무엇·언제(화면 글자) */
   next?: { what: string; when: string };
   /** 보낸 견적(견적 보냄 단계부터) */
@@ -115,6 +115,14 @@ export type PartnerMe = {
   /** 가입 서명(약관·정산 조건) 끝남 */
   joined?: boolean;
 };
+
+/** 01012345678 → 010-1234-5678 */
+export function phoneText(d: string): string {
+  const x = d.replace(/[^0-9]/g, "");
+  if (/^02\d{7,8}$/.test(x)) return `02-${x.slice(2, x.length - 4)}-${x.slice(-4)}`;
+  if (/^0\d{9,10}$/.test(x)) return `${x.slice(0, 3)}-${x.slice(3, x.length - 4)}-${x.slice(-4)}`;
+  return d;
+}
 
 /** 업체 화면 아래 연락처: 다다 대표 번호(직원 개인 번호는 보이지 않음) */
 export type PartnerContact = { name: string; phone: string };

@@ -4,8 +4,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { calcQuote, manwon, type QuoteInput } from "@/lib/pricing";
 import {
-  CONTRACT_STATE_TEXT, PARTNER_STAGE_TEXT, PARTNER_STEPS, TYPE_TEXT, canCancelJob, errorText, stageOfJob, stageTab, stepsDone,
-  type PartnerHome, type PartnerJob, type PartnerStage,
+  CONTRACT_STATE_TEXT, PARTNER_STAGE_TEXT, PARTNER_STEPS, TYPE_TEXT, canCancelJob, errorText, phoneText, stageOfJob, stageTab, stepsDone,
+  type PartnerContact, type PartnerHome, type PartnerJob, type PartnerStage,
 } from "@/lib/partnerShared";
 
 const TABS: { key: "open" | "work" | "done"; label: string }[] = [
@@ -45,15 +45,21 @@ function Steps({ stage }: { stage: PartnerStage }) {
   );
 }
 
-/** 누가 맡았는지: 담당자 이름(전화는 대표 번호로) */
-function Who({ j, stage }: { j: PartnerJob; stage: PartnerStage }) {
+/** 누가 맡았는지: 담당자 이름과 휴대폰(번호가 없으면 대표 번호) */
+function Who({ j, stage, contact }: { j: PartnerJob; stage: PartnerStage; contact?: PartnerContact }) {
   const p = j.progress?.person;
   if (stage === "canceled" || stage === "done") return p ? <p className="pj-who-line">다다 담당 <b>{p.root ? "대표" : p.name}</b></p> : null;
   if (p) {
+    const tel = p.phone || contact?.phone || "";
     return (
       <div className="pj-who">
         <span className="pj-av" aria-hidden>{p.root ? "대" : p.name.slice(0, 1)}</span>
-        <span><small>다다 담당</small><b>{p.root ? "대표가 직접 맡고 있어요" : `${p.name} 님이 맡고 있어요`}</b></span>
+        <span>
+          <small>다다 담당</small>
+          <b>{p.root ? "대표가 직접 맡고 있어요" : `${p.name} 님이 맡고 있어요`}</b>
+          {tel && <small>{p.phone ? phoneText(p.phone) : `대표 번호 ${contact?.phone ?? ""}`}</small>}
+        </span>
+        {tel && <a className="pj-btn pj-call" href={`tel:${tel.replace(/[^0-9]/g, "")}`} aria-label={`${p.root ? "대표" : p.name}에게 전화`}>전화</a>}
       </div>
     );
   }
@@ -68,7 +74,7 @@ function Who({ j, stage }: { j: PartnerJob; stage: PartnerStage }) {
   return null;
 }
 
-function JobCard({ j, onCancel, busy }: { j: PartnerJob; onCancel?: (id: string) => void; busy: boolean }) {
+function JobCard({ j, onCancel, busy, contact }: { j: PartnerJob; onCancel?: (id: string) => void; busy: boolean; contact?: PartnerContact }) {
   const d = j.data;
   const pg = j.progress;
   const stage = stageOfJob(j);
@@ -87,7 +93,7 @@ function JobCard({ j, onCancel, busy }: { j: PartnerJob; onCancel?: (id: string)
       </div>
       <p className="pj-sub">{d.addr}{kind ? ` · ${kind}` : ""}</p>
       <Steps stage={stage} />
-      <Who j={j} stage={stage} />
+      <Who j={j} stage={stage} contact={contact} />
       <dl className="pj-dl">
         {pg?.next && <div className="pj-next"><dt>다음 일정</dt><dd><b>{pg.next.what} {pg.next.when}</b></dd></div>}
         {quote?.total != null && <div><dt>다다 견적</dt><dd>{won(quote.total)}{"no" in quote && quote.no ? <small> · {quote.no}</small> : null}</dd></div>}
@@ -266,7 +272,7 @@ export default function PartnerDashboard({ home, demo = false, onReload }: { hom
       {waiting > 0 && tab === "open" && <p className="papp-hint">담당자를 정하는 중인 현장이 {waiting}건 있어요. 담당자가 정해지면 이 화면에 이름이 떠요.</p>}
 
       {list.length ? (
-        <ul className="pj-list">{list.map((j) => <JobCard key={j.id} j={j} busy={busy} onCancel={cancel} />)}</ul>
+        <ul className="pj-list">{list.map((j) => <JobCard key={j.id} j={j} busy={busy} onCancel={cancel} contact={contact} />)}</ul>
       ) : (
         <p className="pj-empty">{tab === "open" ? "견적 중인 현장이 없어요. 새 현장을 맡겨 보세요." : tab === "work" ? "공사 중인 현장이 없어요." : "끝난 현장이 아직 없어요."}</p>
       )}
@@ -275,7 +281,7 @@ export default function PartnerDashboard({ home, demo = false, onReload }: { hom
         <div>
           <small>{contact?.name ?? "다다철거"} 대표 번호</small>
           <b>{contact?.phone ?? "대표 번호로 연락해 주세요"}</b>
-          <p>담당자에게 전할 말이나 급한 일은 이 번호로 전화 주세요.</p>
+          <p>담당자가 정해지기 전이거나 담당자와 연락이 안 될 때는 이 번호로 전화 주세요.</p>
         </div>
         {contact?.phone && <a className="pj-btn" href={`tel:${contact.phone.replace(/[^0-9]/g, "")}`}>전화</a>}
       </section>

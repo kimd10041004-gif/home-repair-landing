@@ -4,7 +4,7 @@
 // 업체가 업체 화면으로 맡긴 일(partner_jobs)은 관리 화면 '상담'으로 들어간다(lead.partnerJob).
 // 업체 화면은 그 상담에서 담당자 이름·진행 단계·다음 일정·견적·계약 상태만 골라 보여 준다.
 // - 업체는 자기 업체 현장만 본다: partner_home(업체 로그인)이 준 현장 + 상담의 업체가 같은 곳일 때만 잇는다.
-// - 손님 이름·전화·상담 메모·기록·직원 전화는 보내지 않는다. 직원은 이름만(DB pa_portal_info).
+// - 손님 이름·전화·상담 메모·기록은 보내지 않는다. 직원은 이름·휴대폰만(DB pa_portal_info, 사장님 결정 12/15).
 // ─────────────────────────────────────────────────────────────────────────
 import { listLeads, newLeadId, saveSubmission, updateLeadState } from "./leads";
 import type { Lead, LeadSubmission } from "./leadShared";
@@ -15,7 +15,7 @@ import { visitText } from "./leadShared";
 import { notifyWho } from "./notify";
 import { DEFAULT_BRANCH, DEFAULT_COMPANY } from "./orgShared";
 
-type PortalInfo = { person?: { name: string; root?: boolean }; contract?: { no?: string; status?: string; signedAt?: number; start?: string; end?: string; done?: boolean } };
+type PortalInfo = { person?: { name: string; root?: boolean; phone?: string }; contract?: { no?: string; status?: string; signedAt?: number; start?: string; end?: string; done?: boolean } };
 
 const seoulDay = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(d);
 const md = (s?: string) => (s && /^\d{4}-\d{2}-\d{2}/.test(s) ? `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}` : "");

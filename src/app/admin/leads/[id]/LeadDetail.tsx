@@ -339,7 +339,7 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
         {(lead.visitAt || lead.status === "visit") && <Row title="방문 약속" onClick={canEdit ? () => setSheet("visit") : undefined}
           right={<span className={`text-[15px] font-medium ${lead.visitAt ? "text-[#191f28]" : "text-[#8b95a1]"}`}>{lead.visitAt ? visitText(lead.visitAt) : "날짜 안 정함"}</span>} />}
         {lead.fromSales && <Row title="영업처" sub="이곳에서 받은 일감이에요" right={<span className="text-[15px] font-medium text-[#191f28]">{lead.fromSales.name}</span>} />}
-        {lead.partner ? <Row title="업체" sub={lead.partnerJob ? "업체 화면에서 맡긴 일이에요. 담당자 이름·진행 단계·방문·공사 날짜가 업체 화면에 보여요" : "견적서·계약서·월 정산까지 이 업체 일로 이어져요"} onClick={canPartner && ptns.length > 0 ? () => setSheet("partner") : undefined} right={<span className="text-[15px] font-medium text-[#191f28]">{lead.partner.name}</span>} />
+        {lead.partner ? <Row title="업체" sub={lead.partnerJob ? "업체 화면에서 맡긴 일이에요. 담당자 이름·휴대폰, 진행 단계, 방문·공사 날짜가 업체 화면에 보여요" : "견적서·계약서·월 정산까지 이 업체 일로 이어져요"} onClick={canPartner && ptns.length > 0 ? () => setSheet("partner") : undefined} right={<span className="text-[15px] font-medium text-[#191f28]">{lead.partner.name}</span>} />
           : canPartner && ptns.length > 0 && lead.status !== "lost" ? <Row title="업체" sub="업체에서 받은 일이면 골라 두세요. 견적서·월 정산까지 이어져요" onClick={() => setSheet("partner")} right={<Chip>없음</Chip>} /> : null}
         {docs.quote && !canEdit ? <Row title="견적서" sub={`${docs.quote.no}${docs.quote.total ? ` · ${won(docs.quote.total)}` : ""}`} right={<Chip>보냄</Chip>} />
           : docs.quote ? <Row title="견적서" sub={`${docs.quote.no}${docs.quote.total ? ` · ${won(docs.quote.total)}` : ""}`} href={quoteHref} right={<span className="flex items-center gap-2"><SideButton href={quoteHref} /><Chip tone="accent">보기</Chip></span>} />
@@ -454,6 +454,7 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
       </Sheet>
 
       <Sheet open={sheet === "assign"} title="담당 정하기" onClose={() => setSheet(null)}>
+        {lead.partnerJob && <p className="-mt-2 text-[14px] text-[#6b7684]">업체 화면에서 맡긴 일이라, 맡은 사람의 이름과 휴대폰 번호가 {lead.partner?.name ?? "업체"} 화면에 보여요.</p>}
         <ul className="divide-y divide-[#f2f4f6] overflow-hidden rounded-2xl bg-white">
           {[{ id: "", name: "담당 없음" }, ...(people ?? [])].map((x) => (
             <Row key={x.id || "none"} title={x.name} onClick={() => { setSheet(null); if (x.id !== (lead.assignee ?? "")) void save({ assignee: x.id }, x.id ? `${x.name}님에게 맡겼어요.` : "담당을 비웠어요."); }}

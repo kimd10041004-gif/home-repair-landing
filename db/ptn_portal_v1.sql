@@ -7,7 +7,7 @@
 -- - 읽기만 한다. 표·기존 함수는 바꾸지 않는다.
 -- - 홈페이지 서버만 아는 관리 키(_pa_ok)로만 열린다. 업체가 직접 부를 수 없다.
 -- - p_org 업체의 요청 현장(partner_jobs.org_id)만 답한다. 다른 업체 일감으로 이어진 계약서(ptn_doc_jobs)는 빼고 답한다.
--- - 직원은 이름만(전화·아이디 없음), 계약서는 번호·상태·서명 시각·공사 날짜만(금액·손님 정보 없음).
+-- - 직원은 이름과 휴대폰(사장님 결정 12/15: 업체가 담당자에게 바로 걸 수 있게), 아이디·권한 없음. 계약서는 번호·상태·서명 시각·공사 날짜만(금액·손님 정보 없음).
 -- 되돌리기: ptn_portal_v1_rollback.sql
 
 create or replace function public.pa_portal_info(p_key text, p_org text, p_refs jsonb) returns jsonb
@@ -25,7 +25,8 @@ begin
     pj := null; cj := null;
     if coalesce(r->>'person', '') <> '' then
       select * into pr from public.org_people where id = r->>'person' and status = 'active';
-      if found then pj := jsonb_build_object('name', case when pr.is_root then '대표' else pr.name end, 'root', pr.is_root); end if;
+      if found then pj := jsonb_strip_nulls(jsonb_build_object('name', case when pr.is_root then '대표' else pr.name end, 'root', pr.is_root,
+        'phone', case when regexp_replace(coalesce(pr.phone, ''), '[^0-9]', '', 'g') ~ '^0[0-9]{8,10}$' then regexp_replace(pr.phone, '[^0-9]', '', 'g') end)); end if;
     end if;
     if coalesce(r->>'contract', '') <> '' then
       select * into c from public.contracts where id = r->>'contract';

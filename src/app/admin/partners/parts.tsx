@@ -187,14 +187,14 @@ export function JobForm({ j, onSaved, onLinked, base = "/admin" }: { j: Job; onS
       {leadId ? (
         <div className="grid gap-2 rounded-xl border border-[#d6e4dc] bg-[#f3f8f5] p-3 text-[15px]">
           <p className="font-semibold text-[#23392f]">상담으로 이어진 요청이에요{j.lead ? ` · ${LEAD_STAGE_LABEL[j.lead.status]}${j.lead.assigned ? "" : " · 담당 미정"}` : ""}</p>
-          <p className="text-[14px] text-[#4e5968]">상담의 담당자 이름, 진행 단계, 방문·공사 날짜, 보낸 견적, 계약서 서명 상태가 업체 화면에 자동으로 보여요. 손님 연락처·상담 메모·직원 전화는 안 보여요.</p>
+          <p className="text-[14px] text-[#4e5968]">상담의 담당자 이름·휴대폰, 진행 단계, 방문·공사 날짜, 보낸 견적, 계약서 서명 상태가 업체 화면에 자동으로 보여요. 손님 연락처·상담 메모는 안 보여요.</p>
           <Link className={btnBlock} href={`${base}/leads/${leadId}`}>상담 열기</Link>
           {takeMsg && <p className="text-[14px] text-[#4e5968]">{takeMsg}</p>}
         </div>
       ) : j.status !== "canceled" ? (
         <div className="grid gap-2 rounded-xl border border-[#e5e8eb] p-3 text-[15px]">
           <p className="font-semibold">아직 상담으로 안 들어간 요청이에요</p>
-          <p className="text-[14px] text-[#4e5968]">상담으로 받으면 담당자를 정하고 견적서·계약서를 이어 쓸 수 있어요. 업체 화면에는 담당자와 진행 단계가 보여요.</p>
+          <p className="text-[14px] text-[#4e5968]">상담으로 받으면 담당자를 정하고 견적서·계약서를 이어 쓸 수 있어요. 업체 화면에는 담당자 이름·휴대폰과 진행 단계가 보여요.</p>
           <button type="button" className={btnBlock} disabled={taking} onClick={() => void take()}>{taking ? "넣는 중…" : "상담으로 받기"}</button>
           {takeMsg && <p className="text-[14px] text-[#4e5968]">{takeMsg}</p>}
         </div>

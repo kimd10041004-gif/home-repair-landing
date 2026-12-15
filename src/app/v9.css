@@ -677,10 +677,12 @@ body:has(.v9-calcbar) .v9-bottom{display:none}
 .v9 .pj-steps li.now::before{background:var(--brand)}
 .v9 .pj-steps li.now{color:var(--ink);font-weight:700}
 .v9 .pj-who{display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:10px 12px;border-radius:12px;background:var(--soft)}
-.v9 .pj-who>span:last-child{display:grid;gap:1px;min-width:0}
+.v9 .pj-who>span:nth-child(2){display:grid;gap:1px;min-width:0}
 .v9 .pj-who small{color:var(--muted);font-size:12px}
 .v9 .pj-who b{font-size:15px}
 .v9 .pj-av{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--bg);font-weight:700;font-size:15px}
+.v9 .pj-who>span:nth-child(2){flex:1}
+.v9 .pj-call{flex:none;min-height:40px;padding:0 14px}
 .v9 .pj-who.wait .pj-av{background:transparent;border:1px dashed var(--muted);color:var(--muted)}
 .v9 .pj-who-line{margin:0 0 8px;font-size:14px;color:var(--muted)}
 .v9 .pj-who-line b{color:var(--ink)}

@@ -276,7 +276,7 @@ export default function PartnersAdmin({ base = "/admin" }: { base?: string }) {
         {msg && <p className="text-center text-[15px] text-[#d22030]">{msg}</p>}
       </div>
     );
-  } else if (sheet?.kind === "month") { const p = live(sheet.p); sheetTitle = `${p.name} · ${monthLabel(sheet.month)} 정산`; sheetBody = <MonthSheetBody p={p} month={sheet.month} onDone={reload} />; }
+  } else if (sheet?.kind === "month") { const p = live(sheet.p); sheetTitle = `${p.name} · ${monthLabel(sheet.month)} 정산`; sheetBody = <MonthSheetBody p={p} month={sheet.month} onDone={reload} base={base} />; }
   else if (sheet?.kind === "add") { sheetTitle = "새 업체 등록"; sheetBody = <AddPartner kind="jobgiver" name={sheet.name ?? ""} onClose={close} onSaved={(_, id) => { close(); reload(); router.push(`${base}/partners/${id}`); }} />; }
   else if (sheet?.kind === "selfjoin") {
     sheetTitle = "직접 가입 신청 주소";

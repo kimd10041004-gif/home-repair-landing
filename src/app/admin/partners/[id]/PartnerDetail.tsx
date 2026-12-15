@@ -132,7 +132,7 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
   const activeUsers = (p.users ?? []).filter((u) => u.active).length;
 
   let title = ""; let body: React.ReactNode = null;
-  if (sheet?.k === "month") { title = `${monthLabel(sheet.month)} 정산`; body = <MonthSheetBody p={p} month={sheet.month} onDone={reload} />; }
+  if (sheet?.k === "month") { title = `${monthLabel(sheet.month)} 정산`; body = <MonthSheetBody p={p} month={sheet.month} onDone={reload} base={base} />; }
   else if (sheet?.k === "job") { title = sheet.job.status === "requested" ? "견적 요청" : "업체 현장"; body = <JobForm key={sheet.job.id} j={sheet.job} onSaved={() => { close(); reload(); }} />; }
   else if (sheet?.k === "join") {
     title = "가입 (약관·정산 조건 서명)";
@@ -229,7 +229,7 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
             <Row key={l.id} href={`${base}/leads/${l.id}`} tone={l.status === "won" ? "done" : openLead(l) ? "wait" : undefined} title={l.area || "현장"}
               sub={[LEAD_STATUS_LABEL[l.status], l.name, date(l.createdAt)].filter(Boolean).join(" · ")} right={l.quoteAmount ? wonText(l.quoteAmount) : undefined} />
           )) : <Row title="아직 이 업체 상담이 없어요" sub="상담을 넣을 때 '업체'를 고르면 여기 모여요." />}
-          {shownLeads.length > 6 && <Row title={<span className="text-[#23392f]">상담 전체 보기</span>} href={`${base}/leads`} />}
+          {shownLeads.length > 6 && <Row title={<span className="text-[#23392f]">이 업체 상담 모두 보기</span>} href={`${base}/leads?tab=all&q=${encodeURIComponent(p.name)}`} />}
         </Group>
       )}
 

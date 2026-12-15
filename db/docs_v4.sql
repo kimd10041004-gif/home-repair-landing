@@ -287,9 +287,26 @@ begin
   ) t), '[]'::jsonb));
 end $$;
 
+-- 업체 월 정산 '이 달 일감': 정산에 들어가는 줄을 어디서 왔는지(계약서·일정)와 함께. 계약서와 일정이 같은 날이거나 금액이 같으면 '같은 일일 수 있음'
+create or replace function public.oa_ptn_month_lines(p_key text, p_actor text, p_partner text, p_month text) returns jsonb
+language plpgsql stable security definer set search_path = public, extensions as $$
+declare a text := coalesce(p_actor, (select id from public.org_people where is_root)); p public.ptn_partners;
+begin
+  if not public._pa_ok(p_key) then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  if not public._org_can(a, 'ptn.view', 'dada', null, null, null) then return jsonb_build_object('error', 'NO_PERM'); end if;
+  if coalesce(p_month, '') !~ '^\d{4}-\d{2}$' then return jsonb_build_object('error', 'BAD_MONTH'); end if;
+  select * into p from public.ptn_partners where id = p_partner;
+  if not found then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  return jsonb_build_object('ok', true, 'items', coalesce((
+    with j as (select * from public._ptn_jobs(p) where left(start, 7) = p_month)
+    select jsonb_agg(jsonb_build_object('src', j.src, 'cid', j.cid, 'date', left(j.start, 10), 'title', j.title, 'amount', j.amount, 'vat', j.vat,
+        'paid', j.paid, 'maybeSame', exists(select 1 from j k where k.src <> j.src and (left(k.start, 10) = left(j.start, 10) or k.amount = j.amount))) order by j.start, j.src)
+      from j), '[]'::jsonb));
+end $$;
+
 revoke execute on function public._doc_cbase(jsonb), public._doc_cgot(jsonb), public._doc_cjob_amount(public.contracts), public._ptn_jobs(public.ptn_partners), public._ptn_doc_kind_ok(text),
   public._ptn_list_do(), public._ptn_stmt_do(text, text, text, jsonb) from public, anon, authenticated;
 revoke execute on function public.oa_doc_ptn_link(text, text, text), public.oa_doc_ptn_link_save(text, text, text, text),
-  public.oa_doc_ptn_link_auto(text, text, text, text), public.oa_ptn_doc_jobs(text, text, text), public.oa_ptn_doc_todo(text, text) from public;
+  public.oa_doc_ptn_link_auto(text, text, text, text), public.oa_ptn_doc_jobs(text, text, text), public.oa_ptn_doc_todo(text, text), public.oa_ptn_month_lines(text, text, text, text) from public;
 grant execute on function public.oa_doc_ptn_link(text, text, text), public.oa_doc_ptn_link_save(text, text, text, text),
-  public.oa_doc_ptn_link_auto(text, text, text, text), public.oa_ptn_doc_jobs(text, text, text), public.oa_ptn_doc_todo(text, text) to anon, authenticated;
+  public.oa_doc_ptn_link_auto(text, text, text, text), public.oa_ptn_doc_jobs(text, text, text), public.oa_ptn_doc_todo(text, text), public.oa_ptn_month_lines(text, text, text, text) to anon, authenticated;

@@ -157,7 +157,7 @@ export default function LeadsInbox({ base = "/admin" }: { base?: string }) {
   const [leads, setLeads] = useState<Lead[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState(() => (TABS.some((t) => t.id === params.get("tab")) ? (params.get("tab") as string) : "open"));
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(() => (params.get("q") ?? "").slice(0, 60));
   const [adding, setAdding] = useState(params.get("new") === "1");
   // 영업 화면의 '+ 일감 넣기'로 왔으면 그 영업처에서 받은 일로 넣는다(서버가 내가 볼 수 있는 영업처인지 다시 확인)
   const fromSales = (() => { const id = params.get("sales") ?? ""; return /^s[A-Za-z0-9_-]{6,20}$/.test(id) ? { id, name: (params.get("salesName") ?? "").slice(0, 60) || "영업 연락할 곳" } : null; })();
@@ -193,7 +193,7 @@ export default function LeadsInbox({ base = "/admin" }: { base?: string }) {
       (leads ?? [])
         .filter((l) => t.match(l.status))
         .filter((l) => owner === "all" || (owner === "me" ? l.assignee === staff?.me : !l.assignee))
-        .filter((l) => !query || [l.area, l.name, l.phone.replace(/-/g, ""), l.memo, l.note, l.quote?.type ?? "", LEAD_SOURCE_LABEL[leadSource(l)]].some((v) => v.includes(query)))
+        .filter((l) => !query || [l.area, l.name, l.phone.replace(/-/g, ""), l.memo, l.note, l.quote?.type ?? "", LEAD_SOURCE_LABEL[leadSource(l)], l.partner?.name ?? "", l.fromSales?.name ?? ""].some((v) => v.includes(query)))
         // 다음 연락 시간이 된 상담을 맨 위로(나머지 순서는 그대로)
         .sort((a, b) => Number(nextDue(b.nextAt)) - Number(nextDue(a.nextAt))),
     [leads, t, query, owner, staff?.me],
@@ -228,7 +228,7 @@ export default function LeadsInbox({ base = "/admin" }: { base?: string }) {
       </Sheet>
 
       <ListLayout side={<>
-        <SearchBox value={q} onChange={setQ} placeholder="지역·이름·전화번호·메모로 찾기" label="상담 찾기" />
+        <SearchBox value={q} onChange={setQ} placeholder="지역·이름·전화·업체·메모로 찾기" label="상담 찾기" />
         <FilterChips label="상담 단계" value={tab} onChange={setTab}
           items={TABS.map((x) => ({ key: x.id, label: x.label, count: leads ? count(x.id) : undefined, hot: x.id === "new" }))} />
         {multi && (

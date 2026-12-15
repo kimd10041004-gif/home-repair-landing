@@ -142,3 +142,19 @@ do $$ declare r jsonb; begin
   assert not exists(select 1 from jsonb_array_elements(public.oa_ptn_doc_todo(pg_temp.k(), null) -> 'items') x where x->>'kind' = 'link' and x->>'cid' = 'cV4sign03'), 'gone after link';
   raise notice 'PASS 6 오늘 업체 할 일';
 end $$;
+
+-- 7. 업체 월 정산 '이 달 일감': 계약서·일정 줄과 같은 일일 수 있는 줄 표시, 권한
+do $$ declare r jsonb; begin
+  r := public.oa_ptn_month_lines(pg_temp.k(), pg_temp.id('kim4'), 'pV40001', '2026-12');
+  assert r ->> 'ok' = 'true', 'lines ' || r::text;
+  assert exists(select 1 from jsonb_array_elements(r -> 'items') x where x->>'src' = 'contract' and x->>'cid' = 'cV4sign04' and (x->>'amount')::numeric = 600000), 'contract line';
+  assert exists(select 1 from jsonb_array_elements(r -> 'items') x where x->>'src' = 'event' and (x->>'amount')::numeric = 300000), 'event line';
+  assert not exists(select 1 from jsonb_array_elements(r -> 'items') x where x->>'maybeSame' = 'true'), 'different date/amount not flagged ' || r::text;
+  insert into public.events(id, data) values ('eV4ev0003', '{"title":"같은 일","start":"2026-12-04","end":"2026-12-04","job":{"co":"넷째업체","amount":600000,"vat":"excl","rate":10}}');
+  r := public.oa_ptn_month_lines(pg_temp.k(), pg_temp.id('kim4'), 'pV40001', '2026-12');
+  assert (select count(*) from jsonb_array_elements(r -> 'items') x where x->>'maybeSame' = 'true') = 2, 'same date flagged ' || r::text;
+  assert public.oa_ptn_month_lines(pg_temp.k(), pg_temp.id('jung4'), 'pV40001', '2026-12') ->> 'error' = 'NO_PERM', 'outbound';
+  assert public.oa_ptn_month_lines(pg_temp.k(), null, 'pV40001', '12월') ->> 'error' = 'BAD_MONTH', 'month';
+  assert public.oa_ptn_month_lines(pg_temp.k(), null, 'nope0000', '2026-12') ->> 'error' = 'NOT_FOUND', 'partner';
+  raise notice 'PASS 7 이 달 일감';
+end $$;

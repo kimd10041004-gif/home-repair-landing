@@ -626,6 +626,24 @@ function partners(parts: string[], method: string, b: Record<string, unknown>, u
       return json({ ok: true, rule: c.rule });
     }
   }
+  // 업체 월 정산 '이 달 일감'(실제: oa_ptn_month_lines). 예시 일정 일감은 건별 기록이 없어 달마다 한 줄로 모아 보여 준다
+  if (parts[2] === "month" && method === "GET") {
+    const ac = demoActor();
+    if (!canAt(ac, "ptn.view", { company: "dada", branch: null, team: null, owner: null })) return json({ error: "이 일을 할 권한이 없어요.", code: "NO_PERM" }, 403);
+    const p = d.ptn.data.find((x) => x.id === parts[1]);
+    const m = u.searchParams.get("m") ?? "";
+    if (!p || !/^\d{4}-(0[1-9]|1[0-2])$/.test(m)) return json({ error: "찾을 수 없어요." }, 404);
+    const ev = (p.months ?? []).find((x) => x.month === m);
+    const lines: { src: "contract" | "event"; cid: string | null; date: string; title: string; amount: number; vat: string | null; paid: boolean; maybeSame: boolean }[] = [];
+    if (ev?.count) lines.push({ src: "event", cid: null, date: "", title: `일정 일감 ${ev.count}건 (예시)`, amount: ev.amount, vat: "excl", paid: false, maybeSame: false });
+    for (const [cid, l] of Object.entries(d.doclinks)) {
+      const c = d.contracts.find((x) => x.id === cid && x.status === "signed");
+      if (!c || l.partnerId !== p.id || (c.data.work?.start || c.data.date || "").slice(0, 7) !== m) continue;
+      lines.push({ src: "contract", cid, date: (c.data.work?.start || c.data.date || "").slice(0, 10), title: c.data.work?.name || c.data.title || "", amount: cJob(c), vat: c.data.vat === "incl" ? "incl" : "excl", paid: false, maybeSame: false });
+    }
+    for (const x of lines) x.maybeSame = lines.some((y) => y.src !== x.src && y.amount === x.amount);
+    return json({ ok: true, items: lines.sort((a, z) => a.date.localeCompare(z.date)) });
+  }
   // 이 업체와 이은 계약서(실제: oa_ptn_doc_jobs, 업체 보기 권한)
   if (parts[2] === "docs" && method === "GET") {
     const ac = demoActor();

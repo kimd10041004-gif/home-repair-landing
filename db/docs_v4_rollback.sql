@@ -82,6 +82,7 @@ begin
   return jsonb_build_object('ok', true, 'token', t, 'totals', tot, 'objectDays', days);
 end $$;
 
+drop function if exists public.oa_ptn_month_lines(text, text, text, text);
 drop function if exists public.oa_ptn_doc_todo(text, text);
 drop function if exists public.oa_ptn_doc_jobs(text, text, text);
 drop function if exists public.oa_doc_ptn_link_auto(text, text, text, text);

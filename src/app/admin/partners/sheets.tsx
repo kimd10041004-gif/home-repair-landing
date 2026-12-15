@@ -2,7 +2,7 @@
 
 // 업체 화면의 시트 내용 (첫 화면과 업체 상세가 같이 씀)
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { josa } from "@/lib/josa";
 import { KIND_LABEL, calcLabel, monthCalc, monthLabel, seoulMonth, stmtMessage, stmtUrl, type PtnPartner } from "@/lib/ptnShared";
 import { PaidPanel, StatementMaker, copy, date, ghost } from "./parts";
@@ -22,7 +22,36 @@ export function monthState(p: PtnPartner, month: string): { text: string; tone: 
 }
 
 /** 한 업체의 한 달 정산: 금액, 상태, 정산서 만들기·보기·문구 다시 복사, 지급 기록 */
-export function MonthSheetBody({ p, month, onDone }: { p: PtnPartner; month: string; onDone: () => void }) {
+type MonthLine = { src: "contract" | "event"; cid: string | null; date: string; title: string; amount: number; vat: string | null; paid: boolean; maybeSame: boolean };
+
+/** 그 달 정산에 들어가는 줄: 어디서 왔는지(계약서·계약서 앱 일정)와 함께. 같은 일이 두 곳에 있을 수 있는 줄은 표시 */
+function MonthLines({ p, month, base }: { p: PtnPartner; month: string; base: string }) {
+  const [lines, setLines] = useState<MonthLine[] | null>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/admin/partners/${p.id}/month?m=${month}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null))
+      .then((x) => live && setLines(Array.isArray(x?.items) ? x.items : null)).catch(() => undefined);
+    return () => { live = false; };
+  }, [p.id, month]);
+  if (!lines || !lines.length) return null;
+  const same = lines.filter((l) => l.maybeSame).length;
+  const shown = open || lines.length <= 5 ? lines : lines.slice(0, 5);
+  return (
+    <Group title={`이 달 일감 ${lines.length}`}
+      footer={same ? "계약서와 일정에 같은 날·같은 금액인 일감이 있어요. 같은 현장이면 한쪽만 남겨야 두 번 세지 않아요. 일정 쪽은 계약서 앱 일정에서 업체 표시를 지우고, 계약서 쪽은 계약서 화면 '업체 일감'에서 풀어요." : "계약서는 서명 끝난 것 중 이 업체와 이은 것, 일정은 계약서 앱 일정에 이 업체 이름을 적은 일감이에요."}>
+      {shown.map((l, i) => (
+        <Row key={`${l.src}-${l.cid ?? i}-${l.date}`} tone={l.maybeSame ? "wait" : undefined} href={l.src === "contract" && l.cid ? `${base}/docs/c/${l.cid}` : undefined}
+          title={l.title || (l.src === "contract" ? "계약서" : "일정 일감")}
+          sub={[l.date ? date(`${l.date}T00:00:00+09:00`) : "", l.src === "contract" ? "계약서" : "계약서 앱 일정", l.vat === "incl" ? "부가세 포함 금액" : "", l.paid ? "손님 대금 받음" : "", l.maybeSame ? "같은 일일 수 있음" : ""].filter(Boolean).join(" · ")}
+          right={wonText(l.amount)} />
+      ))}
+      {!open && lines.length > 5 && <Row title={<span className="text-[#23392f]">{lines.length - 5}건 더 보기</span>} onClick={() => setOpen(true)} />}
+    </Group>
+  );
+}
+
+export function MonthSheetBody({ p, month, onDone, base = "/admin" }: { p: PtnPartner; month: string; onDone: () => void; base?: string }) {
   const m = (p.months ?? []).find((x) => x.month === month);
   const s = (p.stmt_months ?? {})[month];
   const lbl = calcLabel(p.settle);
@@ -43,6 +72,7 @@ export function MonthSheetBody({ p, month, onDone }: { p: PtnPartner; month: str
         {p.settle?.mode === "discount" && <Row title="받을 돈" right={wonText((Number(s?.amount ?? m?.amount) || 0) - (Number(calc) || 0))} />}
       </Group>
       {m?.rateDiff && <p className="-mt-3 px-1 text-[13px] text-[#a35c00]">일정에 적힌 요율이 정산 조건({p.settle?.rate}%)과 다른 일감이 있어요. 정산서는 서명한 조건으로 계산해요.</p>}
+      <MonthLines p={p} month={month} base={base} />
 
       {s && (
         <div className="grid gap-2">

@@ -327,7 +327,7 @@ export function StatementMaker({ p, month: m0, onDone }: { p: PtnPartner; month?
     <div className="grid gap-3 rounded-2xl bg-white p-4">
       {!res ? (
         <>
-          <p className="text-[15px] text-[#4e5968]">그 달 일정에 적힌 이 업체 일감으로 정산서를 만들어요{p.test ? " (시험 업체는 예시 현장 3건)" : ""}.</p>
+          <p className="text-[15px] text-[#4e5968]">그 달 이 업체 일감(이 업체와 이은 서명 계약서, 계약서 앱 일정에 적은 일감)으로 정산서를 만들어요{p.test ? " (시험 업체는 예시 현장 3건)" : ""}.</p>
           <div className="flex flex-wrap items-end gap-2">
             <label className={label}>정산 월<input className={input} type="month" value={month} max={addMonth(cur, -1)} onChange={(e) => { setMonth(e.target.value); setMsg(""); }} /></label>
             <button type="button" className={btn} disabled={busy || notOver} onClick={make}>{busy ? "만드는 중…" : "정산서 만들기"}</button>

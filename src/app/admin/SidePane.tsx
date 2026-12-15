@@ -43,9 +43,9 @@ export function openSide(href: string) {
 }
 
 /** '옆에 열기' 작은 단추(넓은 화면에서만 보임) */
-export function SideButton({ href, label = "옆에 열기", className = "" }: { href: string; label?: string; className?: string }) {
+export function SideButton({ href, label = "옆에 열기", className = "", onDone }: { href: string; label?: string; className?: string; /** 연 다음 할 일(찾기 창 닫기 등). 버튼이 눌림을 위로 안 넘기므로 따로 받음 */ onDone?: () => void }) {
   return (
-    <button type="button" data-side onClick={(e) => { e.preventDefault(); e.stopPropagation(); openSide(href); }} title={`${label}: 지금 화면 옆에 나란히`}
+    <button type="button" data-side onClick={(e) => { e.preventDefault(); e.stopPropagation(); openSide(href); onDone?.(); }} title={`${label}: 지금 화면 옆에 나란히`}
       className={`hidden h-9 shrink-0 items-center gap-1 rounded-[10px] bg-white px-2.5 text-[13px] font-semibold text-[#4e5968] ring-1 ring-[#e5e8eb] hover:bg-[#f9fafb] lg:inline-flex ${className}`}>
       <Icon name="grid" size={15} />{label}
     </button>

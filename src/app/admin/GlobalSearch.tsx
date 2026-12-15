@@ -103,14 +103,18 @@ export default function GlobalSearch({ open, onClose, menus }: { open: boolean; 
       { label: "업체 정산", sub: "업체별 월 정산서·지급 기록", href: "/admin/partners?tab=month", need: "/admin/partners?tab=month", section: "partners", icon: "won" },
       { label: "조직도·직원", sub: "회사·지점·팀, 직원 추가", href: "/admin/staff?tab=org", need: "/admin/staff", section: "staff" },
     ];
-    const actRows: Hit[] = acts.filter((a) => has(a.need) && (!k || norm(`${a.label}${a.sub}`).includes(k)))
+    // 영업이 주 일인 사람(현장 권한 없음)은 영업 일이 먼저, 나머지는 영업 일을 뒤로. 찾는 말이 없으면 6개만(나머지는 적으면 나와요)
+    const salesFirst = has("/admin/sales") && !has("/admin/sites");
+    const actAll = acts.filter((a) => has(a.need) && (!k || norm(`${a.label}${a.sub}`).includes(k)))
+      .sort((x, y) => (salesFirst ? 0 : Number(x.section === "sales") - Number(y.section === "sales")));
+    const actRows: Hit[] = (k ? actAll : actAll.slice(0, 6))
       .map((a) => ({ key: `x-${a.href}`, label: a.label, sub: a.sub, href: a.href, section: a.section, icon: a.icon }));
     // 최근 본 화면(이 기기에만 남김): 찾는 말이 없을 때 맨 위에. 지금 메뉴 권한으로 갈 수 있는 곳만
     const allowed = (href: string) => menus.some((m) => !m.external && (href === m.href || href.startsWith(`${m.href.split("?")[0]}/`)));
     const recentRows: Hit[] = (k ? [] : recent).filter((r) => allowed(r.href)).slice(0, 6)
       .map((r) => ({ key: `r-${r.href}`, label: r.title, sub: recentSub(r.href, r.at), href: r.href, section: sectionOf(r.href), icon: r.href.startsWith("/admin/docs/q/") ? "doc" : r.href.startsWith("/admin/docs/c/") ? "pen" : undefined }));
     if (recentRows.length) out.push({ title: "최근 본 화면", rows: recentRows, clear: true });
-    if (actRows.length) out.push({ title: "자주 하는 일", rows: actRows });
+    if (actRows.length) out.push({ title: "자주 하는 일", rows: actRows, ...(actAll.length > actRows.length ? { total: actAll.length } : {}) });
     if (menuRows.length) out.push({ title: "메뉴", rows: menuRows });
     if (!k || !data) return out;
     const pick = (title: string, list: Rec[], f: (r: Rec) => Hit | null) => {
@@ -190,7 +194,7 @@ export default function GlobalSearch({ open, onClose, menus }: { open: boolean; 
                       {h.external
                         ? <a href={h.href} target="_blank" rel="noopener noreferrer" onClick={onClose} className={cls}>{inner}</a>
                         : <Link href={h.href} onClick={onClose} className={cls}>{inner}</Link>}
-                      {!h.external && <span className="pr-3" onClick={onClose}><SideButton href={h.href} /></span>}
+                      {!h.external && <span className="pr-3"><SideButton href={h.href} onDone={onClose} /></span>}
                     </li>
                   );
                 })}

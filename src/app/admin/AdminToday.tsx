@@ -7,7 +7,7 @@ import { siteTextOn, stages, todos, type TodayData } from "@/lib/todayShared";
 import { SALES_KIND_LABEL, crewHas, type SalesKind } from "@/lib/orgShared";
 import { LEAD_STATUS_LABEL, visitText } from "@/lib/leadShared";
 import { CONTRACT_APP } from "./adminLinks";
-import { Chip, Empty, Group, Icon, MiniChips, Notice, Page, PageHead, Row, Skeleton, callBtn, crewText, type Tone } from "./ds";
+import { Chip, Empty, ErrorState, Group, Icon, MiniChips, Notice, Page, PageHead, Row, Skeleton, callBtn, crewText, type Tone } from "./ds";
 
 const ERR_TEXT: Record<string, string> = { leads: "상담 접수함", sites: "현장 일지", jobs: "업체 일감", partners: "업체 할 일", sales: "영업 연락", docs: "계약서" };
 const ALL_CAN = { leads: true, addLead: true, sites: true, addSite: true, sched: true, ptn: true, sales: false, addSales: false, contractApp: true, quote: true };
@@ -53,6 +53,8 @@ export default function AdminToday() {
   // 직원이 맡은 상담 묶음 펼치기·담당 이름
   const [staffOpen, setStaffOpen] = useState(false);
   const [names, setNames] = useState<Record<string, string>>({});
+  // 처음 들어온 직원에게 한 번만: 내가 할 수 있는 일·메뉴 안내(닫으면 이 기기에서 다시 안 뜸)
+  const [welcomeGone, setWelcomeGone] = useState<Record<string, boolean>>({});
 
   const apply = useCallback((r: { ok: boolean; data: unknown }) => {
     if (r.ok) {
@@ -81,7 +83,7 @@ export default function AdminToday() {
     return (
       <Page wide>
         <PageHead section="today" eyebrow={dayTitle(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date()))} title="할 일" />
-        {error ? <Notice tone="danger">{error}</Notice> : <Skeleton rows={4} />}
+        {error ? <ErrorState text={error} onRetry={() => { setError(null); void load(); }} /> : <Skeleton rows={4} />}
       </Page>
     );
 
@@ -233,11 +235,49 @@ export default function AdminToday() {
     </Group>
   );
 
+  // 할 일이 비었을 때 '무엇이 없는지'는 내가 보는 것만 말한다(상담만 보는 직원에게 현장 얘기 안 함)
+  const emptyWhat = [can.leads && "새 문의", can.leads && "다시 연락할 상담", can.sites && "날짜 지난 현장", can.addSite && "팀장 안 정한 현장", can.ptn && "업체 요청"].filter(Boolean) as string[];
+  const emptyText = emptyWhat.length ? `${emptyWhat.join(", ")}${particle(emptyWhat[emptyWhat.length - 1], "이")} 없어요` : undefined;
+
+  // 처음 온 직원 안내(사장님은 안 봄)
+  const wKey = `dada.admin.welcome.${me.id ?? "me"}`;
+  const showWelcome = !me.root && !welcomeGone[wKey] && typeof window !== "undefined" && !localStorage.getItem(wKey);
+  const closeWelcome = () => { try { localStorage.setItem(wKey, "1"); } catch { /* 저장 못 해도 이번엔 닫기 */ } setWelcomeGone((x) => ({ ...x, [wKey]: true })); };
+  const canList = [
+    can.leads && (can.addLead ? "상담: 문의 받기·손님 연락·기록" : "상담: 맡은 상담 보기"),
+    can.sales && "영업: 연락할 곳 관리·상담으로 넘기기",
+    can.sites && (leader ? "현장: 내 현장 일지에 사진·소식 올리기" : "현장: 현장 일지 만들고 관리"),
+    can.sched && "일정: 2주 일정 보기",
+    can.quote && "견적서 쓰기",
+    can.contractApp && "계약서 앱: 같은 아이디로 들어가요",
+    can.ptn && "업체: 요청·정산 보기",
+  ].filter(Boolean) as string[];
+  const welcome = showWelcome && (
+    <section aria-labelledby="welcome-h" className="grid gap-3 rounded-2xl bg-white p-5 ring-1 ring-[#d7e5dc]">
+      <div className="grid gap-1">
+        <span><Chip tone="accent">처음 오셨네요</Chip></span>
+        <h2 id="welcome-h" className="text-[19px] font-bold leading-snug tracking-[-0.01em]">{me.name}님, 이 화면이 매일 볼 &apos;오늘&apos;이에요</h2>
+        <p className="text-[14px] leading-relaxed text-[#6b7684]">할 일이 생기면 위에서부터 떠요. 맨 위 카드부터 처리하면 돼요.</p>
+      </div>
+      {canList.length > 0 && (
+        <div className="grid gap-1.5 rounded-xl bg-[#f7f8fa] p-3.5">
+          <p className="text-[13px] font-semibold text-[#4e5968]">내 역할로 할 수 있는 일</p>
+          <ul className="grid gap-1 text-[14px] leading-snug text-[#333d4b]">{canList.map((x) => <li key={x} className="flex gap-2"><span aria-hidden className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-[#23392f]" />{x}</li>)}</ul>
+        </div>
+      )}
+      <p className="text-[13px] leading-relaxed text-[#6b7684]">휴대폰에서는 아래 메뉴, 컴퓨터에서는 왼쪽 메뉴로 옮겨 다녀요. 위의 &apos;찾기&apos;로 손님 이름·전화번호·메뉴를 바로 찾을 수 있어요. 안 보이는 메뉴가 필요하면 사장님께 권한을 부탁해 주세요.</p>
+      <div className="grid grid-cols-2 gap-2 wide:flex">
+        <Link href="/admin/account" className="inline-flex h-11 items-center justify-center rounded-xl bg-[#f2f4f6] px-5 text-[15px] font-semibold text-[#191f28]">내 계정 보기</Link>
+        <button type="button" onClick={closeWelcome} className="inline-flex h-11 items-center justify-center rounded-xl bg-[#23392f] px-5 text-[15px] font-semibold text-white">알겠어요</button>
+      </div>
+    </section>
+  );
+
   const work = (
     <>
       {/* 4. 나머지 할 일 */}
       {(can.leads || can.sites || can.ptn) && (list.length === 0
-        ? <Empty title="지금 할 일이 없어요" text="새 문의, 날짜 지난 현장, 팀장 안 정한 현장이 없어요" />
+        ? <Empty title="지금 할 일이 없어요" text={emptyText} />
         : rest.length > 0 && (
           <Group title={top || heroSales || heroSite ? "이어서 할 일" : "지금 할 일"} footer="빨간 점은 늦었거나 급한 일, 노란 점은 오늘 할 일, 회색 점은 시간 날 때 할 일이에요.">
             {areas.length > 1 && rest.length >= 6 && (
@@ -329,7 +369,7 @@ export default function AdminToday() {
       <PageHead section="today"
         eyebrow={dayTitle(data.today)}
         title={total ? `할 일 ${total}건` : "급한 일 없어요"}
-        sub={total ? (urgentCount ? <><b className="font-semibold text-[#d22030]">{urgentCount === total ? (total > 1 ? "모두" : "") : `${urgentCount}건은`} 오늘 꼭</b> 봐야 해요</> : "급한 건 없어요. 위에서부터 처리하면 돼요") : "새 문의·밀린 현장·승인 요청이 모두 비어 있어요"}
+        sub={total ? (urgentCount ? <><b className="font-semibold text-[#d22030]">{urgentCount === total ? (total > 1 ? "모두" : "") : `${urgentCount}건은`} 오늘 꼭</b> 봐야 해요</> : "급한 건 없어요. 위에서부터 처리하면 돼요") : emptyText ? `${emptyText}. 새 일이 오면 여기에 떠요` : "새 일이 오면 여기에 떠요"}
         right={<button type="button" onClick={() => void load()} aria-label="새로고침" className={`grid h-11 w-11 place-items-center rounded-full bg-white text-[#4e5968] ring-1 ring-[#e5e8eb] ${busy ? "animate-spin" : ""}`}><Icon name="refresh" size={19} /></button>}
       />
 
@@ -338,7 +378,7 @@ export default function AdminToday() {
 
       {/* 휴대폰: 한 줄로. PC: 왼쪽(먼저 할 일·승인·단계·바로 하기) / 오른쪽(할 일 목록·연락·현장) */}
       <div className="grid gap-6 wide:grid-cols-2 wide:items-start">
-        <div className="grid gap-6">{hero}{leader ? <>{mineGroup}{appr}</> : appr}{flow}{go && <div className="hidden wide:grid">{go}</div>}</div>
+        <div className="grid gap-6">{welcome}{hero}{leader ? <>{mineGroup}{appr}</> : appr}{flow}{go && <div className="hidden wide:grid">{go}</div>}</div>
         <div className="grid gap-6">{work}{go && <div className="grid wide:hidden">{go}</div>}</div>
       </div>
     </Page>

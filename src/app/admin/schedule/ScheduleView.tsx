@@ -1,6 +1,7 @@
 import { shortDate, type FieldLogSummary } from "@/lib/fieldLog";
 import { siteTextOn } from "@/lib/todayShared";
 import { crewHas } from "@/lib/orgShared";
+import { isOffDay } from "@/lib/holidays";
 import { Chip, Group, ListLayout, Notice, Page, PageHead, Row } from "../ds";
 
 const DAYS = 14;
@@ -69,7 +70,7 @@ export default function ScheduleView({ logs, today, start: start0, failed, crew,
             const myN = d.rows.filter((r) => mine(r.log)).length;
             const cell = (
               <span className={`flex h-14 flex-col items-center justify-center rounded-xl ${d.day === today ? "ring-2 ring-[#191f28]" : ""} ${myN ? "bg-[#23392f] text-white" : n ? "bg-[#dfe7ff]" : ""}`}>
-                <span className={`text-[11px] font-semibold ${myN ? "text-white/80" : ["토", "일"].includes(weekday(d.day)) ? "text-[#d22030]" : "text-[#8b95a1]"}`}>{weekday(d.day)}</span>
+                <span className={`text-[11px] font-semibold ${myN ? "text-white/80" : isOffDay(d.day) ? "text-[#d22030]" : "text-[#8b95a1]"}`}>{weekday(d.day)}</span>
                 <span className={`text-[14px] font-bold tabular-nums ${myN ? "text-white" : "text-[#191f28]"}`}>{Number(d.day.slice(8, 10))}</span>
                 <span className={`text-[11px] font-semibold tabular-nums ${myN ? "text-white" : n ? "text-[#3a5bd9]" : "text-transparent"}`}>{n ? `${n}건` : "·"}</span>
               </span>

@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CLIENT_KIND, PROOF, PROOF_WHEN, QUOTE_REMARKS, QUOTE_TYPE_DEFAULTS, QUOTE_UNITS, QUOTE_VAT, SITE_TYPE, num, pctTotal, quoteAutoTitle, quoteSum, won, type DocMeta, type QuoteBody, type QuoteDetail, type QuoteItem } from "@/lib/docsShared";
-import { ask, DetailLayout, ghostOnWhite, Slot, Icon, Notice, Page, PageHead, Sheet, Skeleton, smallGhost, toast, SearchBox } from "../../ds";
+import { ask, ErrorState, DetailLayout, ghostOnWhite, Slot, Icon, Notice, Page, PageHead, Sheet, Skeleton, smallGhost, toast, SearchBox } from "../../ds";
 import { Area, Card, Field, linkLeadDoc, Num, Pick, rid, SaveBar, Text, Toggle, useBase, useLeadParam, useLeaveGuard, withAs, Won } from "../form";
 import { CAT_TYPES, CAT_UPDATED, catalogFor, catFollowsArea, findCat, type CatRow } from "@/lib/priceBook";
 import { applyPartner, followPartnerDiscount, priceFor, ruleIsEmpty, ruleSummary, type PartnerQuoteOption, type PartnerQuoteRule } from "@/lib/partnerQuote";
@@ -105,7 +105,7 @@ export default function QuoteEditor({ id }: { id?: string }) {
     toast(`${opt.name}에서 받은 상담이라 ${ruleIsEmpty(opt.rule) ? "이 업체 일로 적었어요" : "이 업체 기준을 적용했어요"}.`, "neutral");
   }, [id, q, partners, from]);
 
-  if (err) return <Page>{head}<Notice tone="danger">{err}</Notice></Page>;
+  if (err) return <Page>{head}<ErrorState text={err} onRetry={() => location.reload()} back={back} /></Page>;
   if (!q) return <Page>{head}<Skeleton rows={6} /></Page>;
   if (meta && !meta.canEditQuote) return <Page>{head}<Notice tone="warn">견적서를 쓰고 고칠 권한이 없어요. 직원·권한에서 &lsquo;견적 고치기&rsquo;가 있는 역할만 쓸 수 있어요.</Notice></Page>;
 

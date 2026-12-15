@@ -15,7 +15,7 @@ import { SideButton } from "../../../SidePane";
 import ChangeOrders from "./ChangeOrders";
 import PartnerJob from "./PartnerJob";
 import { contractBlocks, type BodyBlock } from "@/lib/contractBody";
-import { ask, Chip, ContactBar, DetailLayout, Empty, Group, Icon, MoreMenu, NextCard, Notice, Page, PageHead, Row, Sheet, Skeleton, Slot, btn, btnBlock, ghostOnWhite, smallGhost, useNotice, NoticeLine, type ChipTone } from "../../../ds";
+import { ask, ErrorState, Chip, ContactBar, DetailLayout, Empty, Group, Icon, MoreMenu, NextCard, Notice, Page, PageHead, Row, Sheet, Skeleton, Slot, btn, btnBlock, ghostOnWhite, smallGhost, useNotice, NoticeLine, type ChipTone } from "../../../ds";
 
 /** 이름: 값 한 줄(값이 없으면 안 그림) */
 function KV({ k, v, sub }: { k: string; v?: React.ReactNode; sub?: React.ReactNode }) {
@@ -65,7 +65,7 @@ export default function ContractView({ id }: { id: string }) {
       .catch(() => setErr("계약서를 불러오지 못했어요. 인터넷 연결을 확인해 주세요."));
   }, [id, tick]);
 
-  if (err) return <Page><PageHead section="contract" back={back} title="계약서" /><Notice tone="danger">{err}</Notice></Page>;
+  if (err) return <Page><PageHead section="contract" back={back} title="계약서" /><ErrorState text={err} onRetry={() => location.reload()} back={back} /></Page>;
   if (!r) return <Page><PageHead section="contract" back={back} title="계약서" /><Skeleton rows={5} /></Page>;
 
   const c: ContractData = r.data;

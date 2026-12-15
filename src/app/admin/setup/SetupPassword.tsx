@@ -45,7 +45,7 @@ export default function SetupPassword() {
   return (
     <div className="mx-auto flex min-h-[80vh] max-w-sm flex-col justify-center gap-6 px-4 py-10 text-[#191f28]">
       <div className="grid gap-1 text-center">
-        <span className="mx-auto grid h-10 w-10 place-items-center rounded-lg bg-[#23392f] text-xs font-black text-white">DA</span>
+        <span className="mx-auto grid h-10 w-10 place-items-center rounded-lg bg-[#23392f] text-xs font-black text-white">다다</span>
         <h1 className="mt-2 text-2xl font-bold">다다 관리 비밀번호 정하기</h1>
       </div>
       {bad && <p className="rounded-xl bg-[#ffeeee] p-4 text-[15px] text-[#d22030]">{bad}</p>}
@@ -53,7 +53,7 @@ export default function SetupPassword() {
       {done !== null ? (
         <div className="grid gap-4 text-center">
           <p className="text-[15px]">비밀번호를 정했어요. 아이디 <b className="font-mono">{done}</b>로 로그인해 주세요. 계약서 앱도 같은 아이디·비밀번호예요.</p>
-          <Link href="/admin/login" className="flex h-12 items-center justify-center rounded-xl bg-[#23392f] font-semibold text-white">로그인하러 가기</Link>
+          <Link href={`/admin/login${done ? `?id=${encodeURIComponent(done)}` : ""}`} className="flex h-12 items-center justify-center rounded-xl bg-[#23392f] font-semibold text-white">로그인하러 가기</Link>
         </div>
       ) : who ? (
         <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
@@ -65,6 +65,8 @@ export default function SetupPassword() {
           <label className="text-[13px] font-medium text-[#6b7684]">한 번 더
             <input className={input} type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
           </label>
+          {pw.length > 0 && pw.length < 10 && <p className="-mt-2 text-[13px] text-[#8b95a1]">{10 - pw.length}자 더 적어 주세요</p>}
+          {again.length > 0 && pw.length >= 10 && again !== pw && <p className="-mt-2 text-[13px] text-[#b0182a]">두 칸이 아직 달라요</p>}
           {err && <p className="rounded-xl bg-[#ffeeee] p-3 text-[14px] text-[#d22030]" role="alert">{err}</p>}
           <button type="submit" disabled={busy || pw.length < 10} className="h-12 rounded-xl bg-[#23392f] font-semibold text-white disabled:opacity-40">{busy ? "정하는 중" : "비밀번호 정하기"}</button>
         </form>

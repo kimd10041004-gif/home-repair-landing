@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from "react";
 import { josa } from "@/lib/josa";
-import { KIND_LABEL, calcLabel, monthCalc, monthLabel, seoulMonth, stmtMessage, stmtUrl, type PtnPartner } from "@/lib/ptnShared";
+import { KIND_LABEL, calcLabel, dayText, monthCalc, monthLabel, payDate, seoulMonth, stmtMessage, stmtUrl, type PtnPartner } from "@/lib/ptnShared";
 import { PaidPanel, StatementMaker, copy, date, ghost } from "./parts";
 import { Group, Row, wonText, type Tone } from "./ui";
 
@@ -70,6 +70,7 @@ export function MonthSheetBody({ p, month, onDone, base = "/admin" }: { p: PtnPa
         {m?.base != null && m.base !== m.amount && <Row title={`정산 기준 (부가세 ${p.settle?.vat === "incl" ? "포함" : "별도"})`} right={wonText(m.base)} />}
         {p.settle?.mode !== "unit" && <Row title={lbl.label} right={<b>{wonText(calc)}</b>} />}
         {p.settle?.mode === "discount" && <Row title="받을 돈" right={wonText((Number(s?.amount ?? m?.amount) || 0) - (Number(calc) || 0))} />}
+        {!s?.paid && (m || s) && <Row title={p.settle?.mode === "discount" ? "입금일" : "지급일"} right={dayText(payDate(month, p.settle?.mode))} rightSub="쉬는 날이면 옮긴 날짜" />}
       </Group>
       {m?.rateDiff && <p className="-mt-3 px-1 text-[13px] text-[#a35c00]">일정에 적힌 요율이 정산 조건({p.settle?.rate}%)과 다른 일감이 있어요. 정산서는 서명한 조건으로 계산해요.</p>}
       <MonthLines p={p} month={month} base={base} />

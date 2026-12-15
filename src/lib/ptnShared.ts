@@ -1,3 +1,4 @@
+import { dayText, isOffDay, nextBizDay } from "./holidays";
 // 업체 명부(ptn_partners): 관리 화면과 서버가 함께 쓰는 타입·문구. 서버 비밀값은 여기 두지 않는다.
 // 업체 명부는 하나다. 업체 가입(약관 서명)·월 정산서 화면은 업체용 사이트(dada-partner)에 있고,
 // 명부 관리·업체 계정·업체 현장 요청은 홈페이지 관리 화면에서 한다.
@@ -222,6 +223,24 @@ export type NextAction =
   | { kind: "none"; text: string };
 
 /** 업체 한 곳의 다음 할 일 하나 */
+// ── 지급일·입금일 ────────────────────────────────────────────────────────────
+export { dayText, isOffDay, nextBizDay };
+// 사장님 규칙: 업체 수수료·고객사 입금·외주 지급은 다음 달 20일, 소개처는 25일. 그날이 주말·공휴일이면 다음 영업일.
+/** 그 달 일감의 지급(입금)일: 다음 달 20일, 쉬는 날이면 다음 영업일.
+ *  소개처는 업체 소개 페이지에 알린 대로 25일, 주말이면 그 전 평일, 공휴일이면 다음 영업일 */
+export function payDate(month: string, mode?: string): string {
+  if (mode !== "referral") return nextBizDay(`${addMonth(month, 1)}-20`);
+  const d = `${addMonth(month, 1)}-25`;
+  const dow = new Date(`${d}T12:00:00Z`).getUTCDay();
+  if (dow === 0 || dow === 6) {
+    const t = new Date(`${d}T12:00:00Z`);
+    t.setUTCDate(t.getUTCDate() - (dow === 6 ? 1 : 2));
+    const fri = t.toISOString().slice(0, 10);
+    return isOffDay(fri) ? nextBizDay(d) : fri;
+  }
+  return nextBizDay(d);
+}
+
 export function nextAction(p: PtnPartner, idvLive: boolean, now = new Date()): NextAction {
   const locked = !p.test && !idvLive;
   if (p.status === "stopped") return { kind: "stopped", text: "거래 중지된 업체예요." };
@@ -239,7 +258,7 @@ export function nextAction(p: PtnPartner, idvLive: boolean, now = new Date()): N
   const lastJobs = (p.months ?? []).find((m) => m.month === last);
   if (lastJobs && lastJobs.count > 0 && !(p.stmt_months ?? {})[last]) return { kind: "statement", text: `${monthLabel(last)} 일감 ${lastJobs.count}건 정산서를 만들어 보내 주세요.`, month: last };
   // 확인된 정산서인데 지급(입금) 기록이 없고 지급일이 됐으면
-  const payDay = (m: string) => `${addMonth(m, 1)}-${p.settle?.mode === "referral" ? "25" : "20"}`;
+  const payDay = (m: string) => payDate(m, p.settle?.mode);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(now);
   const due = Object.entries(p.stmt_months ?? {}).filter(([m, s]) => (s.status === "confirmed" || s.deemed) && !s.paid && today >= payDay(m)).sort(([a], [b]) => a.localeCompare(b))[0];
   if (due) {

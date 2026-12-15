@@ -15,6 +15,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
+import { particle } from "@/lib/josa";
 
 // ── 색·글자 ────────────────────────────────────────────────────────────────
 export const C = {
@@ -421,14 +422,21 @@ export function Notice({ tone = "neutral", children }: { tone?: "neutral" | "dan
   return <p className={`rounded-xl px-4 py-3 text-[14px] leading-snug ${c}`} role={tone === "danger" ? "alert" : "status"}>{children}</p>;
 }
 
-/** 불러오기 실패: 이유 한 줄 + 다시 시도 */
-export function ErrorState({ text = "불러오지 못했어요", onRetry }: { text?: string; onRetry?: () => void }) {
+/** 불러오기 실패: 이유 한 줄 + 다시 시도(+ 돌아갈 곳). 이유가 연결 문제가 아니면(권한·없는 문서) '연결 확인' 말은 빼요 */
+export function ErrorState({ text = "불러오지 못했어요", hint, onRetry, back }: { text?: string; hint?: string; onRetry?: () => void; back?: { href: string; label: string } }) {
+  const net = /연결|인터넷|불러오지 못/.test(text);
+  const line = hint ?? (net ? (/연결|인터넷/.test(text) ? "잠깐 뒤 다시 해 보세요." : "인터넷 연결을 확인하고 다시 해 보세요.") : "계속 이러면 관리자에게 알려 주세요.");
   return (
     <div className="grid justify-items-center gap-1 rounded-2xl bg-white px-6 py-10 text-center" role="alert">
       <span aria-hidden className="grid h-12 w-12 place-items-center rounded-full bg-[#ffeeee] text-[#d22030]"><Icon name="alert" size={24} /></span>
-      <p className="mt-2.5 text-[16px] font-bold text-[#191f28]">{text}</p>
-      <p className="text-[14px] text-[#8b95a1]">인터넷 연결을 확인하고 다시 해 보세요.</p>
-      {onRetry && <button type="button" onClick={onRetry} className={`${smallGhost} mt-3`}><Icon name="refresh" size={16} />다시 시도</button>}
+      <p className="mt-2.5 max-w-[300px] text-[16px] font-bold leading-snug text-[#191f28]">{text}</p>
+      <p className="max-w-[300px] text-[14px] text-[#8b95a1]">{line}</p>
+      {(onRetry || back) && (
+        <div className="mt-3 flex flex-wrap justify-center gap-2">
+          {onRetry && <button type="button" onClick={onRetry} className={smallGhost}><Icon name="refresh" size={16} />다시 시도</button>}
+          {back && <Link href={back.href} className={smallGhost}>{back.label}{particle(back.label, "로")} 돌아가기</Link>}
+        </div>
+      )}
     </div>
   );
 }

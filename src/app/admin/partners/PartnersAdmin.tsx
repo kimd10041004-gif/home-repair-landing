@@ -7,7 +7,7 @@
 import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
-  KIND_LABEL, PTN_KINDS, SELF_JOIN, STATUS_LABEL, addMonth, calcLabel, monthCalc, monthLabel, nextAction, ptnTodoHref, ptnTodos, seoulMonth, settleLine,
+  KIND_LABEL, PTN_KINDS, SELF_JOIN, STATUS_LABEL, addMonth, calcLabel, dayText, monthCalc, monthLabel, nextAction, payDate, ptnTodoHref, ptnTodos, seoulMonth, settleLine,
   type PtnKind, type PtnList, type PtnPartner,
 } from "@/lib/ptnShared";
 import { JOB_STATUS_TEXT } from "@/lib/partnerShared";
@@ -201,6 +201,11 @@ function MonthTab({ list, open }: { list: PtnList; open: (s: SheetState) => void
         <p className="text-[17px] font-bold">{month.slice(0, 4)}년 {monthLabel(month)}{month === cur ? " (진행 중)" : ""}</p>
         <button type="button" className="grid h-10 w-10 place-items-center rounded-xl text-xl text-[#4e5968] disabled:opacity-30" disabled={month >= cur} onClick={() => setMonth(addMonth(month, 1))} aria-label="다음 달"><Icon name="chev" size={22} /></button>
       </div>
+      <div className="grid gap-1 rounded-2xl bg-white px-4 py-3 text-[14px]">
+        <p className="flex justify-between gap-3"><span className="text-[#6b7684]">정산서 보내기</span><b className="font-semibold tabular-nums">{dayText(`${addMonth(month, 1)}-05`)}까지</b></p>
+        <p className="flex justify-between gap-3"><span className="text-[#6b7684]">수수료 지급·고객사 입금</span><b className="font-semibold tabular-nums">{dayText(payDate(month))}</b></p>
+        {list.data.some((p) => p.settle?.mode === "referral") && <p className="flex justify-between gap-3"><span className="text-[#6b7684]">소개 수수료</span><b className="font-semibold tabular-nums">{dayText(payDate(month, "referral"))}</b></p>}
+      </div>
       <div className="grid grid-cols-2 gap-2 wide:grid-cols-1">
         <a href="#settle-pay" className="rounded-2xl bg-white p-4 active:bg-[#f9fafb]"><p className="text-[13px] text-[#6b7684]">다다가 줄 돈</p><p className="mt-1 text-xl font-bold tabular-nums text-[#d22030]">{wonText(pay)}</p></a>
         <a href="#settle-receive" className="rounded-2xl bg-white p-4 active:bg-[#f9fafb]"><p className="text-[13px] text-[#6b7684]">고객사에서 받을 돈</p><p className="mt-1 text-xl font-bold tabular-nums text-[#0e7a3e]">{wonText(receive)}</p></a>
@@ -231,7 +236,7 @@ function MonthTab({ list, open }: { list: PtnList; open: (s: SheetState) => void
               })}
             </Group>
           ))}
-          <p className="px-1 text-[13px] leading-snug text-[#8b95a1]">계약서 앱 일정에 적힌 업체 일감 기준이에요. 정산서는 보통 다음 달 5일까지 보내고, 지급은 다음 달 20일(소개처 25일)이에요.</p>
+          <p className="px-1 text-[13px] leading-snug text-[#8b95a1]">계약서 앱 일정에 적힌 업체 일감 기준이에요. 이 달 정산서는 {Number(addMonth(month, 1).slice(5))}월 5일까지 보내요. 쉬는 날은 피해서 날짜를 계산했어요.</p>
         </>
       ) : <Empty title={`${monthLabel(month)}에는 업체 일감이 없어요`} text="계약서 앱 일정에 업체 이름이 적힌 일감이 여기 모여요." />}
     </ListLayout>

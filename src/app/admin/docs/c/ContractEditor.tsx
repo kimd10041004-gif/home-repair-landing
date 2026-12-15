@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CHECK_ITEMS, CLIENT_KIND, CONTRACT_SITE_TYPES, CONTRACT_VAT, ITEM_WASTE, PAY_PRESETS, QUOTE_UNITS, VAT_LABEL, WASTE, contractCalc, contractFromQuote, contractMissing, contractPrefill, num, payPresetLabel, pctTotal, won, type ContractData, type ContractDetail, type ContractItem, type DocMeta, type LeadForDoc, type QuoteDetail } from "@/lib/docsShared";
-import { ask, DetailLayout, ghostOnWhite, Slot, Icon, Notice, Page, PageHead, Sheet, Skeleton, smallGhost, toast } from "../../ds";
+import { ask, ErrorState, DetailLayout, ghostOnWhite, Slot, Icon, Notice, Page, PageHead, Sheet, Skeleton, smallGhost, toast } from "../../ds";
 import { Area, Card, Field, jumpTo, Num, Pick, SaveBar, Text, Toggle, useBase, useLeaveGuard, withAs, Won, linkLeadDoc } from "../form";
 
 type Editable = Pick<ContractData, "title" | "date" | "client" | "site" | "work" | "items" | "vat" | "discount" | "pay" | "waste" | "wasteNote" | "keep" | "special" | "check" | "staff" | "schedMemo"
@@ -98,7 +98,7 @@ export default function ContractEditor({ id }: { id?: string }) {
   const back = id ? { href: withAs(`/admin/docs/c/${id}${lq ? `?${lq}` : ""}`), label: "계약서" } : fromQuote ? { href: withAs(`/admin/docs/q/${fromQuote}${lq ? `?${lq}` : ""}`), label: "견적서" } : lead ? { href: withAs(`/admin/leads/${lead}`), label: "상담" } : { href: withAs("/admin/docs"), label: "계약·견적" };
   const head = <PageHead section="contract" back={back} title={id ? "계약서 고치기" : "새 계약서"} sub={fromQuote ? "견적서 내용으로 채웠어요. 확인하고 고쳐 주세요." : lead && !id ? "상담 내용으로 손님·현장을 채웠어요. 확인하고 고쳐 주세요." : undefined} />;
 
-  if (err) return <Page>{head}<Notice tone="danger">{err}</Notice></Page>;
+  if (err) return <Page>{head}<ErrorState text={err} onRetry={() => location.reload()} back={back} /></Page>;
   if (!c) return <Page>{head}<Skeleton rows={6} /></Page>;
   if (meta && !meta.canEditContract) return <Page>{head}<Notice tone="warn">계약서를 쓰고 고칠 권한이 없어요. 사장님이나 실장이 할 수 있어요.</Notice></Page>;
   if (kind === "plumb") return <Page>{head}<Notice tone="warn">설비 계약서는 업체 정보·하도급 칸이 있어 계약서 앱에서 고쳐요.</Notice></Page>;

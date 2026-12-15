@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { CONTRACT_APP } from "../../../adminLinks";
 import { CLIENT_KIND, PROOF, PROOF_WHEN, SITE_TYPE, VAT_LABEL, dayShort, msText, num, quoteSum, won, type DocMeta, type QuoteDetail } from "@/lib/docsShared";
-import { ask, btn, Chip, ContactBar, DetailLayout, Group, Icon, MoreMenu, NextCard, Notice, Page, PageHead, Row, Skeleton, Slot, ghostOnWhite, smallGhost, toast, useNotice, NoticeLine } from "../../../ds";
+import { ask, ErrorState, btn, Chip, ContactBar, DetailLayout, Group, Icon, MoreMenu, NextCard, Page, PageHead, Row, Skeleton, Slot, ghostOnWhite, smallGhost, toast, useNotice, NoticeLine } from "../../../ds";
 import { useLeadParam, withAs } from "../../form";
 import QuotePaper from "./QuotePaper";
 
@@ -49,7 +49,7 @@ export default function QuoteView({ id }: { id: string }) {
   }, [id, tick]);
 
   const head = <PageHead section="contract" back={back} title="견적서" />;
-  if (err) return <Page>{head}<Notice tone="danger">{err}</Notice></Page>;
+  if (err) return <Page>{head}<ErrorState text={err} onRetry={() => location.reload()} back={back} /></Page>;
   if (!r) return <Page>{head}<Skeleton rows={5} /></Page>;
 
   const d = r.data;

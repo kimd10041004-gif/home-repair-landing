@@ -204,7 +204,7 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
           const calc = s?.calc ?? monthCalc(mj, p.settle);
           const pw = payWait[`${p.id}:${m}`];
           return <Row key={m} tone={st.tone} title={`${m.slice(0, 4)}년 ${monthLabel(m)}`} sub={pw ? PAY_WAIT_TEXT[pw] : st.text}
-            right={calc != null && p.settle?.mode !== "unit" ? wonText(calc) : undefined} rightSub={mj ? `${mj.count}건${mj.contracts ? `(계약서 ${mj.contracts})` : ""} · ${lbl.label}` : undefined} onClick={() => setSheet({ k: "month", month: m })} />;
+            right={calc != null && p.settle?.mode !== "unit" ? wonText(calc) : undefined} rightSub={mj ? `${mj.count}건${mj.contracts ? ` (계약서 ${mj.contracts})` : ""} · ${lbl.label}` : undefined} onClick={() => setSheet({ k: "month", month: m })} />;
         }) : <Row title={signed ? "최근 6개월 일정에 이 업체 일감이 없어요" : "가입 서명 뒤 정산서를 만들 수 있어요"} />}
         {months.length > 3 && !allMonths && <Row title={<span className="text-[#23392f]">{months.length - 3}달 더 보기</span>} onClick={() => setAllMonths(true)} />}
         {signed && <Row title={<span className="text-[#23392f]">다른 달 정산서 만들기</span>} onClick={() => setSheet({ k: "month", month: addMonth(cur, -1) })} />}

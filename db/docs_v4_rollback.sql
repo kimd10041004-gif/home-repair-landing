@@ -88,6 +88,7 @@ drop function if exists public.oa_doc_ptn_link_save(text, text, text, text);
 drop function if exists public.oa_doc_ptn_link(text, text, text);
 drop function if exists public._ptn_doc_kind_ok(text);
 drop function if exists public._ptn_jobs(public.ptn_partners);
+drop function if exists public._doc_cjob_amount(public.contracts);
 drop function if exists public._doc_cgot(jsonb);
 drop function if exists public._doc_cbase(jsonb);
 drop table if exists public.ptn_doc_jobs;

@@ -8,7 +8,7 @@
 -- - 일정에 적은 업체 일감(events.data.job)은 그대로 정산에 들어간다(기능·데이터 그대로).
 -- - 계약서 내용(contracts.data)은 바꾸지 않는다. 잇기는 새 표 ptn_doc_jobs 한 곳에만 적는다
 --   (서명 확인코드·계약서 앱 화면에 영향 없음).
--- - 계약서 줄 금액: 공급가액(수량×단가 합 − 할인). 계약서가 '부가세 포함 단가'면 그 금액 그대로 '포함'으로 둔다.
+-- - 계약서 줄 금액: 공급가액(수량×단가 합 − 할인) + 손님이 서명·합의한 추가 공사. 계약서가 '부가세 포함 단가'면 포함 금액 그대로 '포함'으로 둔다.
 --   정산 기준 금액은 지금처럼 업체 정산 조건(부가세 별도·포함)에 맞춰 _ptn_base로 맞춘다.
 -- - 잇기·바꾸기: 업체를 고칠 수 있는 사람(ptn.edit, 다다철거 회사 전체).
 --   견적서에서 업체를 고르고 그 견적서로 계약서를 만들면, 계약서를 만든 사람이 그 업체로 자동으로 잇는다.
@@ -43,6 +43,12 @@ language sql immutable set search_path = public as $$
   select coalesce(sum(public._doc_jsnum(x->>'amount')), 0)
   from jsonb_array_elements(case when jsonb_typeof(d->'payments') = 'array' then d->'payments' else '[]'::jsonb end) x $$;
 
+-- 계약서 일감 금액: 공급가액 + 손님이 서명했거나 합의한 추가 공사(변경 계약). 부가세 포함 계약이면 추가 공사도 포함 금액으로 더한다
+create or replace function public._doc_cjob_amount(c public.contracts) returns numeric
+language sql stable security definer set search_path = public as $$
+  select public._doc_cbase(c.data) + coalesce((select sum(public._doc_jsnum(x.snapshot->>(case when c.data->>'vat' = 'incl' then 'total' else 'supply' end)))
+    from public.change_orders x where x.contract_id = c.id and x.status in ('signed', 'agreed')), 0) $$;
+
 -- 업체 하나의 모든 일감: 일정에 적은 업체 일감 + 이 업체와 이은 서명 끝난 계약서
 create or replace function public._ptn_jobs(p public.ptn_partners)
 returns table(eid text, cid text, src text, start text, title text, amount numeric, vat text, rate text, paid boolean, paid_at text, fee_paid boolean)
@@ -55,7 +61,7 @@ language sql stable security definer set search_path = public as $$
   union all
   select null::text, c.id, 'contract'::text, coalesce(nullif(c.data->'work'->>'start', ''), c.data->>'date'),
     left(coalesce(nullif(c.data->'work'->>'name', ''), nullif(c.data->>'title', ''), nullif(c.data->'site'->>'addr', ''), c.data->>'no', ''), 80),
-    public._doc_cbase(c.data), case when c.data->>'vat' = 'incl' then 'incl' else 'excl' end, null::text,
+    public._doc_cjob_amount(c), case when c.data->>'vat' = 'incl' then 'incl' else 'excl' end, null::text,
     public._doc_ctotal(c.data) > 0 and public._doc_cgot(c.data) >= public._doc_ctotal(c.data), null::text, false
   from public.ptn_doc_jobs j join public.contracts c on c.id = j.contract_id
   where j.partner_id = p.id and c.status = 'signed' $$;
@@ -179,7 +185,7 @@ begin
       'mode', p.settle->>'mode', 'rate', p.settle->'rate', 'vat', p.settle->>'vat', 'at', l.linked_at, 'by', (select name from public.org_people where id = l.linked_by),
       'stopped', p.status = 'stopped', 'test', p.is_test) end,
     'suggest', sug, 'month', nullif(m, ''), 'signed', c.status = 'signed',
-    'base', public._doc_cbase(c.data), 'vat', c.data->>'vat',
+    'base', public._doc_cjob_amount(c), 'vat', c.data->>'vat',
     'stmt', st, 'sameMonthEvents', evn, 'canEdit', canedit,
     'options', case when canedit then coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name, 'kind', x.kind, 'kindLabel', public._ptn_kind_label(x.kind)) order by x.kind, x.name)
        from public.ptn_partners x where public._ptn_doc_kind_ok(x.kind) and x.status <> 'stopped' and not x.is_test), '[]'::jsonb) else '[]'::jsonb end);
@@ -242,12 +248,12 @@ begin
   if not public._org_can(a, 'ptn.view', 'dada', null, null, null) then return jsonb_build_object('error', 'NO_PERM'); end if;
   return jsonb_build_object('ok', true, 'items', coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'no', c.data->>'no',
       'title', left(coalesce(nullif(c.data->'work'->>'name', ''), nullif(c.data->>'title', ''), c.data->'site'->>'addr', ''), 60),
-      'month', left(coalesce(nullif(c.data->'work'->>'start', ''), c.data->>'date', ''), 7), 'status', c.status, 'base', public._doc_cbase(c.data),
+      'month', left(coalesce(nullif(c.data->'work'->>'start', ''), c.data->>'date', ''), 7), 'status', c.status, 'base', public._doc_cjob_amount(c),
       'fromQuote', j.quote_id is not null) order by j.linked_at desc)
     from (select * from public.ptn_doc_jobs where partner_id = p_partner order by linked_at desc limit 50) j join public.contracts c on c.id = j.contract_id), '[]'::jsonb));
 end $$;
 
-revoke execute on function public._doc_cbase(jsonb), public._doc_cgot(jsonb), public._ptn_jobs(public.ptn_partners), public._ptn_doc_kind_ok(text),
+revoke execute on function public._doc_cbase(jsonb), public._doc_cgot(jsonb), public._doc_cjob_amount(public.contracts), public._ptn_jobs(public.ptn_partners), public._ptn_doc_kind_ok(text),
   public._ptn_list_do(), public._ptn_stmt_do(text, text, text, jsonb) from public, anon, authenticated;
 revoke execute on function public.oa_doc_ptn_link(text, text, text), public.oa_doc_ptn_link_save(text, text, text, text),
   public.oa_doc_ptn_link_auto(text, text, text, text), public.oa_ptn_doc_jobs(text, text, text) from public;

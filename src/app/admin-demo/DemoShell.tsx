@@ -312,6 +312,9 @@ const same = (a: unknown, z: unknown) => JSON.stringify(sortKeys(a)) === JSON.st
 const DOC_KINDS: string[] = ["jobgiver", "client", "referrer"];
 /** 계약 공급가액(수량×단가 합 − 할인, 실제 DB _doc_cbase와 같음) */
 const cBase = (c: ContractData) => Math.round((c.items ?? []).reduce((a, it) => a + (Number(String(it.qty ?? "").replace(/[^0-9.-]/g, "")) || 0) * (Number(String(it.price ?? "").replace(/[^0-9.-]/g, "")) || 0), 0) - (Number(String(c.discount ?? "").replace(/[^0-9.-]/g, "")) || 0));
+/** 계약서 일감 금액: 공급가액 + 손님이 서명·합의한 추가 공사(실제 DB _doc_cjob_amount와 같음) */
+const cJob = (c: DemoContract) => cBase(c.data) + c.extra.changes.filter((x) => x.status === "signed" || x.status === "agreed")
+  .reduce((a, x) => a + (Number((x.snap as { supply?: number; total?: number } | undefined)?.[c.data.vat === "incl" ? "total" : "supply"]) || 0), 0);
 /** 업체 명부에 서명 끝난 계약서 일감을 더한다(실제 DB _ptn_list_do가 _ptn_jobs로 모으는 것과 같은 모양) */
 function withDocJobs(d: Db): PtnList {
   const data = d.ptn.data.map((p) => {
@@ -321,7 +324,7 @@ function withDocJobs(d: Db): PtnList {
     for (const c of add) {
       const m = (c.data.work?.start || c.data.date || "").slice(0, 7);
       if (!/^\d{4}-\d{2}$/.test(m)) continue;
-      const amt = cBase(c.data), base = c.data.vat === "incl" && p.settle?.vat !== "incl" ? Math.round(amt / 1.1) : amt;
+      const amt = cJob(c), base = c.data.vat === "incl" && p.settle?.vat !== "incl" ? Math.round(amt / 1.1) : amt;
       let row = months.find((x) => x.month === m);
       if (!row) { row = { month: m, count: 0, amount: 0, paid: 0, base: 0, calc: 0 }; months.push(row); }
       row.count += 1; row.contracts = (row.contracts ?? 0) + 1; row.amount += amt; row.base = (row.base ?? row.amount - amt) + base;
@@ -479,7 +482,7 @@ function docs(parts: string[], method: string, b: Record<string, unknown>): Resp
     const sp = qq?.data.quote?.partner ? d.ptn.data.find((x) => x.id === qq.data.quote!.partner!.id && DOC_KINDS.includes(x.kind)) : undefined;
     return json({ ok: true,
       link: p ? { partnerId: p.id, name: p.name, kind: p.kind, kindLabel: KIND_LABEL[p.kind as keyof typeof KIND_LABEL] ?? p.kind, mode: p.settle?.mode, rate: p.settle?.rate, vat: p.settle?.vat, at: cur!.at, by: cur!.by, stopped: p.status === "stopped", test: p.test } : null,
-      suggest: sp ? { id: sp.id, name: sp.name, quoteNo: qq!.data.no } : null, month: m, signed: c.status === "signed", base: cBase(c.data), vat: c.data.vat,
+      suggest: sp ? { id: sp.id, name: sp.name, quoteNo: qq!.data.no } : null, month: m, signed: c.status === "signed", base: cJob(c), vat: c.data.vat,
       stmt: st ? { status: st.status, deemed: st.deemed } : null, sameMonthEvents: 0, canEdit,
       options: canEdit ? d.ptn.data.filter((x) => DOC_KINDS.includes(x.kind) && x.status !== "stopped" && !x.test).map((x) => ({ id: x.id, name: x.name, kind: x.kind, kindLabel: KIND_LABEL[x.kind as keyof typeof KIND_LABEL] ?? x.kind })) : [] });
   }
@@ -591,7 +594,7 @@ function partners(parts: string[], method: string, b: Record<string, unknown>, u
     if (!canAt(ac, "ptn.view", { company: "dada", branch: null, team: null, owner: null })) return json({ error: "이 일을 할 권한이 없어요.", code: "NO_PERM" }, 403);
     return json({ ok: true, items: Object.entries(d.doclinks).filter(([, l]) => l.partnerId === parts[1]).map(([cid, l]) => {
       const c = d.contracts.find((x) => x.id === cid);
-      return c ? { id: c.id, no: c.data.no, title: c.data.work?.name || c.data.title || c.data.site?.addr || "", month: (c.data.work?.start || c.data.date || "").slice(0, 7), status: c.status, base: cBase(c.data), fromQuote: Boolean(l.quoteId) } : null;
+      return c ? { id: c.id, no: c.data.no, title: c.data.work?.name || c.data.title || c.data.site?.addr || "", month: (c.data.work?.start || c.data.date || "").slice(0, 7), status: c.status, base: cJob(c), fromQuote: Boolean(l.quoteId) } : null;
     }).filter(Boolean) });
   }
   if (!parts[1] && method === "GET")

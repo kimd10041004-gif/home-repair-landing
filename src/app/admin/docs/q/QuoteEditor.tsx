@@ -102,7 +102,7 @@ export default function QuoteEditor({ id }: { id?: string }) {
     // 상담·업체 목록이 둘 다 온 뒤 한 번만(ref로 막음)
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setQ((x) => (x && !x.partner ? applyPartner(x, opt, null, rid).q : x));
-    toast(`${opt.name}에서 받은 상담이라 ${opt.name} ${ruleIsEmpty(opt.rule) ? "일로 적었어요" : "기준을 적용했어요"}.`, "neutral");
+    toast(`${opt.name}에서 받은 상담이라 ${ruleIsEmpty(opt.rule) ? "이 업체 일로 적었어요" : "이 업체 기준을 적용했어요"}.`, "neutral");
   }, [id, q, partners, from]);
 
   if (err) return <Page>{head}<Notice tone="danger">{err}</Notice></Page>;

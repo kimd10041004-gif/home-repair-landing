@@ -52,11 +52,11 @@ export default function PartnerJob({ cid }: { cid: string }) {
   const where = r.signed ? `${m} 정산에 들어가요` : `서명이 끝나면 ${m} 정산에 들어가요`;
   return (
     <>
-      <Group title="업체 일감" footer={l ? `공급가액 ${won(r.base)} 기준으로 업체 정산 조건에 맞춰 계산해요. 계약서 내용은 바뀌지 않아요.` : undefined}>
+      <Group title="업체 일감" footer={l ? `일감 금액 ${won(r.base)}(${r.vat === "incl" ? "부가세 포함" : "공급가액"}, 손님이 서명한 추가 공사 포함)으로 업체 정산 조건에 맞춰 계산해요. 계약서 내용은 바뀌지 않아요.` : undefined}>
         {l ? (
           <>
             <Row title={l.name} chip={{ text: l.kindLabel, tone: "info" }} href={withAs(`${base}/partners/${l.partnerId}`)}
-              sub={[rate, where].filter(Boolean).join(" · ")} meta={l.by ? `${l.by}님이 이음` : undefined} />
+              sub={[rate, where].filter(Boolean).join(" · ")} meta={l.by ? `${l.by}${l.by.endsWith("님") ? "" : "님"}이 이음` : undefined} />
             {r.stmt && <Row title={`${m} 정산서`} right={<Chip tone={r.stmt.status === "objected" ? "danger" : r.stmt.status === "confirmed" || r.stmt.deemed ? "success" : "warn"}>{r.stmt.deemed ? "확인된 것으로 봄" : STMT_TEXT[r.stmt.status] ?? r.stmt.status}</Chip>}
               sub="이은 뒤에 만든 정산서에만 이 계약이 들어가요." />}
             {r.sameMonthEvents > 0 && (

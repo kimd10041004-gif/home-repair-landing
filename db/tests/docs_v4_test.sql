@@ -106,6 +106,12 @@ do $$ declare r jsonb; begin
   assert not exists(select 1 from public.ptn_doc_jobs where contract_id = 'cV4sign02'), 'unlinked';
   assert exists(select 1 from public.org_log where action = 'ptn.doclink' and target_id = 'cV4sign02'), 'org log';
   assert exists(select 1 from public.ptn_log where ref = 'pV40001' and ev = 'doc.unlink'), 'ptn log';
+  -- 손님이 서명한 추가 공사는 일감 금액에 더해짐(취소된 것은 빼고)
+  insert into public.change_orders(token, id, contract_id, no, snapshot, status) values
+    ('tokCOv4a', 'coV4a001', 'cV4sign01', 1, '{"supply":200000,"vat":20000,"total":220000}', 'signed'),
+    ('tokCOv4b', 'coV4b001', 'cV4sign01', 2, '{"supply":900000,"vat":90000,"total":990000}', 'void');
+  assert (select amount from public._ptn_jobs(pg_temp.p('pV40001')) where cid = 'cV4sign01') = 1200000, 'change order added';
+  assert (public.oa_doc_ptn_link(pg_temp.k(), null, 'cV4sign01') ->> 'base')::numeric = 1200000, 'link base with change';
   -- 계약서가 지워지면 잇기도 같이
   delete from public.contracts where id = 'cV4draft1';
   assert not exists(select 1 from public.ptn_doc_jobs where contract_id = 'cV4draft1'), 'cascade';

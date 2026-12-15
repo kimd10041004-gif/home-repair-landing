@@ -14,7 +14,14 @@ export const leadCtx = (l: Pick<Lead, "company" | "branch" | "assignee">): Ctx =
   owner: l.assignee || null,
 });
 
-export const canSeeLead = (a: Actor, l: Lead) => canAt(a, "inq.view", leadCtx(l));
+/**
+ * 볼 수 있는지: 맡은 사람 기준 범위 안이거나, '맡은 것만' 권한이라도 내가 직접 넣은(가져온) 상담이면 진행 상황은 본다.
+ * 넣은 사람이 보는 것은 보기만이다. 고치기·연락처는 맡은 사람 기준(canEditLead·maskLead) 그대로.
+ */
+export const canSeeLead = (a: Actor, l: Lead) => canAt(a, "inq.view", leadCtx(l)) || isMyLead(a, l);
+/** 내가 직접 넣은 상담(맡은 사람이 바뀌었어도) */
+export const isMyLead = (a: Actor, l: Pick<Lead, "by" | "company" | "branch">) =>
+  !a.root && Boolean(l.by) && l.by === a.id && canAt(a, "inq.view", { ...leadCtx({ ...l, assignee: undefined }), owner: l.by ?? null });
 export const canEditLead = (a: Actor, l: Lead) => canAt(a, "inq.edit", leadCtx(l));
 
 /** 다른 사람에게 맡기거나 맡긴 것을 바꾸려면: 그 상담을 '맡은 것만'보다 넓게 고칠 수 있어야 한다 */

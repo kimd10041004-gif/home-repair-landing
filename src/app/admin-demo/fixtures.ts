@@ -36,6 +36,9 @@ export function demoLeads(): Lead[] {
       log: [{ at: ago(48), ...by("park"), kind: "call", text: "내일 오후 방문 약속" }, { at: ago(20), ...by("park"), kind: "visit", text: "내일 오후 2시" }] }, 50, 20),
     lead({ area: "예시 화성 동탄", status: "won", source: "referral", name: "예시 고객E", phone: "010-0000-0005", consentAt: "", docs: { contract: { id: "CDemo0001", no: "D-2612-001" } } }, 200, 150),
     lead({ area: "예시 부천 중동", status: "lost", name: "예시 고객F", phone: "010-0000-0006" }, 400, 300),
+    // 영업(정예시)이 영업처에서 받아 넣은 일: 하나는 상담 직원이 맡아 견적까지(영업은 보기만), 하나는 영업이 직접 맡음
+    lead({ area: "예시 고양 일산동구 장항동", status: "quoted", source: "partner", name: "예시 고객G", phone: "010-0000-0007", consentAt: "", by: "pDemoNew01", fromSales: { id: "sDemo00005", name: "예시 프랜차이즈" }, assignee: "pDemoPark1", quoteAmount: 2860000, memo: "가맹점 이전, 상가 22평 원상복구" }, 30, 4),
+    lead({ area: "예시 서울 마포구 서교동", status: "new", source: "partner", name: "예시 고객H", phone: "010-0000-0008", consentAt: "", by: "pDemoNew01", fromSales: { id: "sDemo00001", name: "예시 인테리어" }, assignee: "pDemoNew01", memo: "카페 철거, 다음 주 공사" }, 3),
   ];
 }
 
@@ -120,7 +123,7 @@ export function demoOrg(): OrgData {
       role("r-owner", "사장", "그 회사의 모든 일. 고칠 수 없는 역할이에요.", ALL, 1, true),
       role("r-manager", "실장", "운영 전반. 돈이 나가는 일과 직원 권한은 사장님 승인.", { "inq.view": "company", "inq.edit": "company", "inq.approve": "company", "sales.view": "company", "sales.edit": "company", "quote.view": "company", "quote.edit": "company", "contract.view": "company", "contract.edit": "company", "site.view": "company", "site.edit": "company", "sched.view": "company", "sched.edit": "company", "ptn.view": "company", "ptn.edit": "company", "settle.view": "company", "settle.edit": "company", "pay.view": "company", "pay.edit": "company", "money.view": "company", "cust.pii": "company", "staff.view": "company", "web.view": "company", "web.edit": "company", "org.view": "company" }, 10),
       role("r-inbound", "상담", "들어오는 문의를 받아 견적까지. 맡은 상담만 봐요.", { "inq.view": "own", "inq.edit": "own", "quote.view": "own", "quote.edit": "own", "cust.pii": "own", "sched.view": "company" }, 20),
-      role("r-outbound", "영업", "업체·고객사에 먼저 연락해 일감을 만들어요. 맡은 연락만 봐요.", { "sales.view": "own", "sales.edit": "own", "inq.view": "own", "inq.edit": "own", "ptn.view": "company", "cust.pii": "own" }, 30),
+      role("r-outbound", "영업", "업체·고객사에 먼저 연락해 일감을 만들어요. 내가 맡은 연락처와 내가 가져온 일만 봐요.", { "sales.view": "own", "sales.edit": "own", "inq.view": "own", "inq.edit": "own", "cust.pii": "own" }, 30),
       role("r-partner-mgr", "업체 관리", "업체 가입·계정·현장 요청.", { "ptn.view": "company", "ptn.edit": "company", "settle.view": "company", "contract.view": "company" }, 40),
       role("r-settle", "정산", "정산서를 만들고 지급을 요청해요. 지급 승인은 사장님.", { "settle.view": "company", "settle.edit": "company", "pay.view": "company", "pay.edit": "company", "ptn.view": "company", "contract.view": "company", "money.view": "company" }, 50),
       role("r-leader", "팀장", "우리 팀 현장 일지·사진·일정.", { "site.view": "team", "site.edit": "team", "sched.view": "team", "cust.pii": "team" }, 60),
@@ -166,6 +169,8 @@ export function demoSales(): SalesTarget[] {
     t("sDemo00004", "예시 건설", "builder", "meeting", 5, "고양", 4),
     t("sDemo00005", "예시 프랜차이즈", "franchise", "won", null, "전국", 6),
     t("sDemo00006", "예시 공인중개", "realty", "refused", null, "마포", 2, { dnc: true }),
+    // 다른 직원(실장 김예시)이 맡은 곳: 영업(정예시)으로 보면 안 보여야 한다
+    t("sDemo00007", "예시 리모델링", "interior", "interested", 1, "분당", 2, { owner: "pDemoKim01", ownerName: "김예시" }),
   ];
 }
 export function demoSalesLog(): SalesTouch[] {

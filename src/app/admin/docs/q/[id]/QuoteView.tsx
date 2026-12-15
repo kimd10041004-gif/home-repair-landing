@@ -162,6 +162,7 @@ export default function QuoteView({ id }: { id: string }) {
               <KV k="이메일" v={q.custEmail} />
             </Group>
             <Group title="견적 조건">
+              <KV k="업체 기준" v={q.partner?.name} sub={q.partner?.pct ? `할인 ${q.partner.pct}%${q.partner.auto === false ? " (금액 직접 고침)" : ""}` : undefined} />
               <KV k="부가세" v={vat} />
               <KV k="유효 기간" v={q.validDays && q.validDays !== "0" ? `${q.validDays}일` : undefined} />
               <KV k="증빙" v={q.proof ? PROOF[q.proof] ?? q.proof : undefined} sub={q.proofWhen ? PROOF_WHEN[q.proofWhen] ?? q.proofWhen : undefined} />

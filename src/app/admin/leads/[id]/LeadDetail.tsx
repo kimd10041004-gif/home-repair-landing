@@ -243,6 +243,7 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
       <DetailLayout
         main={<>
           <Slot n={1}>
+      {!canEdit && <Notice>다른 직원이 맡은 상담이에요. 진행 상황만 볼 수 있고, 고치기·연락은 맡은 사람이 해요.</Notice>}
       {lead.piiHidden ? (
         <Notice>손님 연락처는 가려져 있어요. 연락처를 볼 권한이 있는 사람이 연락해 주세요.</Notice>
       ) : digits ? (
@@ -325,14 +326,17 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
           right={<span className={`text-[15px] font-medium ${dueNext ? "text-[#d22030]" : lead.nextAt ? "text-[#191f28]" : "text-[#8b95a1]"}`}>{lead.nextAt ? visitText(lead.nextAt) : "안 정함"}</span>} />}
         {(lead.visitAt || lead.status === "visit") && <Row title="방문 약속" onClick={canEdit ? () => setSheet("visit") : undefined}
           right={<span className={`text-[15px] font-medium ${lead.visitAt ? "text-[#191f28]" : "text-[#8b95a1]"}`}>{lead.visitAt ? visitText(lead.visitAt) : "날짜 안 정함"}</span>} />}
-        {docs.quote ? <Row title="견적서" sub={`${docs.quote.no}${docs.quote.total ? ` · ${won(docs.quote.total)}` : ""}`} href={quoteHref} right={<span className="flex items-center gap-2"><SideButton href={quoteHref} /><Chip tone="accent">보기</Chip></span>} />
+        {lead.fromSales && <Row title="영업처" sub="이곳에서 받은 일감이에요" right={<span className="text-[15px] font-medium text-[#191f28]">{lead.fromSales.name}</span>} />}
+        {docs.quote && !canEdit ? <Row title="견적서" sub={`${docs.quote.no}${docs.quote.total ? ` · ${won(docs.quote.total)}` : ""}`} right={<Chip>보냄</Chip>} />
+          : docs.quote ? <Row title="견적서" sub={`${docs.quote.no}${docs.quote.total ? ` · ${won(docs.quote.total)}` : ""}`} href={quoteHref} right={<span className="flex items-center gap-2"><SideButton href={quoteHref} /><Chip tone="accent">보기</Chip></span>} />
           : canQuote && lead.status !== "won" && lead.status !== "lost" ? <Row title="견적서" sub="손님 정보를 채워 바로 써요" href={quoteNew} right={<span className="flex items-center gap-2"><SideButton href={quoteNew} label="옆에 쓰기" /><Chip>쓰기</Chip></span>} /> : null}
-        {docs.contract ? <Row title="계약서" sub={docs.contract.no} href={contractHref} right={<Chip tone="accent">보기</Chip>} /> : null}
+        {docs.contract && !canEdit ? <Row title="계약서" sub={docs.contract.no} right={<Chip tone="success">계약</Chip>} />
+          : docs.contract ? <Row title="계약서" sub={docs.contract.no} href={contractHref} right={<Chip tone="accent">보기</Chip>} /> : null}
         {lead.quoteAmount ? <Row title="보낸 견적" onClick={canEdit ? openQuoteSheet : undefined} right={<span className="text-[15px] font-medium text-[#191f28]">{lead.quoteAmount.toLocaleString("ko-KR")}원</span>} /> : null}
         <Row title="담당" onClick={canAssign && people && people.length > 0 ? () => setSheet("assign") : undefined}
           right={<span className={`text-[15px] font-medium ${lead.assignee ? "text-[#191f28]" : "text-[#8b95a1]"}`}>{lead.assignee ? who(lead.assignee) : "담당 없음"}</span>} />
         {lead.siteId
-          ? <Row title="현장 일지" sub="이 상담으로 만든 현장" href={`/admin/sites/${lead.siteId}`} right={<Chip tone="accent">있음</Chip>} />
+          ? <Row title="현장 일지" sub="이 상담으로 만든 현장" href={canEdit ? `/admin/sites/${lead.siteId}` : undefined} right={<Chip tone="accent">있음</Chip>} />
           : <Row title="계약·현장 일지" sub="서명 끝난 계약서 고르기 또는 바로 만들기" onClick={canEdit ? () => setSheet("contract") : undefined} right={<Chip>아직</Chip>} />}
       </Group>
 

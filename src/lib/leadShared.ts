@@ -54,6 +54,10 @@ export type LeadSubmission = {
   quote: LeadQuote | null;
   consentAt: string; // 손님이 직접 낸 신청만. 사장님이 직접 넣은 상담은 ""
   source?: LeadSource;
+  /** 직접 넣은 직원(org_people.id). 맡은 사람이 바뀌어도 넣은 사람은 진행 상황을 볼 수 있다(고치기는 맡은 사람만). 홈페이지 신청·사장님은 없음 */
+  by?: string;
+  /** 영업 연락할 곳에서 받은 일감이면 그곳(영업 실적·'내가 가져온 일'에 쓴다) */
+  fromSales?: { id: string; name: string };
 };
 
 export type LeadState = {

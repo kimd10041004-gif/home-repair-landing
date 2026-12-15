@@ -8,7 +8,8 @@ import { CHANNEL_LABEL, RESULT_LABEL, SALES_KIND_LABEL, SALES_STATUS_LABEL, type
 import { Empty, Group, NextCard, PageHead, Row, Sheet } from "../../partners/ui";
 import { btnBlock, ghost, input, label } from "../../partners/parts";
 import { call, errText } from "../../staff/shared";
-import { ask, toast, Skeleton, ContactBar, DetailLayout, MoreMenu, Page, Slot, shortDate, whenText } from "../../ds";
+import { ask, toast, Skeleton, ContactBar, DetailLayout, MoreMenu, Page, Slot, shortDate, whenText, Chip } from "../../ds";
+import { LEAD_STAGE_LABEL, type LeadStatus } from "@/lib/leadShared";
 import { dueText, SalesForm, seoulToday } from "../SalesList";
 
 const addDays = (ymd: string, n: number) => {
@@ -23,6 +24,9 @@ const CHANNELS: TouchChannel[] = ["call", "sms", "kakao", "visit", "email"];
 const NEXT_BY_RESULT: Partial<Record<TouchResult, number>> = { no_answer: 1, talked: 14, interested: 3, meeting: 7, etc: 7 };
 /** 12/11 17:34 */
 const when = (s: string) => whenText(s);
+/** 이 영업처에서 들어온 상담(내가 볼 수 있는 것만, 서버가 거른 것) */
+type FromLead = { id: string; area: string; status: LeadStatus; createdAt: string; quoteAmount: number | null; contract: boolean; mine: boolean; readOnly: boolean };
+type DetailRes = { item: SalesTarget; log: SalesTouch[]; leads?: FromLead[]; canAddLead?: boolean; canAddPartner?: boolean };
 
 export default function SalesDetail({ id, base = "/admin" }: { id: string; base?: string }) {
   const [t, setT] = useState<SalesTarget | null>(null);
@@ -31,21 +35,23 @@ export default function SalesDetail({ id, base = "/admin" }: { id: string; base?
   const [sheet, setSheet] = useState<"touch" | "edit" | "owner" | null>(null);
   const [people, setPeople] = useState<{ id: string; name: string }[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
+  const [more, setMore] = useState<Omit<DetailRes, "item" | "log">>({});
   const today = seoulToday();
 
   const load = useCallback(async () => {
     try {
-      const r = await call<{ item: SalesTarget; log: SalesTouch[] }>(`/api/admin/sales/${id}`, "GET");
+      const r = await call<DetailRes>(`/api/admin/sales/${id}`, "GET");
       setT(r.item);
       setLog(r.log);
+      setMore({ leads: r.leads, canAddLead: r.canAddLead, canAddPartner: r.canAddPartner });
     } catch (e) {
       setErr(errText(e));
     }
   }, [id]);
   useEffect(() => {
     let live = true;
-    call<{ item: SalesTarget; log: SalesTouch[] }>(`/api/admin/sales/${id}`, "GET")
-      .then((r) => live && (setT(r.item), setLog(r.log)))
+    call<DetailRes>(`/api/admin/sales/${id}`, "GET")
+      .then((r) => live && (setT(r.item), setLog(r.log), setMore({ leads: r.leads, canAddLead: r.canAddLead, canAddPartner: r.canAddPartner })))
       .catch((e) => live && setErr(errText(e)));
     return () => {
       live = false;
@@ -94,8 +100,11 @@ export default function SalesDetail({ id, base = "/admin" }: { id: string; base?
       {t.dnc ? (
         <NextCard title="연락 거절" text="다시 연락하지 말라고 한 곳이에요. 연락 목록에서 빠져 있어요." tone="none" />
       ) : t.status === "won" ? (
-        <NextCard title="거래 시작" text={t.partner_id ? "업체 명부에 넣었어요." : "업체 명부에 넣으면 현장 요청·정산까지 이어져요."} tone="done"
-          action={!t.partner_id ? <Link href={`${base}/partners?add=1&name=${encodeURIComponent(t.name)}`} className={btnBlock}>업체로 등록하기</Link> : undefined} />
+        <NextCard title="거래 시작" tone="done"
+          text={t.partner_id ? "업체 명부에 넣었어요. 이곳이 주는 일은 아래 '이곳에서 받은 일'로 넣어 주세요."
+            : more.canAddPartner ? "업체 명부에 넣으면 현장 요청·정산까지 이어져요."
+            : "업체 명부에 넣는 것은 사장님·실장이 해요. 거래 시작을 알려 주세요. 이곳이 주는 일은 아래 '이곳에서 받은 일'로 넣으면 돼요."}
+          action={!t.partner_id && more.canAddPartner ? <Link href={`${base}/partners?add=1&name=${encodeURIComponent(t.name)}`} className={btnBlock}>업체로 등록하기</Link> : undefined} />
       ) : (
         <NextCard title={`다음 연락 · ${d.text}`} tone={d.tone} text={log[0] ? `지난번: ${CHANNEL_LABEL[log[0].channel]} · ${RESULT_LABEL[log[0].result]}${log[0].memo ? ` · ${log[0].memo}` : ""}` : "아직 연락 전이에요."}
           action={t.canEdit ? <button type="button" className={canCall ? `${ghost} w-full` : btnBlock} onClick={() => setSheet("touch")}>연락 결과 남기기</button> : undefined} />
@@ -103,6 +112,18 @@ export default function SalesDetail({ id, base = "/admin" }: { id: string; base?
 
           </Slot>
           <Slot n={3}>
+      {/* 이 영업처가 준 일감: 상담으로 넣으면 견적·계약까지 이어지고, 다른 사람이 맡아도 여기서 진행을 본다 */}
+      {(more.canAddLead || (more.leads?.length ?? 0) > 0) && !t.dnc && (
+        <Group title={`이곳에서 받은 일 ${more.leads?.length ?? 0}건`}
+          aside={more.canAddLead ? <Link href={`${base}/leads?new=1&sales=${encodeURIComponent(t.id)}&salesName=${encodeURIComponent(t.name)}`} className="-my-2 inline-flex min-h-11 items-center text-[14px] font-semibold text-[#23392f]">+ 일감 넣기</Link> : undefined}
+          footer={more.leads?.length ? "내가 넣은 일은 다른 사람이 맡아도 여기서 진행을 볼 수 있어요(고치기는 맡은 사람이 해요)." : undefined}>
+          {more.leads?.length ? more.leads.map((l) => (
+            <Row key={l.id} href={`${base}/leads/${l.id}`} title={l.area}
+              sub={[l.quoteAmount ? `견적 ${l.quoteAmount.toLocaleString("ko-KR")}원` : "", l.contract ? "계약서 이어짐" : "", l.mine ? "내가 맡음" : l.readOnly ? "다른 직원이 맡음 · 보기만" : ""].filter(Boolean).join(" · ") || undefined}
+              right={<Chip tone={l.status === "won" ? "success" : l.status === "lost" ? "neutral" : "info"}>{LEAD_STAGE_LABEL[l.status] ?? l.status}</Chip>} rightSub={shortDate(l.createdAt.slice(0, 10))} />
+          )) : <li><Empty title="아직 받은 일이 없어요" text="이곳에서 견적·철거 문의를 받으면 '+ 일감 넣기'로 상담에 넣어 주세요. 견적·계약까지 한 흐름으로 이어져요." /></li>}
+        </Group>
+      )}
       <Group title={`연락 기록 ${log.length}번`}>
         {log.length ? log.map((x) => (
           <Row key={x.id} title={`${CHANNEL_LABEL[x.channel]} · ${RESULT_LABEL[x.result]}`} sub={[x.memo, x.next_at ? `다음 연락 ${shortDate(x.next_at)}` : ""].filter(Boolean).join(" · ") || undefined}

@@ -72,9 +72,13 @@ export type QuoteData = {
     items?: QuoteItem[]; stages?: { id?: string; name?: string; pct?: string; when?: string }[];
     vat?: string; discount?: string; roundDown?: boolean; validDays?: string; include?: string; exclude?: string; remarks?: string;
     proof?: string; proofWhen?: string; account?: string; tpl?: string; sample?: boolean; titleAuto?: boolean; approval?: { at?: number };
+    /** 업체별 견적 기준을 적용한 견적서(새 관리 화면). 계약서 앱 견적서 도구는 이 칸을 쓰지 않고 그대로 둔다 */
+    partner?: QuotePartner;
   };
 };
 export type QuoteDetail = { ok: boolean; updated?: number; data: QuoteData };
+/** 견적서에 적용한 업체 기준: 업체·할인율(합계에 따라 할인 금액이 따라감, 손으로 고치면 auto=false) */
+export type QuotePartner = { id: string; name: string; pct?: number; auto?: boolean };
 
 /** 계약서 상태 */
 // draft·request·signed는 계약서 앱 저장 함수(op_save)가 받는 세 가지(12/14 DB 함수에서 확인)

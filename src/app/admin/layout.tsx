@@ -24,7 +24,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       {/* 관리 화면 글꼴: Pretendard(자체 호스팅, 쓰는 글자 조각만 내려받음) */}
       {/* eslint-disable-next-line @next/next/no-css-tags */}
       <link rel="stylesheet" href="/fonts/pretendard/pretendardvariable-dynamic-subset.css" precedence="default" />
-      <AdminNav tabs={a ? tabs : undefined} staffName={a && !a.root ? a.name : undefined} menus={menus} />
+      <AdminNav tabs={a ? tabs : undefined} staffName={a && !a.root ? a.name : undefined} menus={menus} who={a?.id} />
       {children}
     </div>
   );

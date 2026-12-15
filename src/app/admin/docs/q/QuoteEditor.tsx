@@ -8,9 +8,17 @@ import { useRouter } from "next/navigation";
 import { CLIENT_KIND, PROOF, PROOF_WHEN, QUOTE_REMARKS, QUOTE_TYPE_DEFAULTS, QUOTE_UNITS, QUOTE_VAT, SITE_TYPE, num, quoteAutoTitle, quoteSum, won, type DocMeta, type QuoteBody, type QuoteDetail, type QuoteItem } from "@/lib/docsShared";
 import { ask, DetailLayout, ghostOnWhite, Slot, Icon, Notice, Page, PageHead, Sheet, Skeleton, smallGhost, toast, SearchBox } from "../../ds";
 import { Area, Card, Field, linkLeadDoc, Num, Pick, rid, SaveBar, Text, Toggle, useBase, useLeadParam, useLeaveGuard, withAs, Won } from "../form";
+import { CAT_TYPES, CAT_UPDATED, catalogFor, catFollowsArea, findCat, type CatRow } from "@/lib/priceBook";
+import { applyPartner, followPartnerDiscount, priceFor, ruleSummary, type PartnerQuoteOption, type PartnerQuoteRule } from "@/lib/partnerQuote";
 
 // 견적서 도구 blankItem·blankQuote(type)와 같은 처음 값
 const newItem = (p?: Partial<QuoteItem>): QuoteItem => ({ id: rid(), key: "", name: "", spec: "", qty: "", unit: "식", price: "", areaLink: false, ...p });
+// 단가표 품목 → 견적 항목(quote.js itemFromCat과 같음). 업체 기준이 있으면 그 업체 단가로
+const fromCat = (r: CatRow, qty: number | "A" | null, area: string | undefined, rule: PartnerQuoteRule | null): QuoteItem => {
+  const pr = priceFor(rule, r);
+  return newItem({ key: r[0], name: r[1], spec: r[2], unit: r[3], price: pr === null ? "" : String(pr), qty: qty === "A" ? (area ?? "") : qty === null ? "" : String(qty), areaLink: qty === "A" });
+};
+const hasWork = (items: QuoteItem[] | undefined) => (items ?? []).some((it) => (it.name ?? "").trim() || num(it.price));
 const blank = (type = "apt"): QuoteBody => {
   const T = QUOTE_TYPE_DEFAULTS[type] ?? QUOTE_TYPE_DEFAULTS.apt;
   return {
@@ -34,6 +42,10 @@ export default function QuoteEditor({ id }: { id?: string }) {
   const [saving, setSaving] = useState(false);
   const [picker, setPicker] = useState(false);
   const [pq, setPq] = useState("");
+  // 단가표·철거 종류 고르기, 업체별 견적 기준
+  const [catOpen, setCatOpen] = useState<"cat" | "tpl" | null>(null);
+  const [cq, setCq] = useState("");
+  const [partners, setPartners] = useState<PartnerQuoteOption[] | null>(null);
   const lead = useLeadParam();
   // 상담에서 넘어왔으면 그 상담의 손님 정보·손님이 계산한 내용(참고)
   const [from, setFrom] = useState<{ area: string; name: string; summary?: string; total?: number; memo?: string } | null>(null);
@@ -56,6 +68,7 @@ export default function QuoteEditor({ id }: { id?: string }) {
 
   useEffect(() => {
     fetch("/api/admin/docs/meta", { cache: "no-store" }).then((r) => r.json()).then((m: DocMeta) => setMeta(m)).catch(() => setMeta(null));
+    fetch("/api/admin/docs/partner-rules", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => setPartners(Array.isArray(d?.items) ? d.items : [])).catch(() => setPartners([]));
     if (!id) return;
     fetch(`/api/admin/docs/q/${id}`, { cache: "no-store" })
       .then(async (x) => ({ ok: x.ok, body: await x.json().catch(() => null) }))
@@ -82,8 +95,55 @@ export default function QuoteEditor({ id }: { id?: string }) {
   if (!q) return <Page>{head}<Skeleton rows={6} /></Page>;
   if (meta && !meta.canEditQuote) return <Page>{head}<Notice tone="warn">견적서를 쓰고 고칠 권한이 없어요. 직원·권한에서 &lsquo;견적 고치기&rsquo;가 있는 역할만 쓸 수 있어요.</Notice></Page>;
 
-  const set = (p: Partial<QuoteBody>) => setQ((x) => (x ? { ...x, ...p } : x));
-  const setItem = (i: number, p: Partial<QuoteItem>) => setQ((x) => (x ? { ...x, items: (x.items ?? []).map((it, j) => (j === i ? { ...it, ...p } : it)) } : x));
+  // 할인을 손으로 고치면 업체 자동 할인은 멈춘다. 항목이 바뀌면 업체 할인율대로 할인 금액이 따라간다
+  const set = (p: Partial<QuoteBody>) => setQ((x) => {
+    if (!x) return x;
+    const y: QuoteBody = { ...x, ...p };
+    if ("discount" in p && x.partner?.auto) y.partner = { ...x.partner, auto: false };
+    return "items" in p ? followPartnerDiscount(y) : y;
+  });
+  const setItem = (i: number, p: Partial<QuoteItem>) => setQ((x) => (x ? followPartnerDiscount({ ...x, items: (x.items ?? []).map((it, j) => (j === i ? { ...it, ...p } : it)) }) : x));
+  const type = q.siteType ?? "apt";
+  const curOpt = q.partner ? (partners ?? []).find((p) => p.id === q.partner!.id) ?? null : null;
+  const curRule = curOpt?.rule ?? null;
+
+  function choosePartner(pid: string) {
+    if (!q) return;
+    const opt = pid ? (partners ?? []).find((p) => p.id === pid) ?? null : null;
+    if ((opt?.id ?? "") === (q.partner?.id ?? "")) return;
+    // 앞서 고른 업체 기준(지금 목록에 없으면 단가는 비교하지 않음)
+    const prev = q.partner ? curOpt ?? { id: q.partner.id, name: q.partner.name, kind: "", rule: {} } : null;
+    const r = applyPartner(q, opt, prev, rid);
+    setQ(r.q);
+    const bits = [r.changed ? `단가 ${r.changed}줄` : "", r.removedEntry ? "진입비 뺌" : "", opt?.rule.discountPct ? `할인 ${opt.rule.discountPct}%` : ""].filter(Boolean).join(", ");
+    toast(opt ? `${opt.name} 기준을 적용했어요.${bits ? ` (${bits})` : ""}` : `기본 단가표로 돌렸어요.${r.changed ? ` (단가 ${r.changed}줄)` : ""}`);
+  }
+  function addCat(r: CatRow) {
+    setQ((x) => {
+      if (!x) return x;
+      const it = fromCat(r, catFollowsArea(r) ? "A" : 1, x.area, curRule);
+      const a = (x.items ?? []).filter((y) => y.name || y.price);
+      return followPartnerDiscount({ ...x, items: [...a, it] });
+    });
+    const pr = priceFor(curRule, r);
+    toast(`'${r[1]}' 넣었어요.${pr === null ? " 단가를 넣어 주세요." : ""}`, "neutral");
+  }
+  async function applyTpl(tid: string) {
+    const tpl = CAT_TYPES[type]?.tpls.find((t) => t.id === tid);
+    if (!q || !tpl) return;
+    if (hasWork(q.items) && !(await ask({ title: `지금 항목을 '${tpl.label}' 구성으로 바꿀까요?`, text: "적어 둔 항목은 지워지고 구성 항목으로 채워져요.", ok: "바꾸기" }))) return;
+    setQ((x) => {
+      if (!x) return x;
+      let its = tpl.items.map(([k, qty]) => { const r = findCat(type, k); return r ? fromCat(r, qty, x.area, curRule) : null; }).filter((v): v is QuoteItem => v !== null);
+      if (curRule?.entry === "waive") its = its.filter((it) => it.key !== "entry");
+      const y: QuoteBody & { tpl?: string } = { ...x, items: its, tpl: tid };
+      if (x.titleAuto || !x.title?.trim()) { y.title = quoteAutoTitle(y); y.titleAuto = true; }
+      return followPartnerDiscount(y);
+    });
+    setCatOpen(null);
+    const blanks = tpl.items.filter(([k]) => findCat(type, k)?.[4] === null).length;
+    toast(`'${tpl.label}' 구성으로 채웠어요.${blanks ? ` 단가 직접 입력 ${blanks}개를 채워 주세요.` : " 수량·단가를 확인해 주세요."}`);
+  }
   const items = q.items ?? [];
   const stages = q.stages ?? [];
   const pctSum = stages.reduce((s, x) => s + num(x.pct), 0);
@@ -111,7 +171,7 @@ export default function QuoteEditor({ id }: { id?: string }) {
   }
   function setArea(v: string) {
     // '평수 따라' 켠 항목은 수량이 면적을 따라감
-    setQ((x) => (x ? { ...x, area: v, items: (x.items ?? []).map((it) => (it.areaLink ? { ...it, qty: v } : it)) } : x));
+    setQ((x) => (x ? followPartnerDiscount({ ...x, area: v, items: (x.items ?? []).map((it) => (it.areaLink ? { ...it, qty: v } : it)) }) : x));
   }
   function move(i: number, d: -1 | 1) {
     setQ((x) => {
@@ -125,13 +185,13 @@ export default function QuoteEditor({ id }: { id?: string }) {
   async function removeItem(i: number) {
     const it = items[i];
     if ((it.name || it.price) && !(await ask({ title: `'${it.name || `항목 ${i + 1}`}'을 뺄까요?`, ok: "빼기", danger: true }))) return;
-    setQ((x) => (x ? { ...x, items: (x.items ?? []).filter((_, j) => j !== i) } : x));
+    setQ((x) => (x ? followPartnerDiscount({ ...x, items: (x.items ?? []).filter((_, j) => j !== i) }) : x));
   }
   function addFromPast(p: DocMeta["quoteItems"][number]) {
     setQ((x) => {
       if (!x) return x;
       const a = (x.items ?? []).filter((it) => it.name || it.price);
-      return { ...x, items: [...a, newItem({ name: p.name, spec: p.spec ?? "", unit: p.unit || "식", price: String(num(p.price) || "") })] };
+      return followPartnerDiscount({ ...x, items: [...a, newItem({ name: p.name, spec: p.spec ?? "", unit: p.unit || "식", price: String(num(p.price) || "") })] });
     });
     toast(`'${p.name}' 넣었어요.`, "neutral");
   }
@@ -174,6 +234,18 @@ export default function QuoteEditor({ id }: { id?: string }) {
 
       <DetailLayout main={<>
         <Slot n={1}>
+          {(q.partner || (partners?.length ?? 0) > 0) && (
+            <Card title="업체 기준" note={curOpt ? ruleSummary(curOpt.rule) : q.partner ? "이 견적서를 쓸 때 고른 업체예요. 지금은 이 업체 기준이 없어요." : `업체를 고르면 그 업체 단가·할인·진입비 기준이 이 견적서에만 적용돼요. 고르지 않으면 기본 단가표(${CAT_UPDATED})예요.`}>
+              <Field k="누구 일인가요?" wide>
+                <select aria-label="업체 기준" className="mt-1.5 block h-12 w-full rounded-xl border border-[#e5e8eb] bg-white px-3 text-base" value={q.partner?.id ?? ""} onChange={(e) => choosePartner(e.target.value)}>
+                  <option value="">일반 손님 · 기본 단가표</option>
+                  {q.partner && !curOpt && <option value={q.partner.id}>{q.partner.name} (기준 없음)</option>}
+                  {(partners ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              </Field>
+              {q.partner?.pct ? <p className="text-[13px] text-[#4e5968] sm:col-span-2">{q.partner.auto ? `할인 ${q.partner.pct}%가 항목 합계에 따라 자동으로 바뀌어요. 할인 금액을 직접 고치면 자동이 멈춰요.` : `업체 할인 ${q.partner.pct}% 대신 직접 적은 할인 금액을 써요.`}</p> : null}
+            </Card>
+          )}
           <Card title="손님">
             <Field k="구분" wide><Pick labelText="손님 구분" value={q.customerType === "biz" ? "biz" : "person"} onChange={(k) => set({ customerType: k })} items={[{ key: "person", label: CLIENT_KIND.person }, { key: "biz", label: CLIENT_KIND.biz }]} /></Field>
             <Field k={biz ? "상호" : "이름"}><Text value={q.customer} onChange={(v) => set({ customer: v })} placeholder={biz ? "예: 다다식당" : "예: 김민수"} max={60} /></Field>
@@ -206,11 +278,20 @@ export default function QuoteEditor({ id }: { id?: string }) {
           <section className="grid gap-2">
             <div className="flex items-center justify-between px-1">
               <h2 className="text-[15px] font-bold text-[#191f28]">항목 <span className="font-medium text-[#8b95a1]">{items.length}개</span></h2>
-              {(meta?.quoteItems.length ?? 0) > 0 && <button type="button" className={smallGhost} onClick={() => setPicker(true)}><Icon name="search" size={16} />지난 견적에서</button>}
+              <span className="flex flex-wrap justify-end gap-1.5">
+                {CAT_TYPES[type] && <button type="button" className={smallGhost} onClick={() => setCatOpen("tpl")}>철거 종류로 채우기</button>}
+                <button type="button" className={smallGhost} onClick={() => setCatOpen("cat")}><Icon name="price" size={16} />단가표에서</button>
+                {(meta?.quoteItems.length ?? 0) > 0 && <button type="button" className={smallGhost} onClick={() => setPicker(true)}><Icon name="search" size={16} />지난 견적에서</button>}
+              </span>
             </div>
             <ol className="grid gap-2">
               {items.map((it, i) => {
                 const line = num(it.price) * num(it.qty);
+                // 단가표 품목인데 단가가 단가표와 다르면(업체 단가·직접 고침) 단가표 단가를 옆에 보여 준다
+                const crow = it.key ? findCat(type, it.key) : null;
+                const baseP = crow?.[4] ?? null;
+                const diff = crow && baseP !== null && (it.price ?? "") !== "" && num(it.price) !== baseP;
+                const ptnP = Boolean(curRule?.prices && it.key && curRule.prices[it.key] === num(it.price));
                 return (
                   <li key={it.id ?? i} className="grid gap-3 rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(17,24,39,0.05)]">
                     <div className="flex items-center justify-between gap-2">
@@ -241,7 +322,10 @@ export default function QuoteEditor({ id }: { id?: string }) {
                           {it.areaLink ? "✓ 면적 따라감" : "면적 따라가기"}
                         </button>
                       ) : <span />}
-                      <span className="text-[15px] font-bold tabular-nums text-[#191f28]">{line ? won(line) : "0원"}</span>
+                      <span className="flex items-baseline gap-2">
+                        {diff && <span className="text-[12px] text-[#8b95a1]">{ptnP ? "업체 단가 · " : ""}단가표 {won(baseP as number)}</span>}
+                        <span className="text-[15px] font-bold tabular-nums text-[#191f28]">{line ? won(line) : "0원"}</span>
+                      </span>
                     </div>
                   </li>
                 );
@@ -327,6 +411,49 @@ export default function QuoteEditor({ id }: { id?: string }) {
 
       <SaveBar left={won(t.total)} sub={id && dirty ? "저장하지 않은 변경이 있어요" : `${t.label} · 항목 ${t.rows.length}개`} onSave={() => void save()} saving={saving} disabled={!dirty && Boolean(id)} label={id ? "저장" : "견적서 만들기"} />
 
+      <Sheet open={catOpen === "tpl"} title={`${SITE_TYPE[type] ?? "현장"} 철거 종류로 채우기`} onClose={() => setCatOpen(null)}>
+        <div className="grid gap-2">
+          {(CAT_TYPES[type]?.tpls ?? []).map((t) => (
+            <button key={t.id} type="button" onClick={() => void applyTpl(t.id)} className="rounded-2xl bg-white px-4 py-3 text-left ring-1 ring-[#e5e8eb] active:bg-[#f9fafb]">
+              <span className="block text-[15px] font-semibold text-[#191f28]">{t.label}</span>
+              <span className="block text-[13px] text-[#6b7684]">{t.items.map(([k]) => findCat(type, k)?.[1].replace(/ 철거$/, "")).filter((v, i, a) => v && a.indexOf(v) === i).join(" · ")}</span>
+            </button>
+          ))}
+          <p className="text-[12px] text-[#8b95a1]">누르면 항목·수량이 기본값으로 채워져요{curOpt ? `(${curOpt.name} 단가로)` : ""}. &lsquo;면적 따라감&rsquo; 항목은 면적을 바꾸면 수량이 같이 바뀌어요.</p>
+        </div>
+      </Sheet>
+      <Sheet open={catOpen === "cat"} title={`단가표에서 고르기${curOpt ? ` · ${curOpt.name} 기준` : ""}`} onClose={() => setCatOpen(null)}>
+        <div className="grid gap-3">
+          <SearchBox value={cq} onChange={setCq} placeholder="품목 이름으로 찾기" label="찾기" />
+          {catalogFor(type).map((g) => {
+            const rows = g.items.filter((r) => !cq.trim() || r[1].includes(cq.trim()) || r[2].includes(cq.trim()));
+            if (!rows.length) return null;
+            return (
+              <section key={g.label} className="grid gap-1.5">
+                <h3 className="px-1 text-[13px] font-semibold text-[#6b7684]">{g.label}</h3>
+                <ul className="grid divide-y divide-[#f2f4f6] rounded-2xl bg-white ring-1 ring-[#e5e8eb]">
+                  {rows.map((r) => {
+                    const pr = priceFor(curRule, r);
+                    const own = pr !== r[4];
+                    return (
+                      <li key={r[0]}>
+                        <button type="button" onClick={() => addCat(r)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left active:bg-[#f9fafb]">
+                          <span className="min-w-0"><span className="block truncate text-[15px] font-medium text-[#191f28]">{r[1]}</span>{r[2] && <span className="block truncate text-[13px] text-[#8b95a1]">{r[2]}</span>}</span>
+                          <span className="shrink-0 text-right">
+                            <span className={`block text-[14px] font-semibold tabular-nums ${own ? "text-[#23392f]" : "text-[#191f28]"}`}>{pr === null ? "직접 입력" : `${won(pr)}/${r[3]}`}</span>
+                            {own && r[4] !== null && <span className="block text-[12px] text-[#8b95a1] line-through">{won(r[4])}</span>}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            );
+          })}
+          <p className="text-[12px] text-[#8b95a1]">다다철거 단가표({CAT_UPDATED}, 부가세 별도) 기준이에요.{curOpt ? " 초록 글씨는 이 업체 단가예요." : ""} &lsquo;직접 입력&rsquo;은 현장 협의 항목이에요.</p>
+        </div>
+      </Sheet>
       <Sheet open={picker} title="지난 견적서에서 고르기" onClose={() => setPicker(false)}>
         <div className="grid gap-3">
           <SearchBox value={pq} onChange={setPq} placeholder="항목 이름으로 찾기" label="찾기" />

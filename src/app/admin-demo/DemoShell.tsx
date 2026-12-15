@@ -36,6 +36,7 @@ import StaffPerson from "../admin/staff/[id]/StaffPerson";
 import { allowed, allowedTabs, appRoleOf, bestScope, canAt, hasAny, myCrewName, routePerm, type Actor, type OrgData, type SalesTarget } from "@/lib/orgShared";
 import { MAIN_TABS, MORE_GROUPS, menuEntries } from "../admin/adminLinks";
 import { KIND_LABEL, PARTNER_SITE, ptnTodoHref, ptnTodos, type PtnKind, type PtnList } from "@/lib/ptnShared";
+import { cleanRule, ruleIsEmpty, type PartnerQuoteRule } from "@/lib/partnerQuote";
 
 const BASE = "/admin-demo";
 // 예시 계약서 앱 인원표(팀장 이름). 직원 계정과 묶는 화면을 보여 주려고 둔다
@@ -44,7 +45,7 @@ const demoRoster: { name: string; role: string; linked: { id: string; name: stri
   { name: "박기사", role: "leader", linked: null },
   { name: "김반장", role: "", linked: null },
 ];
-type Db = { leads: Lead[]; sites: FieldLog[]; ptn: PtnList; log: Record<string, { at: string; ev: string }[]>; org: OrgData; sales: SalesTarget[]; contracts: DemoContract[]; quotes: { id: string; updated: number; data: QuoteData }[] };
+type Db = { qrules: Record<string, { rule: PartnerQuoteRule; updatedAt: string; updatedBy: string }>; leads: Lead[]; sites: FieldLog[]; ptn: PtnList; log: Record<string, { at: string; ev: string }[]>; org: OrgData; sales: SalesTarget[]; contracts: DemoContract[]; quotes: { id: string; updated: number; data: QuoteData }[] };
 let db: Db | null = null;
 
 // 보는 사람 바꾸기(?as=): 역할마다 아래 탭·더보기·오늘 화면이 어떻게 달라지는지 보여 준다
@@ -74,9 +75,14 @@ function demoActor(): Actor {
 
 // 상담 하나를 이 사람이 볼 수 있는지 / 손님 연락처를 볼 수 있는지 (실제 서버 leadAccess와 같은 기준)
 const leadCtxOf = (l: Lead) => ({ company: "dada", branch: "dada-main", team: null, owner: l.assignee || null });
-const seeLead = (ac: Actor, l: Lead) => canAt(ac, "inq.view", leadCtxOf(l));
+const seeLead = (ac: Actor, l: Lead) => canAt(ac, "inq.view", leadCtxOf(l)) || (!ac.root && Boolean(l.by) && l.by === ac.id && canAt(ac, "inq.view", { ...leadCtxOf(l), owner: l.by ?? null }));
+const editLead = (ac: Actor, l: Lead) => canAt(ac, "inq.edit", leadCtxOf(l));
 const seePii = (ac: Actor, l: Lead) => canAt(ac, "cust.pii", leadCtxOf(l));
 const maskL = (ac: Actor, l: Lead): Lead => (seePii(ac, l) ? l : { ...l, name: l.name ? `${l.name[0]}**` : "", phone: l.phone ? `${l.phone.slice(0, 3)}-****-${l.phone.slice(-4)}` : "", piiHidden: true } as Lead);
+
+// 영업 연락할 곳을 이 사람이 볼 수 있는지(실제 DB _org_can과 같은 기준)
+const salesCtx = (x: SalesTarget) => ({ company: x.company_id, branch: x.branch_id, team: null, owner: x.owner });
+const seeSales = (ac: Actor, x: SalesTarget) => canAt(ac, "sales.view", salesCtx(x));
 
 // 현장을 보는(팀장 역할) 직원 중 팀장 이름이 안 묶인 사람
 const demoUnlinked = (d: Db) => d.org.people.filter((p) => p.status === "active" && !p.root && p.members.some((m) => m.role === "r-leader") && !demoRoster.some((r) => r.linked?.id === p.id)).map((p) => ({ id: p.id, name: p.name }));
@@ -97,9 +103,9 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
       contractApp: ac.root || appRoleOf(ac) !== null, quote: ac.root || hasAny(ac, "quote.edit"),
     };
     const wide = (k: string) => ac.root || canAt(ac, k, { ...home, branch: null });
-    const due = d.sales.filter((x) => !x.dnc && x.next_at && x.next_at <= today() && !["won", "refused", "paused"].includes(x.status))
+    const due = d.sales.filter((x) => seeSales(ac, x) && !x.dnc && x.next_at && x.next_at <= today() && !["won", "refused", "paused"].includes(x.status))
       .map((x) => ({ id: x.id, name: x.name, next_at: x.next_at as string, status: x.status, kind: x.kind }));
-    const leads = !can.leads ? [] : d.leads.filter((l) => seeLead(ac, l));
+    const leads = !can.leads ? [] : d.leads.filter((l) => seeLead(ac, l) && editLead(ac, l));
     const sites = !can.sites ? (can.sched ? d.sites.map((x) => ({ ...x, schedOnly: true })) : []) : (wide("site.view") ? d.sites : d.sites.slice(0, 2));
     return json({
       today: today(),
@@ -131,13 +137,15 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
       if (!LEAD_SOURCES.includes(b.source as LeadSource) || b.source === "web") return json({ error: "어디서 온 문의인지 골라 주세요." }, 400);
       if (String(b.area ?? "").trim().length < 2) return json({ error: "현장 지역(시·구·동)을 적어 주세요." }, 400);
       const now = new Date().toISOString();
-      const l: Lead = { id: `LDemoNew${Date.now()}`.slice(0, 24).padEnd(24, "x"), createdAt: now, updatedAt: now, name: String(b.name ?? ""), phone: String(b.phone ?? ""), area: String(b.area), wantDate: String(b.wantDate ?? ""), memo: String(b.memo ?? ""), photos: [], quote: null, consentAt: "", source: b.source as LeadSource, status: b.status === "contacted" ? "contacted" : "new", note: "", siteId: "", ...(!ac.root && bestScope(ac, "inq.edit") === "own" ? { assignee: ac.id } : {}) };
+      const l: Lead = { id: `LDemoNew${Date.now()}`.slice(0, 24).padEnd(24, "x"), createdAt: now, updatedAt: now, name: String(b.name ?? ""), phone: String(b.phone ?? ""), area: String(b.area), wantDate: String(b.wantDate ?? ""), memo: String(b.memo ?? ""), photos: [], quote: null, consentAt: "", source: b.source as LeadSource, status: b.status === "contacted" ? "contacted" : "new", note: "", siteId: "", ...(!ac.root && bestScope(ac, "inq.edit") === "own" ? { assignee: ac.id } : {}),
+        ...(!ac.root ? { by: ac.id } : {}), ...(() => { const t = typeof b.fromSales === "string" ? d.sales.find((x) => x.id === b.fromSales && seeSales(ac, x)) : undefined; return t ? { fromSales: { id: t.id, name: t.name } } : {}; })() };
+      if (typeof b.fromSales === "string" && b.fromSales && !l.fromSales) return json({ error: "영업 연락할 곳을 찾을 수 없어요." }, 400);
       d.leads.unshift(l);
       return json({ id: l.id }, 201);
     }
     const l = d.leads.find((x) => x.id === parts[1]);
     // 한 건 보기(견적서·계약서를 상담에서 쓸 때 손님 정보 채우기에 씀) — 실제 서버와 같은 꼴
-    if (l && !parts[2] && method === "GET") return seeLead(ac, l) ? json({ ...maskL(ac, l), canEdit: true, canAssign: ac.root }) : json({ error: "신청을 찾을 수 없습니다." }, 404);
+    if (l && !parts[2] && method === "GET") return seeLead(ac, l) ? json({ ...maskL(ac, l), canEdit: editLead(ac, l), canAssign: ac.root }) : json({ error: "신청을 찾을 수 없습니다." }, 404);
     if (l && !parts[2] && method === "PUT") {
       const was = { status: l.status, visitAt: l.visitAt ?? "", nextAt: l.nextAt ?? "" };
       const ed = (b.edits && typeof b.edits === "object" ? b.edits : {}) as Record<string, unknown>;
@@ -247,9 +255,15 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
   // 휴대폰 알림: 예시에서는 켜진 서버처럼 보이게(실제 구독은 하지 않음)
   if (parts[0] === "push" && method === "GET") return json({ enabled: true, publicKey: "BDemo", devices: 0 });
   if (parts[0] === "sales") {
-    if (!parts[1] && method === "GET") return json({ ok: true, items: d.sales });
-    const t = d.sales.find((x) => x.id === parts[1]);
-    if (t && method === "GET") return json({ ok: true, item: t, log: t.id === "sDemo00001" ? demoSalesLog() : [] });
+    // 실제 DB(oa_sales_list·get)와 같은 기준: '맡은 것만'이면 내가 맡은 곳만
+    const ac = demoActor();
+    const forMe = (x: SalesTarget): SalesTarget => ({ ...x, canEdit: canAt(ac, "sales.edit", salesCtx(x)), canAssign: ac.root || (bestScope(ac, "sales.edit") ?? "own") !== "own" });
+    if (!parts[1] && method === "GET") return json({ ok: true, items: d.sales.filter((x) => seeSales(ac, x)).map(forMe) });
+    const t = d.sales.find((x) => x.id === parts[1] && seeSales(ac, x));
+    if (!t && method === "GET") return json({ error: "찾을 수 없어요." }, 404);
+    if (t && method === "GET") return json({ ok: true, item: forMe(t), log: t.id === "sDemo00001" ? demoSalesLog() : [],
+      leads: d.leads.filter((l) => l.fromSales?.id === t.id && seeLead(ac, l)).map((l) => ({ id: l.id, area: l.area, status: l.status, createdAt: l.createdAt, quoteAmount: l.quoteAmount ?? null, contract: Boolean(l.docs?.contract), mine: l.assignee === ac.id, readOnly: !editLead(ac, l) })),
+      canAddLead: hasAny(ac, "inq.edit"), canAddPartner: canAt(ac, "ptn.edit", { company: "dada", branch: null, team: null, owner: null }) });
   }
   if (parts[0] === "approvals" && !parts[1] && method === "GET") {
     // 실제 서버(oa_approval_list)와 같은 기준: 내 요청 + 회사 전체 범위로 승인할 수 있는 종류만. 자기 요청은 승인 못 함
@@ -312,6 +326,12 @@ function docs(parts: string[], method: string, b: Record<string, unknown>): Resp
       presets: ce ? [{ name: "주방 철거", desc: "상하부장·타일", unit: "식", price: 1200000, waste: "포함" }, { name: "욕실 철거", desc: "타일·도기·천장재", unit: "곳", price: 700000 }, { name: "바닥재 철거", desc: "강마루·장판", unit: "평", price: 30000 }] : [],
       crew: ce ? ["예시팀장", "예시팀장2"] : [], quoteItems: qe || qo ? [...agg.values()].sort((a, z) => z.uses - a.uses) : [] };
     return json(m);
+  }
+  // 견적서 쓰는 사람에게: 기준이 있는 업체(멈춤·시험 업체 빼고) 이름·기준만(실제 DB oa_doc_ptn_rules와 같음)
+  if (parts[1] === "partner-rules" && method === "GET") {
+    if (!(qe || qo)) return json({ ok: true, items: [] });
+    return json({ ok: true, items: d.ptn.data.filter((p) => d.qrules[p.id] && p.status !== "stopped" && !p.test)
+      .map((p) => ({ id: p.id, name: p.name, kind: p.kind, rule: d.qrules[p.id].rule, updatedAt: d.qrules[p.id].updatedAt })).sort((a, z) => a.name.localeCompare(z.name)) });
   }
   // 견적서 저장(실제 DB oa_doc_quote_save와 같은 규칙: 합계는 서버 계산, 내용 그대로면 대표 승인 남김)
   if (parts[1] === "q" && parts[2] && !parts[3] && method === "PUT") {
@@ -478,6 +498,24 @@ function partners(parts: string[], method: string, b: Record<string, unknown>, u
   const now = new Date().toISOString();
   const log = (id: string, ev: string) => (d.log[id] = [...(d.log[id] ?? []), { at: now, ev }]);
   const find = (id: unknown) => d.ptn.data.find((p) => p.id === id);
+  // 업체 견적 기준(실제 DB oa_ptn_qrule_get·save와 같은 권한: 보기 ptn.view, 고치기 ptn.edit)
+  if (parts[2] === "quote-rule") {
+    const ac = demoActor();
+    const home = { company: "dada", branch: null, team: null, owner: null };
+    const p = find(parts[1]);
+    if (!p) return json({ error: "업체를 찾을 수 없어요." }, 404);
+    if (!canAt(ac, "ptn.view", home)) return json({ error: "이 일을 할 권한이 없어요.", code: "NO_PERM" }, 403);
+    const cur = d.qrules[p.id];
+    if (method === "GET") return json({ ok: true, rule: cur?.rule ?? {}, updatedAt: cur?.updatedAt ?? null, updatedBy: cur?.updatedBy ?? null, canEdit: canAt(ac, "ptn.edit", home) });
+    if (method === "PUT") {
+      if (!canAt(ac, "ptn.edit", home)) return json({ error: "이 일을 할 권한이 없어요.", code: "NO_PERM" }, 403);
+      const c = cleanRule(b.rule);
+      if (!c.ok) return json({ error: c.error }, 400);
+      if (ruleIsEmpty(c.rule)) delete d.qrules[p.id];
+      else d.qrules[p.id] = { rule: c.rule, updatedAt: new Date().toISOString(), updatedBy: ac.name };
+      return json({ ok: true, rule: c.rule });
+    }
+  }
   if (!parts[1] && method === "GET")
     return json({ list: d.ptn, jobs: [{ id: "jDemo00001", org_id: "pDemoJob03", org_name: "예시 시험 일감업체", org_is_test: true, org_kind: "jobgiver", status: "requested", data: { title: "예시 상가 원상복구", addr: "예시 강남구", kind: "store", type: "store", py: 20 }, contract_id: null, fieldlog_id: null, owner_note: null, quote_total: null, created_at: now, contract: null }] });
   if (!parts[1] && method === "POST") {
@@ -564,7 +602,11 @@ function partners(parts: string[], method: string, b: Record<string, unknown>, u
 
 function install() {
   if (db || typeof window === "undefined") return;
-  db = { leads: demoLeads(), sites: demoSites(), ptn: demoPartners(), log: {}, org: demoOrg(), sales: demoSales(), contracts: demoContracts(), quotes: demoQuotes() };
+  // 예시 업체 견적 기준: 일감 주는 업체(평당 단가 낮춤, 진입비 없음), 고객사(할인 10%)
+  db = { qrules: {
+    pDemoJob01: { rule: { prices: { aptFull: 65000, waste25: 580000 }, entry: "waive", note: "협력 업체 단가 적용" }, updatedAt: new Date(Date.now() - 86400000 * 3).toISOString(), updatedBy: "사장님" },
+    pDemoCli01: { rule: { discountPct: 10, roundDown: true, note: "고객사 할인 10% 적용" }, updatedAt: new Date(Date.now() - 86400000 * 9).toISOString(), updatedBy: "김예시" },
+  }, leads: demoLeads(), sites: demoSites(), ptn: demoPartners(), log: {}, org: demoOrg(), sales: demoSales(), contracts: demoContracts(), quotes: demoQuotes() };
   // 계약된 예시 상담(고객E) ↔ 예시 동탄 현장 연결
   const won = db.leads.find((l) => l.status === "won");
   if (won && db.sites[0]) won.siteId = db.sites[0].id;
@@ -618,7 +660,7 @@ export default function DemoShell({ path, siteData }: { path: string[]; siteData
     else if (a === "leads" && !b) screen = <LeadsInbox base={BASE} />;
     else if (a === "leads" && b) {
       const l = db.leads.find((x) => x.id === b && seeLead(asActor, x));
-      screen = l ? <LeadDetail key={b} initial={maskL(asActor, l)} /> : <p className="p-6">없는 예시 상담이에요.</p>;
+      screen = l ? <LeadDetail key={b} initial={maskL(asActor, l)} canEdit={editLead(asActor, l)} canAssign={asActor.root} canDelete={canAt(asActor, "inq.approve", leadCtxOf(l))} /> : <p className="p-6">없는 예시 상담이에요.</p>;
     } else if (a === "sites" && !b) {
       const addSite = canAt(asActor, "site.edit", { company: "dada", branch: "dada-main", team: null, owner: null });
       screen = <SitesList canAdd={addSite} crew={addSite ? null : myCrewName(asActor)} linked={!asActor.root && Boolean(asActor.appName)} />;
@@ -657,7 +699,7 @@ export default function DemoShell({ path, siteData }: { path: string[]; siteData
       <link rel="stylesheet" href="/fonts/pretendard/pretendardvariable-dynamic-subset.css" precedence="default" />
       <p className="demo-chrome bg-[#e85c2c] px-4 py-2 text-center text-sm font-bold text-white">예시 화면이에요 · 가짜 데이터라 눌러도 저장되지 않아요</p>
       <DemoAsBar />
-      <AdminNav path={adminPath} tabs={ready ? (asActor.root ? undefined : allowedTabs(asActor)) : undefined} staffName={ready && !asActor.root ? asActor.name : undefined} menus={demoMenus} />
+      <AdminNav path={adminPath} tabs={ready ? (asActor.root ? undefined : allowedTabs(asActor)) : undefined} staffName={ready && !asActor.root ? asActor.name : undefined} menus={demoMenus} who={ready ? `demo-${asActor.id}` : undefined} />
       {screen ?? <p className="mx-auto max-w-2xl px-4 py-6 text-sm text-slate-500">불러오는 중...</p>}
     </div>
   );

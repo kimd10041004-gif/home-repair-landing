@@ -9,6 +9,7 @@ import { btnBlock, input, label } from "../partners/parts";
 import { call, errText, PermMatrix } from "../staff/shared";
 import { Skeleton, ask, ghostOnWhite } from "../ds";
 import PushToggle from "../PushToggle";
+import { clearAllRecent } from "../recent";
 
 type Me = { root: true; name: string } | { root: false; person: { name: string; login: string; members: { company: string; branch: string | null; team: string | null; role: string }[] }; roles: Record<string, { name: string; perms: Perms }>; companies: { id: string; name: string }[] };
 
@@ -24,6 +25,7 @@ export default function Account({ base = "/admin" }: { base?: string }) {
   async function logout() {
     if (!(await ask({ title: "로그아웃할까요?", text: "다시 들어올 때 아이디·비밀번호를 넣어야 해요.", ok: "로그아웃" }))) return;
     await fetch("/api/admin/logout", { method: "POST" });
+    clearAllRecent();
     router.push("/admin/login");
     router.refresh();
   }

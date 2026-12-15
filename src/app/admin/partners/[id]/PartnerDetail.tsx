@@ -15,8 +15,10 @@ import { AccountsPanel, ConnectCard, EditPanel, EvidencePanel, InvitePanel, JobF
 import { MonthSheetBody, monthState } from "../sheets";
 import { Group, NextCard, PageHead, Row, Sheet, wonText, type Tone } from "../ui";
 import { Skeleton, Icon, ContactBar, DetailLayout, Page, Slot } from "../../ds";
+import QuoteRulePanel from "../QuoteRulePanel";
+import { ruleSummary, type PartnerQuoteRule } from "@/lib/partnerQuote";
 
-type SheetKey = { k: "month"; month: string } | { k: "job"; job: Job } | { k: "join" } | { k: "accounts" } | { k: "settle" } | { k: "edit" } | { k: "evidence" } | { k: "info" } | null;
+type SheetKey = { k: "month"; month: string } | { k: "job"; job: Job } | { k: "join" } | { k: "accounts" } | { k: "settle" } | { k: "edit" } | { k: "evidence" } | { k: "info" } | { k: "qrule" } | null;
 
 function Steps({ p }: { p: PtnPartner }) {
   const steps = partnerSteps(p);
@@ -42,6 +44,14 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
   const myJobs = jobs.filter((j) => j.org_id === id);
   const reload = () => void load();
   const close = () => setSheet(null);
+  // 견적 기준 한 줄 요약(업체 정보 줄에 보여 줌)
+  const [qrule, setQrule] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/admin/partners/${id}/quote-rule`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null))
+      .then((x: { rule?: PartnerQuoteRule } | null) => live && setQrule(x ? ruleSummary(x.rule) : null)).catch(() => undefined);
+    return () => { live = false; };
+  }, [id]);
 
   // 할 일에서 눌러 들어오면 그 일의 시트를 바로 연다 (?do=…&m=…)
   useEffect(() => {
@@ -129,6 +139,7 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
       </div>
     );
   } else if (sheet?.k === "edit") { title = "업체 정보 고치기"; body = <EditPanel p={p} kinds={list.kinds} onClose={close} onSaved={(m) => { setNote(m); close(); reload(); }} />; }
+  else if (sheet?.k === "qrule") { title = "견적 기준"; body = <QuoteRulePanel partnerId={p.id} onSaved={(t) => setQrule(t)} />; }
   else if (sheet?.k === "evidence") { title = "기록"; body = <div className="grid gap-3"><p className="text-[15px] text-[#4e5968]">가입 서명, 사업자 조회, 본인인증, 정산서, 지급, 계정 발급이 지울 수 없게 남아요. 다툼이 생기면 인쇄해 쓰면 돼요.</p><EvidencePanel p={p} /></div>; }
   else if (sheet?.k === "info") {
     title = "업체 정보";
@@ -196,6 +207,7 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
           <Slot n={2}>
       <Group title="업체 정보">
         <Row title="정산 조건" rightSub={settleLine(p.settle)} onClick={() => setSheet({ k: "settle" })} />
+        <Row title="견적 기준" rightSub={qrule ?? "단가·할인·진입비"} onClick={() => setSheet({ k: "qrule" })} />
         <Row title="가입" rightSub={joinText} onClick={() => setSheet({ k: "join" })} />
         {portal && <Row title="담당자 계정" rightSub={activeUsers ? `${activeUsers}명` : "없음"} onClick={() => setSheet({ k: "accounts" })} />}
         <Row title="기본 정보" rightSub={[p.phone, p.aliases.length ? `다른 이름 ${p.aliases.length}` : ""].filter(Boolean).join(" · ") || "이름·연락처·메모"} onClick={() => setSheet({ k: "info" })} />

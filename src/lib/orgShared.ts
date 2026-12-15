@@ -229,6 +229,7 @@ export const LOG_LABEL: Record<string, string> = {
   "sales.add": "영업 연락할 곳 추가", "sales.assign": "영업 담당 바꿈", "sales.dnc": "연락 거절 표시",
   "approval.request": "승인 요청", "approval.approve": "승인", "approval.reject": "거절", "approval.cancel": "요청 취소", "approval.done": "승인한 일 처리",
   "lead.view": "상담 열어 봄", "lead.assign": "상담 담당자 바꿈", "lead.handover": "맡은 상담 넘김", "lead.delete": "상담 지움",
+  "ptn.qrule": "업체 견적 기준 바꿈",
 };
 
 // ── 영업 연락 ──────────────────────────────────────────────────────────────

@@ -7,7 +7,7 @@ import { activeTab, MAIN_TABS } from "./adminLinks";
 import { DialogHost, Icon, SECTIONS, sectionOf, type IconName } from "./ds";
 import GlobalSearch, { type MenuEntry } from "./GlobalSearch";
 import SidePane, { useEmbedded } from "./SidePane";
-import { plainHref, rememberVisit } from "./recent";
+import { plainHref, rememberVisit, setRecentOwner } from "./recent";
 
 /** 최근 본 화면에 남길 곳: 한 건을 여는 화면(목록·새로 쓰기·고치기는 빼고) */
 const DETAIL = /^\/admin\/(leads|sites|sales|staff|partners)\/[^/]+$|^\/admin\/docs\/[cq]\/[^/]+$/;
@@ -17,8 +17,10 @@ const TAB_SECTION: Record<string, keyof typeof SECTIONS> = {
   "/admin": "today", "/admin/leads": "leads", "/admin/sales": "sales", "/admin/sites": "sites", "/admin/schedule": "schedule", "/admin/more": "more",
 };
 
-export default function AdminNav({ path: pathProp, tabs, staffName, menus }: { path?: string; tabs?: string[]; staffName?: string; menus?: MenuEntry[] }) {
+export default function AdminNav({ path: pathProp, tabs, staffName, menus, who }: { path?: string; tabs?: string[]; staffName?: string; menus?: MenuEntry[]; /** 로그인한 사람(최근 본 화면을 사람마다 따로) */ who?: string }) {
   const routePath = usePathname() ?? "";
+  // 최근 본 화면 주인: 렌더 중에 정해 두어 아래 효과(남기기)와 찾기 목록이 같은 사람 것을 쓴다
+  if (typeof window !== "undefined") setRecentOwner(who ?? "");
   const path = pathProp ?? routePath;
   const [searching, setSearching] = useState(false);
   const embedded = useEmbedded();

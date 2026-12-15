@@ -174,8 +174,8 @@ insert into public.org_roles(id, company_id, name, about, perms, sort) values
     "org.view":"company"}', 10),
   ('r-inbound', null, '상담', '들어오는 문의를 받아 견적까지. 맡은 상담만 봐요.', '{
     "inq.view":"own","inq.edit":"own","quote.view":"own","quote.edit":"own","cust.pii":"own","sched.view":"company"}', 20),
-  ('r-outbound', null, '영업', '업체·고객사에 먼저 연락해 일감을 만들어요. 맡은 연락만 봐요.', '{
-    "sales.view":"own","sales.edit":"own","inq.view":"own","inq.edit":"own","ptn.view":"company","cust.pii":"own"}', 30),
+  ('r-outbound', null, '영업', '업체·고객사에 먼저 연락해 일감을 만들어요. 내가 맡은 연락처와 내가 가져온 일만 봐요.', '{
+    "sales.view":"own","sales.edit":"own","inq.view":"own","inq.edit":"own","cust.pii":"own"}', 30),
   ('r-partner-mgr', null, '업체 관리', '업체 가입·계정·현장 요청.', '{
     "ptn.view":"company","ptn.edit":"company","settle.view":"company","contract.view":"company"}', 40),
   ('r-settle', null, '정산', '정산서를 만들고 지급을 요청해요. 지급 승인은 사장님.', '{

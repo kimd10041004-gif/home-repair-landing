@@ -55,8 +55,9 @@ function fetchLeads(): Promise<{ ok: boolean; data: unknown }> {
 
 
 /** 셀인해·당근·전화로 받은 문의를 직접 넣는 칸 */
-function ManualForm({ onDone, onCancel, existing = [], base = "/admin" }: { onDone: (id: string) => void; onCancel: () => void; existing?: Lead[]; base?: string }) {
-  const [f, setF] = useState({ source: "" as LeadSource | "", name: "", phone: "", area: "", wantDate: "", memo: "", called: true });
+function ManualForm({ onDone, onCancel, existing = [], base = "/admin", fromSales }: { onDone: (id: string) => void; onCancel: () => void; existing?: Lead[]; base?: string; fromSales?: { id: string; name: string } | null }) {
+  // 영업 연락할 곳에서 받은 일감이면 출처는 '업체'로 미리 고른다(바꿀 수 있음)
+  const [f, setF] = useState({ source: (fromSales ? "partner" : "") as LeadSource | "", name: "", phone: "", area: "", wantDate: "", memo: "", called: true });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const set = (k: keyof typeof f, v: string | boolean) => setF((p) => ({ ...p, [k]: v }));
@@ -70,7 +71,7 @@ function ManualForm({ onDone, onCancel, existing = [], base = "/admin" }: { onDo
       const r = await fetch("/api/admin/leads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...f, status: f.called ? "contacted" : "new" }),
+        body: JSON.stringify({ ...f, status: f.called ? "contacted" : "new", ...(fromSales ? { fromSales: fromSales.id } : {}) }),
       });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error);
@@ -82,7 +83,9 @@ function ManualForm({ onDone, onCancel, existing = [], base = "/admin" }: { onDo
   }
   return (
     <div className="grid gap-4">
-      <p className="-mt-2 text-[14px] text-[#6b7684]">셀인해·당근·전화로 받은 문의도 여기 모으면 견적·계약까지 한 흐름으로 볼 수 있어요.</p>
+      {fromSales
+        ? <p className="-mt-2 rounded-xl bg-[#eef6f1] p-3 text-[14px] leading-relaxed text-[#23392f]"><b className="font-semibold">{fromSales.name}</b>에서 받은 일로 넣어요. 다른 사람이 맡아도 영업 화면에서 진행을 볼 수 있어요.</p>
+        : <p className="-mt-2 text-[14px] text-[#6b7684]">셀인해·당근·전화로 받은 문의도 여기 모으면 견적·계약까지 한 흐름으로 볼 수 있어요.</p>}
       <fieldset>
         <legend className={dsLabel}>어디서 온 문의인가요?</legend>
         <div className="mt-2 flex flex-wrap gap-2">
@@ -137,6 +140,8 @@ export default function LeadsInbox({ base = "/admin" }: { base?: string }) {
   const [tab, setTab] = useState(() => (TABS.some((t) => t.id === params.get("tab")) ? (params.get("tab") as string) : "open"));
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(params.get("new") === "1");
+  // 영업 화면의 '+ 일감 넣기'로 왔으면 그 영업처에서 받은 일로 넣는다(서버가 내가 볼 수 있는 영업처인지 다시 확인)
+  const fromSales = (() => { const id = params.get("sales") ?? ""; return /^s[A-Za-z0-9_-]{6,20}$/.test(id) ? { id, name: (params.get("salesName") ?? "").slice(0, 60) || "영업 연락할 곳" } : null; })();
   const [owner, setOwner] = useState<"all" | "me" | "none">(() => (params.get("who") === "me" ? "me" : params.get("who") === "none" ? "none" : "all"));
   const [staff, setStaff] = useState<{ me: string; people: { id: string; name: string }[] } | null>(null);
   useEffect(() => {
@@ -200,7 +205,7 @@ export default function LeadsInbox({ base = "/admin" }: { base?: string }) {
         </button>
       )}
       <Sheet open={adding} title="새 상담 넣기" onClose={() => setAdding(false)}>
-        <ManualForm existing={leads ?? []} base={base} onCancel={() => setAdding(false)} onDone={(id) => router.push(`${base}/leads/${id}`)} />
+        <ManualForm existing={leads ?? []} base={base} fromSales={fromSales} onCancel={() => setAdding(false)} onDone={(id) => router.push(`${base}/leads/${id}`)} />
       </Sheet>
 
       <ListLayout side={<>
@@ -228,7 +233,7 @@ export default function LeadsInbox({ base = "/admin" }: { base?: string }) {
                 chip={{ text: LEAD_STAGE_LABEL[l.status], tone: STATUS_CHIP[l.status] }}
                 title={l.area}
                 sub={[l.quote?.type, l.quote ? `예상 ${manwon(l.quote.total)}` : "", l.photos.length ? `사진 ${l.photos.length}장` : "", l.name].filter(Boolean).join(" · ") || l.memo || "내용 없음"}
-                meta={<>{due ? <b className="font-semibold text-[#d22030]">다시 연락 {visitText(l.nextAt)} · </b> : l.nextAt && l.status !== "won" && l.status !== "lost" ? `다음 연락 ${visitText(l.nextAt)} · ` : ""}{missed ? `안 받음 ${missed}번 · ` : ""}{l.status === "visit" && l.visitAt ? `방문 ${visitText(l.visitAt)} · ` : leadSubStatus(l.status) ? `${leadSubStatus(l.status)} · ` : ""}{LEAD_SOURCE_LABEL[src]} · {ago(l.createdAt)}{l.wantDate ? ` · 희망 ${shortDate(l.wantDate)}` : ""}{multi && l.assignee ? ` · 담당 ${l.assignee === staff?.me ? "나" : nameOf(l.assignee)}` : ""}{stale && <b className="font-semibold text-[#d22030]"> · {stale}</b>}</>}
+                meta={<>{due ? <b className="font-semibold text-[#d22030]">다시 연락 {visitText(l.nextAt)} · </b> : l.nextAt && l.status !== "won" && l.status !== "lost" ? `다음 연락 ${visitText(l.nextAt)} · ` : ""}{missed ? `안 받음 ${missed}번 · ` : ""}{l.status === "visit" && l.visitAt ? `방문 ${visitText(l.visitAt)} · ` : leadSubStatus(l.status) ? `${leadSubStatus(l.status)} · ` : ""}{LEAD_SOURCE_LABEL[src]} · {ago(l.createdAt)}{l.wantDate ? ` · 희망 ${shortDate(l.wantDate)}` : ""}{multi && l.assignee ? ` · 담당 ${l.assignee === staff?.me ? "나" : nameOf(l.assignee)}` : ""}{l.fromSales ? ` · 영업 ${l.fromSales.name}` : ""}{staff?.me && l.by === staff.me && l.assignee !== staff.me ? " · 내가 넣음(보기만)" : ""}{stale && <b className="font-semibold text-[#d22030]"> · {stale}</b>}</>}
               />
             );
           })}

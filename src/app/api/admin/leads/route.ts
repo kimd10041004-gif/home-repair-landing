@@ -3,6 +3,8 @@ import { sanitizeManual, saveSubmission, updateLeadState } from "@/lib/leads";
 import { actorOf } from "@/lib/actor";
 import { visibleLeads } from "@/lib/leadAccess";
 import { bestScope, DEFAULT_BRANCH, DEFAULT_COMPANY, type Actor } from "@/lib/orgShared";
+import { orgRpc } from "@/lib/orgApi";
+import { actorArg } from "@/lib/actor";
 
 // 로그인·주소 권한은 middleware.ts가, 상담 하나하나를 볼 수 있는지는 여기서(leadAccess) 거른다.
 export async function GET(req: NextRequest) {
@@ -37,6 +39,17 @@ export async function POST(req: NextRequest) {
   }
   const parsed = sanitizeManual(body);
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
+  // 넣은 직원(사장님은 빼고): 나중에 다른 사람이 맡아도 넣은 사람은 진행 상황을 본다
+  if (!a.root) parsed.lead.by = a.id;
+  // 영업 연락할 곳에서 받은 일감: 그곳을 내가 볼 수 있을 때만 잇는다(남의 영업처에 붙이지 못하게, DB가 범위를 확인)
+  const salesId = (body as Record<string, unknown>).fromSales;
+  if (typeof salesId === "string" && salesId) {
+    if (!/^s[A-Za-z0-9_-]{6,20}$/.test(salesId)) return NextResponse.json({ error: "영업 연락할 곳을 다시 골라 주세요." }, { status: 400 });
+    const t = await orgRpc("oa_sales_get", { p_actor: actorArg(a), p_id: salesId });
+    const item = t.item as { id?: string; name?: string } | undefined;
+    if (!t.ok || !item?.id) return NextResponse.json({ error: "영업 연락할 곳을 찾을 수 없어요." }, { status: 400 });
+    parsed.lead.fromSales = { id: item.id, name: String(item.name ?? "").slice(0, 60) };
+  }
   try {
     await saveSubmission(parsed.lead);
     const status = (body as Record<string, unknown>).status;

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { actorOf } from "@/lib/actor";
-import { canSeeLead, maskLead } from "@/lib/leadAccess";
+import { canEditLead, canSeeLead, maskLead } from "@/lib/leadAccess";
 import { canSeeSite, maskSite, siteCtx } from "@/lib/siteAccess";
 import { appRoleOf, canAt, DEFAULT_BRANCH, DEFAULT_COMPANY, hasAny, myCrewName } from "@/lib/orgShared";
 import { orgRpc } from "@/lib/orgApi";
@@ -27,7 +27,8 @@ export async function GET(req: NextRequest) {
   const errors: string[] = [];
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
   const [leads, sites, jobs, ptn] = await Promise.all([
-    (seeLeads ? listLeads() : Promise.resolve([])).then((all) => all.filter((l) => canSeeLead(a, l)).map((l) => maskLead(a, l))).catch((e) => {
+    // 오늘 할 일은 내가 손댈 수 있는 상담만(내가 넣었지만 남이 맡은 상담은 상담 목록·영업 화면에서 진행만 본다)
+    (seeLeads ? listLeads() : Promise.resolve([])).then((all) => all.filter((l) => canSeeLead(a, l) && canEditLead(a, l)).map((l) => maskLead(a, l))).catch((e) => {
       console.error("[api/admin/today] leads", e);
       errors.push("leads");
       return [];

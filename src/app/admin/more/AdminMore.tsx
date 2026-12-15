@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { ACCOUNT_LINK, MORE_GROUPS, type MoreGroup, type MoreLink } from "../adminLinks";
 import { Group, Icon, Page, Row, SECTIONS, SectionBadge, ask, ghostOnWhite, sectionOf, type IconName, type SectionKey } from "../ds";
 import type { TodayData } from "@/lib/todayShared";
+import { clearAllRecent } from "../recent";
 
 type Counts = Partial<Record<NonNullable<MoreLink["count"]>, number>>;
 
@@ -51,6 +52,7 @@ export default function AdminMore({ groups = MORE_GROUPS, root = true, name = "�
   async function logout() {
     if (!(await ask({ title: "로그아웃할까요?", text: "다시 들어올 때 아이디·비밀번호를 넣어야 해요.", ok: "로그아웃" }))) return;
     await fetch("/api/admin/logout", { method: "POST" });
+    clearAllRecent();
     router.push("/admin/login");
     router.refresh();
   }

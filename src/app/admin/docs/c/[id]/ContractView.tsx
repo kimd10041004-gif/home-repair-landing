@@ -33,6 +33,7 @@ const statusChip = (s: string): { text: string; tone: ChipTone } => ({ text: CON
 export default function ContractView({ id }: { id: string }) {
   const [r, setR] = useState<ContractDetail | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [openedAt] = useState(() => Date.now()); // 추가 공사 서명 링크 기간 비교(화면 연 때 기준)
   const [meta, setMeta] = useState<DocMeta | null>(null);
   const [making, setMaking] = useState(false);
   const [tick, setTick] = useState(0);
@@ -83,12 +84,23 @@ export default function ContractView({ id }: { id: string }) {
 
   // 서명 요청 전에 비어 있는 칸(작성 중일 때만). 링크를 만들기 전에 미리 알려 주고 그 칸으로 바로 보낸다
   const miss = r.status === "draft" && c.kind !== "plumb" ? contractMissing(c) : [];
+  // 손님이 서명했거나 합의한 추가 공사까지 더한 받을 돈, 남은 돈(팀장 화면은 금액을 안 보여 주므로 문구에도 안 넣음)
+  const coExt = (r.changes ?? []).filter((x) => x.status === "signed" || x.status === "agreed").reduce((a, x) => a + (Number((x.snap as { total?: unknown } | undefined)?.total) || 0), 0);
+  const grand = k.total + coExt;
+  const left = Math.max(0, grand - paid);
+  const coWait = (r.changes ?? []).filter((x) => x.status === "pending" && (x.expires ?? 0) > openedAt).length;
+  const balWhen = num(c.pay?.balDays) ? `완료 확인 후 ${num(c.pay?.balDays)}일 안에` : "완료 확인 날";
+  const leftText = lim || !left ? "" : ` 받을 돈이 ${won(left)} 남았어요.`;
   // 지금 할 일 한 줄
   const next = alerts ? { tone: "urgent" as const, text: `계약서와 다른 분이 본인인증한 기록이 ${alerts}건 있어요. 아래 '본인인증 기록'을 보고 손님께 확인해 주세요. 확인 표시는 계약서 앱에서 해요.` }
+    : r.status === "signed" && !c.done && r.site?.status === "done"
+      ? { tone: "urgent" as const, text: `현장 일지에서 공사를 완료로 바꿨어요. 계약서 앱에서 손님께 완료 확인 서명을 받아 주세요.${leftText ? `${leftText} 잔금은 ${balWhen} 받기로 했어요.` : ""}` }
+    : r.status === "signed" && !c.done && coWait ? { tone: "wait" as const, text: `추가 공사 ${coWait}건이 손님 서명을 기다리고 있어요. 서명하면 계약 금액에 더해져요.` }
     : r.status === "signed" && !c.done ? (r.site
         ? { tone: "none" as const, text: "서명이 끝난 계약이에요. 공사 소식·사진은 현장 일지에 올리고, 공사가 끝나면 계약서 앱에서 완료 확인 서명을 받아요." }
         : { tone: r.canMakeSite ? "urgent" as const : "none" as const, text: r.canMakeSite ? "서명이 끝났어요. 현장 일지를 만들면 공사 일정·팀장·사진을 이어서 챙길 수 있어요." : "서명이 끝난 계약이에요. 현장 일지는 현장을 맡은 분이 만들어요." })
-    : c.done ? { tone: "done" as const, text: `공사 완료 확인이 끝났어요${c.done.date ? ` (${dayShort(c.done.date)})` : ""}.` }
+    : c.done && leftText ? { tone: "urgent" as const, text: `공사 완료 확인이 끝났어요${c.done.date ? ` (${dayShort(c.done.date)})` : ""}.${leftText} 받으면 계약서 앱에서 받은 돈을 기록해 주세요.` }
+    : c.done ? { tone: "done" as const, text: `공사 완료 확인이 끝났어요${c.done.date ? ` (${dayShort(c.done.date)})` : ""}.${!lim && (c.payments ?? []).length ? " 받을 돈도 다 받았어요." : ""}` }
     : req ? { tone: "wait" as const, text: req.viewed ? "손님이 서명 링크를 열어봤어요. 서명을 기다리는 중이에요." : "손님이 아직 서명 링크를 열지 않았어요. 필요하면 다시 알려 주세요." }
     : miss.length ? { tone: "urgent" as const, text: `서명 요청을 보내려면 먼저 ${miss.map((m) => m.label).join(", ")}을(를) 채워 주세요.` }
     : { tone: "wait" as const, text: "작성 중인 계약서예요. 내용을 확인하고 '서명 요청 링크 만들기'를 누른 뒤 카톡으로 손님께 보내요." };
@@ -197,7 +209,8 @@ export default function ContractView({ id }: { id: string }) {
                   <Row key={p.id ?? i} lead={<span aria-hidden className="mt-[8px] h-2 w-2 shrink-0 self-start rounded-full bg-[#1f9d55]" />}
                     title={`${PAY_KIND[p.kind ?? ""] ?? p.kind ?? "받은 돈"} 받음`} sub={[p.date ? dayShort(p.date) : "", p.method, p.payer, p.memo].filter(Boolean).join(" · ") || undefined} right={won(num(p.amount))} />
                 ))}
-                {(c.payments ?? []).length > 0 && <Row title="받은 돈 합계" strong right={won(paid)} rightSub={k.total - paid > 0 ? `남은 돈 ${won(k.total - paid)}` : undefined} />}
+                {coExt > 0 && <Row title="추가 공사 포함 받을 돈" sub="손님이 서명했거나 합의한 추가 공사를 더했어요" strong right={won(grand)} />}
+                {(c.payments ?? []).length > 0 && <Row title="받은 돈 합계" strong right={won(paid)} rightSub={left > 0 ? `남은 돈 ${won(left)}` : "다 받았어요"} />}
               </Group>
             )}
 

@@ -127,7 +127,7 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
   async function complete() {
     const completedAt = form.completedAt || todayKst();
     setForm({ ...form, status: "done", completedAt });
-    await saveInfo({ status: "done", completedAt }, "공사 완료로 바꿨습니다. 고객님 화면에 완료 확인서가 나옵니다.");
+    await saveInfo({ status: "done", completedAt }, log.contractNo ? "공사 완료로 바꿨습니다. 고객님 화면에 완료 확인서가 나옵니다. 계약서 완료 확인 서명과 잔금은 계약서에서 챙겨요." : "공사 완료로 바꿨습니다. 고객님 화면에 완료 확인서가 나옵니다.");
   }
 
   async function regenerateCrew() {
@@ -307,6 +307,12 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
         {lead && <Row title="처음 상담" sub={lead.area || undefined} href={`/admin/leads/${lead.id}`}
           action={lead.phone ? <a href={`tel:${lead.phone.replace(/[^0-9+]/g, "")}`} className={callBtn} aria-label="고객님께 전화">전화</a> : undefined} />}
       </Group>
+      {log.status === "done" && log.contractNo && !leaderView && (
+        <div className="grid gap-2 rounded-2xl bg-white p-4">
+          <p className="text-[14px] leading-relaxed text-[#4e5968]">공사를 끝냈어요. 계약서 {log.contractNo}에서 손님 완료 확인 서명과 잔금을 이어서 챙겨요.</p>
+          <a href={`/admin/docs?q=${encodeURIComponent(log.contractNo)}`} className={`${ghostOnWhite} w-full`}>계약서에서 완료 확인·잔금 보기</a>
+        </div>
+      )}
       {log.status !== "done" && canEdit && !late && <button type="button" onClick={() => void complete()} disabled={busy} className={`${ghostOnWhite} w-full`}>공사 완료 처리 (완료 확인서 열기)</button>}
 
           </Slot>

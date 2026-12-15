@@ -148,6 +148,8 @@ export function todos(d: TodayData, now = Date.now()): Todo[] {
   }
   // 계약서: 본인인증이 계약서와 다름(급함) → 작성 중(서명 요청 보내기) → 서명 끝났는데 현장 일지 없음 → 서명 기다림 2일 넘음
   const withSite = new Set(d.sites.map((s) => s.contractNo).filter(Boolean));
+  // 현장 일지는 공사 완료인데 계약서 완료 확인 서명이 아직(30일 안)
+  const doneSite = new Map(d.sites.filter((s) => s.status === "done" && s.contractNo && (!s.completedAt || daysSince(`${s.completedAt}T00:00:00+09:00`, now) <= 30)).map((s) => [s.contractNo!, s]));
   const t = (c: TodayDoc) => c.title || c.client || "계약서";
   for (const c of d.docs ?? []) {
     const href = `/admin/docs/c/${c.id}`;
@@ -159,6 +161,8 @@ export function todos(d: TodayData, now = Date.now()): Todo[] {
       out.push({ id: `wait-${c.id}`, tone: "info", title: `${t(c)} 서명 기다림`, detail: `요청 ${Math.floor((now - c.req.created) / DAY)}일째 · ${c.req.viewed ? "손님이 열어봤어요" : "손님이 아직 안 열었어요"}`, href });
     }
     const soon = c.start ? daysSince(`${c.start}T00:00:00+09:00`, now) >= -7 : Boolean(c.signedAt && now - c.signedAt < 14 * DAY);
+    const ds = c.status === "signed" && !c.done && c.no ? doneSite.get(c.no) : undefined;
+    if (ds) out.push({ id: `donesign-${c.id}`, tone: "normal", title: `${t(c)} 완료 확인 서명 받기`, detail: [`현장 일지 공사 완료${ds.completedAt ? ` ${ds.completedAt.slice(5).replace("-", "/")}` : ""}`, "계약서 앱에서 손님 서명·잔금"].join(" · "), href });
     if (c.status === "signed" && !c.done && c.no && !withSite.has(c.no) && soon && d.me?.can.addSite !== false) {
       out.push({ id: `mksite-${c.id}`, tone: "normal", title: `${t(c)} 현장 일지 만들기`, detail: ["서명 끝남", c.start ? `공사 ${c.start.slice(5).replace("-", "/")} 시작` : ""].filter(Boolean).join(" · "), href });
     }

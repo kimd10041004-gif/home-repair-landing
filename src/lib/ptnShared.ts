@@ -227,7 +227,7 @@ export type NextAction =
 export { dayText, isOffDay, nextBizDay };
 // 사장님 규칙: 업체 수수료·고객사 입금·외주 지급은 다음 달 20일, 소개처는 25일. 그날이 주말·공휴일이면 다음 영업일.
 /** 그 달 일감의 지급(입금)일: 다음 달 20일, 쉬는 날이면 다음 영업일.
- *  소개처는 업체 소개 페이지에 알린 대로 25일, 주말이면 그 전 평일, 공휴일이면 다음 영업일 */
+ *  소개처는 착수한 달의 다음 달 25일(사장님 결정 12/15), 주말이면 그 전 평일, 공휴일이면 다음 영업일 */
 export function payDate(month: string, mode?: string): string {
   if (mode !== "referral") return nextBizDay(`${addMonth(month, 1)}-20`);
   const d = `${addMonth(month, 1)}-25`;

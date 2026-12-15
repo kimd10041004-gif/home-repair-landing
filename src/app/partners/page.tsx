@@ -114,8 +114,7 @@ export default function PartnersPage() {
         </div>
         <dl className="card p-fee">
           <div><dt>소개 수수료</dt><dd>철거 공사금액(부가세 포함)의 5%</dd></div>
-          <div><dt>착수일 1~10일</dt><dd>다음 달 25일 지급</dd></div>
-          <div><dt>착수일 11일 이후</dt><dd>다다음 달 25일 지급</dd></div>
+          <div><dt>지급일</dt><dd>착수한 달의 다음 달 25일</dd></div>
           <div><dt>25일이 쉬는 날</dt><dd>주말이면 전 평일, 공휴일이면 다음 영업일</dd></div>
         </dl>
       </div></section>

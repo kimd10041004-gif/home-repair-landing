@@ -61,6 +61,16 @@ function ManualForm({ onDone, onCancel, existing = [], base = "/admin", fromSale
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const set = (k: keyof typeof f, v: string | boolean) => setF((p) => ({ ...p, [k]: v }));
+  // 업체에서 받은 일이면 어느 업체인지(견적서 업체 기준·계약서 업체 일감·월 정산까지 이어짐). 견적서 쓰는 사람에게만 목록이 온다
+  const [ptns, setPtns] = useState<{ id: string; name: string }[]>([]);
+  const [ptn, setPtn] = useState("");
+  useEffect(() => {
+    if (fromSales) return;
+    let live = true;
+    fetch("/api/admin/docs/partner-rules", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null))
+      .then((d) => live && setPtns(Array.isArray(d?.items) ? d.items.map((x: { id: string; name: string }) => ({ id: x.id, name: x.name })) : [])).catch(() => undefined);
+    return () => { live = false; };
+  }, [fromSales]);
   // 같은 번호로 이미 들어온 상담(내가 볼 수 있는 것 중). 두 번 넣지 않게 알려만 준다
   const digitsOf = (v: string) => v.replace(/[^0-9]/g, "");
   const dup = digitsOf(f.phone).length >= 10 ? existing.filter((l) => digitsOf(l.phone) === digitsOf(f.phone)) : [];
@@ -71,7 +81,7 @@ function ManualForm({ onDone, onCancel, existing = [], base = "/admin", fromSale
       const r = await fetch("/api/admin/leads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...f, status: f.called ? "contacted" : "new", ...(fromSales ? { fromSales: fromSales.id } : {}) }),
+        body: JSON.stringify({ ...f, status: f.called ? "contacted" : "new", ...(fromSales ? { fromSales: fromSales.id } : {}), ...(!fromSales && f.source === "partner" && ptn ? { partner: ptn } : {}) }),
       });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error);
@@ -94,6 +104,15 @@ function ManualForm({ onDone, onCancel, existing = [], base = "/admin", fromSale
           ))}
         </div>
       </fieldset>
+      {!fromSales && f.source === "partner" && ptns.length > 0 && (
+        <label className={dsLabel}>어느 업체에서 받은 일인가요?
+          <select value={ptn} onChange={(e) => setPtn(e.target.value)} className={dsInput}>
+            <option value="">고르지 않음 · 명부에 없는 업체</option>
+            {ptns.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+          <span className="mt-1 block text-[13px] font-normal text-[#6b7684]">고르면 견적서에 그 업체 기준이 처음부터 들어가고, 계약서·월 정산까지 이어져요.</span>
+        </label>
+      )}
       <label className={dsLabel}>현장 지역 (필수)
         <input value={f.area} onChange={(e) => set("area", e.target.value)} placeholder="예: 용인 수지구 풍덕천동" className={dsInput} />
       </label>
@@ -233,7 +252,7 @@ export default function LeadsInbox({ base = "/admin" }: { base?: string }) {
                 chip={{ text: LEAD_STAGE_LABEL[l.status], tone: STATUS_CHIP[l.status] }}
                 title={l.area}
                 sub={[l.quote?.type, l.quote ? `예상 ${manwon(l.quote.total)}` : "", l.photos.length ? `사진 ${l.photos.length}장` : "", l.name].filter(Boolean).join(" · ") || l.memo || "내용 없음"}
-                meta={<>{due ? <b className="font-semibold text-[#d22030]">다시 연락 {visitText(l.nextAt)} · </b> : l.nextAt && l.status !== "won" && l.status !== "lost" ? `다음 연락 ${visitText(l.nextAt)} · ` : ""}{missed ? `안 받음 ${missed}번 · ` : ""}{l.status === "visit" && l.visitAt ? `방문 ${visitText(l.visitAt)} · ` : leadSubStatus(l.status) ? `${leadSubStatus(l.status)} · ` : ""}{LEAD_SOURCE_LABEL[src]} · {ago(l.createdAt)}{l.wantDate ? ` · 희망 ${shortDate(l.wantDate)}` : ""}{multi && l.assignee ? ` · 담당 ${l.assignee === staff?.me ? "나" : nameOf(l.assignee)}` : ""}{l.fromSales ? ` · 영업 ${l.fromSales.name}` : ""}{staff?.me && l.by === staff.me && l.assignee !== staff.me ? " · 내가 넣음(보기만)" : ""}{stale && <b className="font-semibold text-[#d22030]"> · {stale}</b>}</>}
+                meta={<>{due ? <b className="font-semibold text-[#d22030]">다시 연락 {visitText(l.nextAt)} · </b> : l.nextAt && l.status !== "won" && l.status !== "lost" ? `다음 연락 ${visitText(l.nextAt)} · ` : ""}{missed ? `안 받음 ${missed}번 · ` : ""}{l.status === "visit" && l.visitAt ? `방문 ${visitText(l.visitAt)} · ` : leadSubStatus(l.status) ? `${leadSubStatus(l.status)} · ` : ""}{l.partner ? l.partner.name : LEAD_SOURCE_LABEL[src]} · {ago(l.createdAt)}{l.wantDate ? ` · 희망 ${shortDate(l.wantDate)}` : ""}{multi && l.assignee ? ` · 담당 ${l.assignee === staff?.me ? "나" : nameOf(l.assignee)}` : ""}{l.fromSales ? ` · 영업 ${l.fromSales.name}` : ""}{staff?.me && l.by === staff.me && l.assignee !== staff.me ? " · 내가 넣음(보기만)" : ""}{stale && <b className="font-semibold text-[#d22030]"> · {stale}</b>}</>}
               />
             );
           })}

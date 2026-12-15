@@ -36,8 +36,8 @@ export function MonthSheetBody({ p, month, onDone }: { p: PtnPartner; month: str
     <div className="grid gap-5">
       <Group>
         <Row title="상태" right={<span className="text-[15px] font-medium">{st.text}</span>} tone={st.tone} />
-        <Row title="일감" right={m ? `${m.count}건` : p.test ? "시험 업체" : "없음"} />
-        <Row title="일정 금액" right={wonText(s?.amount ?? m?.amount)} />
+        <Row title="일감" right={m ? `${m.count}건` : p.test ? "시험 업체" : "없음"} rightSub={m?.contracts ? `계약서 ${m.contracts} · 일정 ${m.count - m.contracts}` : undefined} />
+        <Row title="일감 금액" right={wonText(s?.amount ?? m?.amount)} />
         {m?.base != null && m.base !== m.amount && <Row title={`정산 기준 (부가세 ${p.settle?.vat === "incl" ? "포함" : "별도"})`} right={wonText(m.base)} />}
         {p.settle?.mode !== "unit" && <Row title={lbl.label} right={<b>{wonText(calc)}</b>} />}
         {p.settle?.mode === "discount" && <Row title="받을 돈" right={wonText((Number(s?.amount ?? m?.amount) || 0) - (Number(calc) || 0))} />}

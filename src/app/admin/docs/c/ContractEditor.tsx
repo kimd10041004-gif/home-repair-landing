@@ -134,7 +134,7 @@ export default function ContractEditor({ id }: { id?: string }) {
       if (!r.ok) { toast(j.error ?? "저장하지 못했어요.", "danger"); return; }
       setOrig(JSON.stringify(c));
       const linked = lead && !id ? await linkLeadDoc(lead, { kind: "contract", id: j.id, no: j.no ?? "" }) : false;
-      toast(j.voided ? "저장했어요. 보낸 서명 링크는 취소됐어요." : id ? "저장했어요." : `계약서 ${j.no ?? ""}를 만들었어요.${linked ? " 상담에도 이어 뒀어요." : ""}`);
+      toast(j.voided ? "저장했어요. 보낸 서명 링크는 취소됐어요." : id ? "저장했어요." : `계약서 ${j.no ?? ""}를 만들었어요.${linked ? " 상담에도 이어 뒀어요." : ""}${j.partnerLinked?.name ? ` ${j.partnerLinked.name} 일감으로 정산에 이어 뒀어요.` : ""}`);
       router.push(withAs(`${base}/docs/c/${j.id}${lq ? `?${lq}` : ""}`));
     } finally { setSaving(false); }
   }

@@ -115,6 +115,8 @@ export function routePerm(pathname: string, method = "GET"): string {
   if (p.startsWith("/api/admin/approvals")) return "any"; // 요청·승인 권한은 DB가 확인한다
   if (p.startsWith("/api/admin/sales")) return read ? "sales.view" : "sales.edit";
   // 계약·견적: 읽기는 볼 수 있는 사람, 쓰기는 견적·계약 고치기, 대표 승인은 사장님(무엇을 바꿀 수 있는지는 DB가 다시 확인)
+  // 계약서 '업체 일감'(어느 업체 일인지 잇기): 바꾸기는 업체 고칠 권한
+  if (/^\/api\/admin\/docs\/c\/[^/]+\/partner$/.test(p) && !read) return `ptn.edit@${DEFAULT_COMPANY}`;
   if (p.startsWith("/api/admin/docs")) return read ? "contract.view|contract.edit|quote.view|quote.edit|site.view" : p.endsWith("/approve") ? "root" : "quote.edit|contract.edit";
   if (p === "/api/admin/staff/people") return "any"; // 배정할 사람 고르기(이름만, 권한 범위 안)
   if (p.startsWith("/api/admin/leads")) {
@@ -229,7 +231,7 @@ export const LOG_LABEL: Record<string, string> = {
   "sales.add": "영업 연락할 곳 추가", "sales.assign": "영업 담당 바꿈", "sales.dnc": "연락 거절 표시",
   "approval.request": "승인 요청", "approval.approve": "승인", "approval.reject": "거절", "approval.cancel": "요청 취소", "approval.done": "승인한 일 처리",
   "lead.view": "상담 열어 봄", "lead.assign": "상담 담당자 바꿈", "lead.handover": "맡은 상담 넘김", "lead.delete": "상담 지움",
-  "ptn.qrule": "업체 견적 기준 바꿈",
+  "ptn.qrule": "업체 견적 기준 바꿈", "ptn.doclink": "계약서 업체 일감 바꿈",
 };
 
 // ── 영업 연락 ──────────────────────────────────────────────────────────────

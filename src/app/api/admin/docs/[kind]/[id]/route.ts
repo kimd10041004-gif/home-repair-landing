@@ -56,5 +56,12 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
     const [text, status] = SAVE_ERR[String(r.error)] ?? ["저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.", 503];
     return NextResponse.json({ error: text, code: r.error }, { status });
   }
+  // 견적서로 새 계약서를 만들었으면, 견적서에서 고른 업체로 계약서를 잇는다(업체 일감 → 월 정산). 실패해도 계약서 저장은 그대로
+  const qid = kind === "c" && id === "new" ? (val as Record<string, unknown>).quoteId : undefined;
+  if (typeof qid === "string" && /^[A-Za-z0-9_-]{4,40}$/.test(qid) && typeof r.id === "string") {
+    const l = await orgRpc("oa_doc_ptn_link_auto", { p_actor: actorArg(a), p_cid: r.id, p_qid: qid }).catch(() => null);
+    const pt = l && !l.error && l.linked === true ? (l.partner as { id?: string; name?: string } | undefined) : undefined;
+    if (pt?.name) return NextResponse.json({ ...r, partnerLinked: { id: pt.id, name: pt.name } });
+  }
   return NextResponse.json(r);
 }

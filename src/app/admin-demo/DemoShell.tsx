@@ -45,7 +45,7 @@ const demoRoster: { name: string; role: string; linked: { id: string; name: stri
   { name: "박기사", role: "leader", linked: null },
   { name: "김반장", role: "", linked: null },
 ];
-type Db = { qrules: Record<string, { rule: PartnerQuoteRule; updatedAt: string; updatedBy: string }>; leads: Lead[]; sites: FieldLog[]; ptn: PtnList; log: Record<string, { at: string; ev: string }[]>; org: OrgData; sales: SalesTarget[]; contracts: DemoContract[]; quotes: { id: string; updated: number; data: QuoteData }[] };
+type Db = { doclinks: Record<string, { partnerId: string; quoteId?: string; by: string; at: string }>; qrules: Record<string, { rule: PartnerQuoteRule; updatedAt: string; updatedBy: string }>; leads: Lead[]; sites: FieldLog[]; ptn: PtnList; log: Record<string, { at: string; ev: string }[]>; org: OrgData; sales: SalesTarget[]; contracts: DemoContract[]; quotes: { id: string; updated: number; data: QuoteData }[] };
 let db: Db | null = null;
 
 // 보는 사람 바꾸기(?as=): 역할마다 아래 탭·더보기·오늘 화면이 어떻게 달라지는지 보여 준다
@@ -140,6 +140,16 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
       const l: Lead = { id: `LDemoNew${Date.now()}`.slice(0, 24).padEnd(24, "x"), createdAt: now, updatedAt: now, name: String(b.name ?? ""), phone: String(b.phone ?? ""), area: String(b.area), wantDate: String(b.wantDate ?? ""), memo: String(b.memo ?? ""), photos: [], quote: null, consentAt: "", source: b.source as LeadSource, status: b.status === "contacted" ? "contacted" : "new", note: "", siteId: "", ...(!ac.root && bestScope(ac, "inq.edit") === "own" ? { assignee: ac.id } : {}),
         ...(!ac.root ? { by: ac.id } : {}), ...(() => { const t = typeof b.fromSales === "string" ? d.sales.find((x) => x.id === b.fromSales && seeSales(ac, x)) : undefined; return t ? { fromSales: { id: t.id, name: t.name } } : {}; })() };
       if (typeof b.fromSales === "string" && b.fromSales && !l.fromSales) return json({ error: "영업 연락할 곳을 찾을 수 없어요." }, 400);
+      // 업체에서 받은 일: 업체 명부에 넣은 영업처면 그 업체, 아니면 상담 직원이 고른 업체(견적서 쓰는 사람에게 보이는 업체만) — 실제 서버와 같음
+      const st = l.fromSales ? d.sales.find((x) => x.id === l.fromSales!.id) : undefined;
+      const eligible = (id: unknown) => d.ptn.data.find((x) => x.id === id && (DOC_KINDS.includes(x.kind) || d.qrules[x.id]) && x.status !== "stopped" && !x.test);
+      const fromSalesPtn = st?.partner_id ? eligible(st.partner_id) : undefined;
+      if (fromSalesPtn) l.partner = { id: fromSalesPtn.id, name: fromSalesPtn.name };
+      else if (typeof b.partner === "string" && b.partner) {
+        const pp = hasAny(ac, "quote.edit") ? eligible(b.partner) : undefined;
+        if (!pp) return json({ error: "업체를 찾을 수 없어요." }, 400);
+        l.partner = { id: pp.id, name: pp.name };
+      }
       d.leads.unshift(l);
       return json({ id: l.id }, 201);
     }
@@ -298,6 +308,31 @@ function cFor(w: NonNullable<ReturnType<typeof docWho>>, d: ContractData): Contr
 }
 const sortKeys = (v: unknown): unknown => (Array.isArray(v) ? v.map(sortKeys) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([, x]) => x !== undefined).sort(([a], [z]) => a.localeCompare(z)).map(([k, x]) => [k, sortKeys(x)])) : v);
 const same = (a: unknown, z: unknown) => JSON.stringify(sortKeys(a)) === JSON.stringify(sortKeys(z));
+// 계약서와 이을 수 있는 업체 종류(실제 DB _ptn_doc_kind_ok와 같음)
+const DOC_KINDS: string[] = ["jobgiver", "client", "referrer"];
+/** 계약 공급가액(수량×단가 합 − 할인, 실제 DB _doc_cbase와 같음) */
+const cBase = (c: ContractData) => Math.round((c.items ?? []).reduce((a, it) => a + (Number(String(it.qty ?? "").replace(/[^0-9.-]/g, "")) || 0) * (Number(String(it.price ?? "").replace(/[^0-9.-]/g, "")) || 0), 0) - (Number(String(c.discount ?? "").replace(/[^0-9.-]/g, "")) || 0));
+/** 업체 명부에 서명 끝난 계약서 일감을 더한다(실제 DB _ptn_list_do가 _ptn_jobs로 모으는 것과 같은 모양) */
+function withDocJobs(d: Db): PtnList {
+  const data = d.ptn.data.map((p) => {
+    const add = Object.entries(d.doclinks).filter(([, l]) => l.partnerId === p.id).map(([cid]) => d.contracts.find((x) => x.id === cid)).filter((c): c is DemoContract => Boolean(c && c.status === "signed"));
+    if (!add.length) return p;
+    const months = [...(p.months ?? [])].map((x) => ({ ...x }));
+    for (const c of add) {
+      const m = (c.data.work?.start || c.data.date || "").slice(0, 7);
+      if (!/^\d{4}-\d{2}$/.test(m)) continue;
+      const amt = cBase(c.data), base = c.data.vat === "incl" && p.settle?.vat !== "incl" ? Math.round(amt / 1.1) : amt;
+      let row = months.find((x) => x.month === m);
+      if (!row) { row = { month: m, count: 0, amount: 0, paid: 0, base: 0, calc: 0 }; months.push(row); }
+      row.count += 1; row.contracts = (row.contracts ?? 0) + 1; row.amount += amt; row.base = (row.base ?? row.amount - amt) + base;
+      row.calc = Math.round((row.base ?? 0) * (Number(p.settle?.rate) || 0) / 100);
+    }
+    months.sort((a, z) => z.month.localeCompare(a.month));
+    return { ...p, months, jobs: (p.jobs ?? 0) + add.length };
+  });
+  return { ...d.ptn, data };
+}
+
 function docs(parts: string[], method: string, b: Record<string, unknown>): Response {
   const d = db!;
   const ac = demoActor();
@@ -330,8 +365,9 @@ function docs(parts: string[], method: string, b: Record<string, unknown>): Resp
   // 견적서 쓰는 사람에게: 기준이 있는 업체(멈춤·시험 업체 빼고) 이름·기준만(실제 DB oa_doc_ptn_rules와 같음)
   if (parts[1] === "partner-rules" && method === "GET") {
     if (!(qe || qo)) return json({ ok: true, items: [] });
-    return json({ ok: true, items: d.ptn.data.filter((p) => d.qrules[p.id] && p.status !== "stopped" && !p.test)
-      .map((p) => ({ id: p.id, name: p.name, kind: p.kind, rule: d.qrules[p.id].rule, updatedAt: d.qrules[p.id].updatedAt })).sort((a, z) => a.name.localeCompare(z.name)) });
+    return json({ ok: true, items: d.ptn.data.filter((p) => (d.qrules[p.id] || DOC_KINDS.includes(p.kind)) && p.status !== "stopped" && !p.test)
+      .map((p) => ({ id: p.id, name: p.name, kind: p.kind, rule: d.qrules[p.id]?.rule ?? {}, updatedAt: d.qrules[p.id]?.updatedAt ?? null }))
+      .sort((a, z) => Number(ruleIsEmpty(a.rule)) - Number(ruleIsEmpty(z.rule)) || a.name.localeCompare(z.name)) });
   }
   // 견적서 저장(실제 DB oa_doc_quote_save와 같은 규칙: 합계는 서버 계산, 내용 그대로면 대표 승인 남김)
   if (parts[1] === "q" && parts[2] && !parts[3] && method === "PUT") {
@@ -418,6 +454,35 @@ function docs(parts: string[], method: string, b: Record<string, unknown>): Resp
     const nm = c.data.client?.kind === "biz" ? c.data.client?.bizname : c.data.client?.name;
     return json({ ok: true, link, hash: "DEMO-0000-0000", text: `[다다철거] ${nm ? `${nm}님, ` : ""}철거공사 계약서입니다. 링크에서 내용을 확인하시고 동의·서명해 주세요.` });
   }
+  // 계약서 '업체 일감'(실제 DB oa_doc_ptn_link·_save와 같은 권한: 보기 사장님·실장 또는 업체 보기, 고치기 업체 고치기)
+  if (parts[1] === "c" && parts[2] && parts[3] === "partner") {
+    const home = { company: "dada", branch: null, team: null, owner: null };
+    const c = d.contracts.find((x) => x.id === parts[2]);
+    if (!c || !w || !mine(c)) return json({ error: "찾을 수 없어요. 지워졌거나 볼 권한이 없을 수 있어요." }, 404);
+    const canEdit = canAt(ac, "ptn.edit", home);
+    const cur = d.doclinks[c.id];
+    if (method === "PUT") {
+      if (!canEdit) return json({ error: "업체 일감을 고칠 권한이 없어요. 사장님·실장이 정해요.", code: "NO_PERM" }, 403);
+      const pid = typeof b.partnerId === "string" ? b.partnerId : "";
+      if (!pid) { delete d.doclinks[c.id]; return json({ ok: true }); }
+      const p = d.ptn.data.find((x) => x.id === pid);
+      if (!p || !DOC_KINDS.includes(p.kind) || p.test) return json({ error: "이을 수 없는 업체예요. 일감 주는 업체·고객사·소개처만 이을 수 있어요.", code: "BAD_PARTNER" }, 400);
+      if (p.status === "stopped" && cur?.partnerId !== p.id) return json({ error: "거래를 멈춘 업체예요. 업체 화면에서 다시 거래 중으로 바꾼 뒤 이어 주세요.", code: "STOPPED" }, 409);
+      d.doclinks[c.id] = { partnerId: p.id, by: ac.root ? "사장님" : ac.name, at: new Date().toISOString() };
+      return json({ ok: true });
+    }
+    if (!(w.role === "owner" || w.role === "manager" || canAt(ac, "ptn.view", home))) return json({ ok: true, hidden: true });
+    const p = cur ? d.ptn.data.find((x) => x.id === cur.partnerId) : undefined;
+    const m = (c.data.work?.start || c.data.date || "").slice(0, 7) || null;
+    const st = p && m ? (p.stmt_months ?? {})[m] : undefined;
+    const qq = c.data.quoteNo ? d.quotes.find((x) => x.data.no === c.data.quoteNo) : undefined;
+    const sp = qq?.data.quote?.partner ? d.ptn.data.find((x) => x.id === qq.data.quote!.partner!.id && DOC_KINDS.includes(x.kind)) : undefined;
+    return json({ ok: true,
+      link: p ? { partnerId: p.id, name: p.name, kind: p.kind, kindLabel: KIND_LABEL[p.kind as keyof typeof KIND_LABEL] ?? p.kind, mode: p.settle?.mode, rate: p.settle?.rate, vat: p.settle?.vat, at: cur!.at, by: cur!.by, stopped: p.status === "stopped", test: p.test } : null,
+      suggest: sp ? { id: sp.id, name: sp.name, quoteNo: qq!.data.no } : null, month: m, signed: c.status === "signed", base: cBase(c.data), vat: c.data.vat,
+      stmt: st ? { status: st.status, deemed: st.deemed } : null, sameMonthEvents: 0, canEdit,
+      options: canEdit ? d.ptn.data.filter((x) => DOC_KINDS.includes(x.kind) && x.status !== "stopped" && !x.test).map((x) => ({ id: x.id, name: x.name, kind: x.kind, kindLabel: KIND_LABEL[x.kind as keyof typeof KIND_LABEL] ?? x.kind })) : [] });
+  }
   // 계약서 저장(실제 DB oa_doc_contract_save와 같은 규칙)
   if (parts[1] === "c" && parts[2] && method === "PUT") {
     if (!ce || !w) return json({ error: "고칠 권한이 없어요." }, 403);
@@ -445,6 +510,10 @@ function docs(parts: string[], method: string, b: Record<string, unknown>): Resp
     }
     const id = `CDemoN${Date.now().toString(36)}`;
     d.contracts.unshift({ id, status: "draft", updated: Date.now(), data: { ...data, id }, extra: { requests: [], idvLog: [], changes: [], doneSigns: [], papers: [], access: null, progress: { link: null, posts: 0 }, files: [] } });
+    // 견적서에서 고른 업체로 계약서를 잇는다(실제: oa_doc_ptn_link_auto)
+    const qq = qid ? d.quotes.find((x) => x.id === qid && x.data.no === data.quoteNo) : undefined;
+    const pt = qq?.data.quote?.partner ? d.ptn.data.find((x) => x.id === qq.data.quote!.partner!.id && DOC_KINDS.includes(x.kind) && !x.test && x.status !== "stopped") : undefined;
+    if (pt) { d.doclinks[id] = { partnerId: pt.id, quoteId: qq!.id, by: ac.root ? "사장님" : ac.name, at: new Date().toISOString() }; return json({ ok: true, id, no: data.no, voided: 0, partnerLinked: { id: pt.id, name: pt.name } }); }
     return json({ ok: true, id, no: data.no, voided: 0 });
   }
   if (method !== "GET") return json({ error: "예시 화면이라 저장되지 않아요." }, 400);
@@ -516,8 +585,17 @@ function partners(parts: string[], method: string, b: Record<string, unknown>, u
       return json({ ok: true, rule: c.rule });
     }
   }
+  // 이 업체와 이은 계약서(실제: oa_ptn_doc_jobs, 업체 보기 권한)
+  if (parts[2] === "docs" && method === "GET") {
+    const ac = demoActor();
+    if (!canAt(ac, "ptn.view", { company: "dada", branch: null, team: null, owner: null })) return json({ error: "이 일을 할 권한이 없어요.", code: "NO_PERM" }, 403);
+    return json({ ok: true, items: Object.entries(d.doclinks).filter(([, l]) => l.partnerId === parts[1]).map(([cid, l]) => {
+      const c = d.contracts.find((x) => x.id === cid);
+      return c ? { id: c.id, no: c.data.no, title: c.data.work?.name || c.data.title || c.data.site?.addr || "", month: (c.data.work?.start || c.data.date || "").slice(0, 7), status: c.status, base: cBase(c.data), fromQuote: Boolean(l.quoteId) } : null;
+    }).filter(Boolean) });
+  }
   if (!parts[1] && method === "GET")
-    return json({ list: d.ptn, jobs: [{ id: "jDemo00001", org_id: "pDemoJob03", org_name: "예시 시험 일감업체", org_is_test: true, org_kind: "jobgiver", status: "requested", data: { title: "예시 상가 원상복구", addr: "예시 강남구", kind: "store", type: "store", py: 20 }, contract_id: null, fieldlog_id: null, owner_note: null, quote_total: null, created_at: now, contract: null }] });
+    return json({ list: withDocJobs(d), jobs: [{ id: "jDemo00001", org_id: "pDemoJob03", org_name: "예시 시험 일감업체", org_is_test: true, org_kind: "jobgiver", status: "requested", data: { title: "예시 상가 원상복구", addr: "예시 강남구", kind: "store", type: "store", py: 20 }, contract_id: null, fieldlog_id: null, owner_note: null, quote_total: null, created_at: now, contract: null }] });
   if (!parts[1] && method === "POST") {
     const p = b.id ? find(b.id) : null;
     if (b.id && !p) return json({ error: "NOT_FOUND" }, 400);
@@ -603,7 +681,7 @@ function partners(parts: string[], method: string, b: Record<string, unknown>, u
 function install() {
   if (db || typeof window === "undefined") return;
   // 예시 업체 견적 기준: 일감 주는 업체(평당 단가 낮춤, 진입비 없음), 고객사(할인 10%)
-  db = { qrules: {
+  db = { doclinks: { CDemo0003: { partnerId: "pDemoJob01", by: "사장님", at: new Date(Date.now() - 86400000 * 12).toISOString() } }, qrules: {
     pDemoJob01: { rule: { prices: { aptFull: 65000, waste25: 580000 }, entry: "waive", note: "협력 업체 단가 적용" }, updatedAt: new Date(Date.now() - 86400000 * 3).toISOString(), updatedBy: "사장님" },
     pDemoCli01: { rule: { discountPct: 10, roundDown: true, note: "고객사 할인 10% 적용" }, updatedAt: new Date(Date.now() - 86400000 * 9).toISOString(), updatedBy: "김예시" },
   }, leads: demoLeads(), sites: demoSites(), ptn: demoPartners(), log: {}, org: demoOrg(), sales: demoSales(), contracts: demoContracts(), quotes: demoQuotes() };

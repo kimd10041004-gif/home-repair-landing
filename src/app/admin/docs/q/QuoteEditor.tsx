@@ -3,13 +3,13 @@
 // 견적서 쓰기·고치기. 계약서 앱 견적서 도구와 같은 표(quotes)에 같은 모양으로 저장한다(db/docs_v2.sql oa_doc_quote_save).
 // 처음 값·합계 식·부가세 4가지·공사명 추천은 견적서 도구(quote.js blankQuote·compute·setType·autoTitle)를 그대로 옮겼다.
 // 화면에 없는 칸(견적서 도구만 쓰는 칸)은 서버가 원래 값을 그대로 둔다.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CLIENT_KIND, PROOF, PROOF_WHEN, QUOTE_REMARKS, QUOTE_TYPE_DEFAULTS, QUOTE_UNITS, QUOTE_VAT, SITE_TYPE, num, quoteAutoTitle, quoteSum, won, type DocMeta, type QuoteBody, type QuoteDetail, type QuoteItem } from "@/lib/docsShared";
 import { ask, DetailLayout, ghostOnWhite, Slot, Icon, Notice, Page, PageHead, Sheet, Skeleton, smallGhost, toast, SearchBox } from "../../ds";
 import { Area, Card, Field, linkLeadDoc, Num, Pick, rid, SaveBar, Text, Toggle, useBase, useLeadParam, useLeaveGuard, withAs, Won } from "../form";
 import { CAT_TYPES, CAT_UPDATED, catalogFor, catFollowsArea, findCat, type CatRow } from "@/lib/priceBook";
-import { applyPartner, followPartnerDiscount, priceFor, ruleSummary, type PartnerQuoteOption, type PartnerQuoteRule } from "@/lib/partnerQuote";
+import { applyPartner, followPartnerDiscount, priceFor, ruleIsEmpty, ruleSummary, type PartnerQuoteOption, type PartnerQuoteRule } from "@/lib/partnerQuote";
 
 // 견적서 도구 blankItem·blankQuote(type)와 같은 처음 값
 const newItem = (p?: Partial<QuoteItem>): QuoteItem => ({ id: rid(), key: "", name: "", spec: "", qty: "", unit: "식", price: "", areaLink: false, ...p });
@@ -48,12 +48,14 @@ export default function QuoteEditor({ id }: { id?: string }) {
   const [partners, setPartners] = useState<PartnerQuoteOption[] | null>(null);
   const lead = useLeadParam();
   // 상담에서 넘어왔으면 그 상담의 손님 정보·손님이 계산한 내용(참고)
-  const [from, setFrom] = useState<{ area: string; name: string; summary?: string; total?: number; memo?: string } | null>(null);
+  const [from, setFrom] = useState<{ area: string; name: string; summary?: string; total?: number; memo?: string; partner?: { id: string; name: string } } | null>(null);
+  const leadPartnerDone = useRef(false);
   useEffect(() => {
     if (!lead) return;
     fetch(`/api/admin/leads/${lead}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((l) => {
       if (!l) return;
-      setFrom({ area: l.area ?? "", name: l.name ?? "", summary: l.quote?.summary, total: l.quote?.total, memo: l.memo });
+      setFrom({ area: l.area ?? "", name: l.name ?? "", summary: l.quote?.summary, total: l.quote?.total, memo: l.memo,
+        partner: l.partner && typeof l.partner.id === "string" ? { id: l.partner.id, name: String(l.partner.name ?? "") } : undefined });
       if (id) return; // 고치기는 견적서 내용 그대로
       setQ((x) => {
         if (!x) return x;
@@ -91,6 +93,18 @@ export default function QuoteEditor({ id }: { id?: string }) {
   const back = id ? { href: withAs(`/admin/docs/q/${id}${lead ? `?lead=${lead}` : ""}`), label: "견적서" } : lead ? { href: withAs(`/admin/leads/${lead}`), label: "상담" } : { href: withAs("/admin/docs?tab=q"), label: "계약·견적" };
   const head = <PageHead section="contract" back={back} title={id ? "견적서 고치기" : "새 견적서"} />;
 
+  // 업체에서 받은 상담으로 새 견적서를 쓰면 그 업체를 처음부터 고른다(한 번만, 사람이 바꾸면 그대로)
+  useEffect(() => {
+    if (id || leadPartnerDone.current || !q || !partners || !from?.partner || q.partner) return;
+    leadPartnerDone.current = true;
+    const opt = partners.find((p) => p.id === from.partner!.id);
+    if (!opt) return;
+    // 상담·업체 목록이 둘 다 온 뒤 한 번만(ref로 막음)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setQ((x) => (x && !x.partner ? applyPartner(x, opt, null, rid).q : x));
+    toast(`${opt.name}에서 받은 상담이라 ${opt.name} ${ruleIsEmpty(opt.rule) ? "일로 적었어요" : "기준을 적용했어요"}.`, "neutral");
+  }, [id, q, partners, from]);
+
   if (err) return <Page>{head}<Notice tone="danger">{err}</Notice></Page>;
   if (!q) return <Page>{head}<Skeleton rows={6} /></Page>;
   if (meta && !meta.canEditQuote) return <Page>{head}<Notice tone="warn">견적서를 쓰고 고칠 권한이 없어요. 직원·권한에서 &lsquo;견적 고치기&rsquo;가 있는 역할만 쓸 수 있어요.</Notice></Page>;
@@ -116,7 +130,8 @@ export default function QuoteEditor({ id }: { id?: string }) {
     const r = applyPartner(q, opt, prev, rid);
     setQ(r.q);
     const bits = [r.changed ? `단가 ${r.changed}줄` : "", r.removedEntry ? "진입비 뺌" : "", r.addedEntry ? "진입비 다시 넣음" : "", opt?.rule.discountPct ? `할인 ${opt.rule.discountPct}%` : ""].filter(Boolean).join(", ");
-    toast(opt ? `${opt.name} 기준을 적용했어요.${bits ? ` (${bits})` : ""}` : `기본 단가표로 돌렸어요.${bits ? ` (${bits})` : ""}`);
+    toast(opt ? (ruleIsEmpty(opt.rule) ? `${opt.name} 일로 적었어요. 이 업체는 따로 정한 기준이 없어 기본 단가표 그대로예요.${bits ? ` (${bits})` : ""}` : `${opt.name} 기준을 적용했어요.${bits ? ` (${bits})` : ""}`)
+      : `기본 단가표로 돌렸어요.${bits ? ` (${bits})` : ""}`);
   }
   function addCat(r: CatRow) {
     setQ((x) => {
@@ -235,12 +250,12 @@ export default function QuoteEditor({ id }: { id?: string }) {
       <DetailLayout main={<>
         <Slot n={1}>
           {(q.partner || (partners?.length ?? 0) > 0) && (
-            <Card title="업체 기준" note={curOpt ? ruleSummary(curOpt.rule) : q.partner ? "이 견적서를 쓸 때 고른 업체예요. 지금은 이 업체 기준이 없어요." : `업체를 고르면 그 업체 단가·할인·진입비 기준이 이 견적서에만 적용돼요. 고르지 않으면 기본 단가표(${CAT_UPDATED})예요.`}>
+            <Card title="업체 기준" note={curOpt ? `${ruleSummary(curOpt.rule)}. 이 견적서로 계약서를 만들면 그 계약도 이 업체 일감으로 월 정산에 이어져요.` : q.partner ? "이 견적서를 쓸 때 고른 업체예요. 지금은 이 업체 기준이 없어요." : `업체를 고르면 그 업체 단가·할인·진입비 기준이 이 견적서에만 적용되고, 계약서·월 정산까지 이 업체 일로 이어져요. 고르지 않으면 기본 단가표(${CAT_UPDATED})예요.`}>
               <Field k="누구 일인가요?" wide>
                 <select aria-label="업체 기준" className="mt-1.5 block h-12 w-full rounded-xl border border-[#e5e8eb] bg-white px-3 text-base" value={q.partner?.id ?? ""} onChange={(e) => choosePartner(e.target.value)}>
                   <option value="">일반 손님 · 기본 단가표</option>
                   {q.partner && !curOpt && <option value={q.partner.id}>{q.partner.name} (기준 없음)</option>}
-                  {(partners ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  {(partners ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}{ruleIsEmpty(p.rule) ? " · 기준 없음" : ""}</option>)}
                 </select>
               </Field>
               {q.partner?.pct ? <p className="text-[13px] text-[#4e5968] sm:col-span-2">{q.partner.auto ? `할인 ${q.partner.pct}%가 항목 합계에 따라 자동으로 바뀌어요. 할인 금액을 직접 고치면 자동이 멈춰요.` : `업체 할인 ${q.partner.pct}% 대신 직접 적은 할인 금액을 써요.`}</p> : null}

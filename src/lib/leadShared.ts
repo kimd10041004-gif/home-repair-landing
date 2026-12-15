@@ -58,6 +58,8 @@ export type LeadSubmission = {
   by?: string;
   /** 영업 연락할 곳에서 받은 일감이면 그곳(영업 실적·'내가 가져온 일'에 쓴다) */
   fromSales?: { id: string; name: string };
+  /** 업체 명부(ptn_partners)의 업체에서 받은 일이면 그 업체. 견적서 '업체 기준'을 처음부터 고르고, 계약서·월 정산까지 이어진다 */
+  partner?: { id: string; name: string };
 };
 
 export type LeadState = {

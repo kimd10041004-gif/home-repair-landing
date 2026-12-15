@@ -67,7 +67,10 @@ do $$ declare r jsonb; begin
   perform public.oa_ptn_qrule_save(pg_temp.k(), null, 'pQR0002', '{"discountPct":10}');
   perform public.oa_ptn_qrule_save(pg_temp.k(), null, 'pQR0003', '{"discountPct":10}');
   r := public.oa_doc_ptn_rules(pg_temp.k(), pg_temp.id('park3'));
-  assert jsonb_array_length(r -> 'items') = 1 and r #>> '{items,0,id}' = 'pQR0001' and r #>> '{items,0,rule,prices,aptFull}' = '66000', 'inbound list ' || r::text;
+  -- 기준 있는 업체가 먼저, 멈춘 업체·시험 업체는 빠짐. 기준 없는 일감 주는 업체도 rule {}로 들어옴
+  assert r #>> '{items,0,id}' = 'pQR0001' and r #>> '{items,0,rule,prices,aptFull}' = '66000', 'inbound list ' || r::text;
+  assert not exists(select 1 from jsonb_array_elements(r -> 'items') x where x->>'id' in ('pQR0002', 'pQR0003')), 'no stopped/test';
+  assert not exists(select 1 from jsonb_array_elements(r -> 'items') x where x->>'kind' = 'subcon' and x->'rule' = '{}'::jsonb), 'no subcon without rule';
   assert not (r #> '{items,0}') ? 'phone' and not (r #> '{items,0}') ? 'settle', 'no contact or settle terms';
   assert jsonb_array_length(public.oa_doc_ptn_rules(pg_temp.k(), pg_temp.id('jung3')) -> 'items') = 0, 'outbound none';
   assert jsonb_array_length(public.oa_doc_ptn_rules(pg_temp.k(), pg_temp.id('lee3')) -> 'items') = 0, 'leader none';

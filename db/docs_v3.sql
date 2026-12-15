@@ -112,7 +112,8 @@ begin
   return jsonb_build_object('ok', true, 'rule', c);
 end $$;
 
--- 견적서 쓰는 사람에게: 기준이 있는 업체(멈춘 업체·시험 업체 빼고) 이름·종류·기준만
+-- 견적서 쓰는 사람에게: 일을 주는 쪽 업체(일감 주는 업체·직접 신청 고객사·소개처, 멈춘 업체·시험 업체 빼고)와
+-- 기준이 있는 업체의 이름·종류·기준만. 기준이 없는 업체도 '누구 일인지' 고를 수 있게 rule 없이 준다(연락처·정산 조건은 안 줌)
 create or replace function public.oa_doc_ptn_rules(p_key text, p_actor text) returns jsonb
 language plpgsql stable security definer set search_path = public, extensions as $$
 declare a text := coalesce(p_actor, (select id from public.org_people where is_root));
@@ -120,9 +121,9 @@ begin
   if not public._pa_ok(p_key) then return jsonb_build_object('error', 'FORBIDDEN'); end if;
   if not (public._doc_qedit(a) or public._doc_qown(a)) then return jsonb_build_object('ok', true, 'items', '[]'::jsonb); end if;
   return jsonb_build_object('ok', true, 'items', coalesce((
-    select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'kind', p.kind, 'rule', r.rule, 'updatedAt', r.updated_at) order by p.name)
-      from public.ptn_quote_rules r join public.ptn_partners p on p.id = r.partner_id
-     where p.status <> 'stopped' and not p.is_test), '[]'::jsonb));
+    select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'kind', p.kind, 'rule', coalesce(r.rule, '{}'::jsonb), 'updatedAt', r.updated_at) order by r.rule is null, p.name)
+      from public.ptn_partners p left join public.ptn_quote_rules r on r.partner_id = p.id
+     where p.status <> 'stopped' and not p.is_test and (r.partner_id is not null or p.kind in ('jobgiver', 'client', 'referrer'))), '[]'::jsonb));
 end $$;
 
 revoke execute on function public._ptn_qrule_clean(jsonb) from public, anon, authenticated;

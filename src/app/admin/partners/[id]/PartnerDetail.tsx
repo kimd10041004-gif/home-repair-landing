@@ -53,6 +53,15 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
     return () => { live = false; };
   }, [id]);
 
+  // 이 업체와 이은 계약서(계약서 '업체 일감') — 서명 끝난 것이 월 정산에 들어간다
+  const [docs, setDocs] = useState<{ id: string; no: string | null; title: string; month: string; status: string; base: number; fromQuote: boolean }[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/admin/partners/${id}/docs`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null))
+      .then((x) => live && setDocs(Array.isArray(x?.items) ? x.items : null)).catch(() => undefined);
+    return () => { live = false; };
+  }, [id]);
+
   // 할 일에서 눌러 들어오면 그 일의 시트를 바로 연다 (?do=…&m=…)
   useEffect(() => {
     if (!p || handled.current) return;
@@ -187,7 +196,7 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
       )}
 
       <Group id="settle-month" title="월 정산" aside={total6 ? <span className="text-[13px] text-[#6b7684]">최근 6개월 일감 {wonText(total6)}</span> : undefined}
-        footer={portal && myJobs.some((x) => ["contracted", "working", "done"].includes(x.status)) ? `업체가 맡긴 현장도 계약서 앱 일정에 "${p.name}"을 적어야 정산서에 들어가요.` : undefined}>
+        footer={p.kind !== "subcon" ? "서명 끝난 계약서 중 이 업체와 이은 것과, 계약서 앱 일정에 이 업체 이름을 적은 일감이 정산에 들어가요." : undefined}>
         {shownMonths.length ? shownMonths.map((m) => {
           const mj = (p.months ?? []).find((x) => x.month === m);
           const s = (p.stmt_months ?? {})[m];
@@ -195,11 +204,22 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
           const calc = s?.calc ?? monthCalc(mj, p.settle);
           const pw = payWait[`${p.id}:${m}`];
           return <Row key={m} tone={st.tone} title={`${m.slice(0, 4)}년 ${monthLabel(m)}`} sub={pw ? PAY_WAIT_TEXT[pw] : st.text}
-            right={calc != null && p.settle?.mode !== "unit" ? wonText(calc) : undefined} rightSub={mj ? `${mj.count}건 · ${lbl.label}` : undefined} onClick={() => setSheet({ k: "month", month: m })} />;
+            right={calc != null && p.settle?.mode !== "unit" ? wonText(calc) : undefined} rightSub={mj ? `${mj.count}건${mj.contracts ? `(계약서 ${mj.contracts})` : ""} · ${lbl.label}` : undefined} onClick={() => setSheet({ k: "month", month: m })} />;
         }) : <Row title={signed ? "최근 6개월 일정에 이 업체 일감이 없어요" : "가입 서명 뒤 정산서를 만들 수 있어요"} />}
         {months.length > 3 && !allMonths && <Row title={<span className="text-[#23392f]">{months.length - 3}달 더 보기</span>} onClick={() => setAllMonths(true)} />}
         {signed && <Row title={<span className="text-[#23392f]">다른 달 정산서 만들기</span>} onClick={() => setSheet({ k: "month", month: addMonth(cur, -1) })} />}
       </Group>
+
+      {p.kind !== "subcon" && docs && (
+        <Group id="docs" title={`이 업체 계약서${docs.length ? ` ${docs.length}` : ""}`}
+          footer={docs.length ? "계약서 화면 '업체 일감'에서 잇거나 풀 수 있어요." : undefined}>
+          {docs.length ? docs.slice(0, 6).map((d) => (
+            <Row key={d.id} href={`${base}/docs/c/${d.id}`} tone={d.status === "signed" ? "done" : "wait"} title={d.title || d.no || "계약서"}
+              sub={[d.month ? `${d.month.slice(0, 4)}년 ${monthLabel(d.month)}` : "", d.status === "signed" ? "서명 끝남 · 정산에 들어감" : "서명 전"].filter(Boolean).join(" · ")}
+              right={wonText(d.base)} />
+          )) : <Row title="아직 이은 계약서가 없어요" sub="견적서 '업체 기준'에서 이 업체를 고르면 계약서까지 이어져요." />}
+        </Group>
+      )}
 
           </Slot>
         </>}

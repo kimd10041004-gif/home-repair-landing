@@ -13,6 +13,7 @@ import { useBase, useLeadParam, withAs } from "../../form";
 import { DocOverlay, DocPaper } from "../../DocPaper";
 import { SideButton } from "../../../SidePane";
 import ChangeOrders from "./ChangeOrders";
+import PartnerJob from "./PartnerJob";
 import { contractBlocks, type BodyBlock } from "@/lib/contractBody";
 import { ask, Chip, ContactBar, DetailLayout, Empty, Group, Icon, MoreMenu, NextCard, Notice, Page, PageHead, Row, Sheet, Skeleton, Slot, btn, btnBlock, ghostOnWhite, smallGhost, useNotice, NoticeLine, type ChipTone } from "../../../ds";
 
@@ -250,6 +251,8 @@ export default function ContractView({ id }: { id: string }) {
 
             <ChangeOrders cid={id} list={r.changes} canEdit={Boolean(meta?.canEditContract)} status={r.status} origTotal={contractCalc(c).total} contractVat={c.vat}
               workStart={c.work?.start} workEnd={c.work?.end} title={c.title || c.site?.addr || "현장"} onChanged={() => setTick((n) => n + 1)} lim={lim} />
+
+            {!lim && <PartnerJob cid={id} />}
 
             {!lim && (r.idvLog.length > 0 || c.idv) && (
               <Group title={<>본인인증 기록{alerts ? <Chip tone="danger">확인 필요 {alerts}</Chip> : null}</>} footer="'확인했어요' 표시는 계약서 앱에서 해요. 이름·생년월일은 여기서 보이지 않아요.">

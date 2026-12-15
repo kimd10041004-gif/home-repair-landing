@@ -167,7 +167,7 @@ export function ptnErrorText(code: string | undefined): string {
 // ── 화면에서 쓰는 계산: 진행 단계, 다음 할 일, 할 일 목록, 월 정산 ──────────────────
 
 /** 달마다 일정에 적힌 업체 일감. base는 정산 조건의 부가세 기준으로 맞춘 금액, calc는 그걸로 계산한 정산 금액 */
-export type MonthJobs = { month: string; count: number; amount: number; paid: number; base?: number; calc?: number; rateDiff?: boolean };
+export type MonthJobs = { month: string; count: number; /** 그중 계약서에서 온 일감 */ contracts?: number; amount: number; paid: number; base?: number; calc?: number; rateDiff?: boolean };
 export type StmtPaid = { on: string; amount: number; memo: string; at: string };
 export type StmtState = { status: "sent" | "confirmed" | "objected"; due_at: string; deemed: boolean; token: string; calc: number | null; amount: number | null; answered_at: string | null; paid?: StmtPaid | null };
 export type PickContract = { id: string; no: string | null; title: string | null; who: string | null; addr: string | null; date: string | null; status: string | null };

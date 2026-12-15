@@ -49,6 +49,22 @@ export async function POST(req: NextRequest) {
     const item = t.item as { id?: string; name?: string } | undefined;
     if (!t.ok || !item?.id) return NextResponse.json({ error: "영업 연락할 곳을 찾을 수 없어요." }, { status: 400 });
     parsed.lead.fromSales = { id: item.id, name: String(item.name ?? "").slice(0, 60) };
+    // 업체 명부에 넣은 영업처면 그 업체에서 받은 일(견적서 업체 기준·계약서 업체 일감·월 정산까지 이어짐)
+    const pid = (item as { partner_id?: unknown }).partner_id;
+    if (typeof pid === "string" && /^[A-Za-z0-9_-]{4,40}$/.test(pid)) {
+      const all = await orgRpc("oa_doc_ptn_rules", { p_actor: null }).catch(() => null);
+      const hit = Array.isArray(all?.items) ? (all.items as { id: string; name: string }[]).find((x) => x.id === pid) : undefined;
+      if (hit) parsed.lead.partner = { id: hit.id, name: String(hit.name).slice(0, 60) };
+    }
+  }
+  // 상담 직원이 직접 고른 업체(견적서 쓰는 사람이 볼 수 있는 업체 목록 안에서만)
+  const partnerId = (body as Record<string, unknown>).partner;
+  if (!parsed.lead.partner && typeof partnerId === "string" && partnerId) {
+    if (!/^[A-Za-z0-9_-]{4,40}$/.test(partnerId)) return NextResponse.json({ error: "업체를 다시 골라 주세요." }, { status: 400 });
+    const mine = await orgRpc("oa_doc_ptn_rules", { p_actor: actorArg(a) }).catch(() => null);
+    const hit = Array.isArray(mine?.items) ? (mine.items as { id: string; name: string }[]).find((x) => x.id === partnerId) : undefined;
+    if (!hit) return NextResponse.json({ error: "업체를 찾을 수 없어요." }, { status: 400 });
+    parsed.lead.partner = { id: hit.id, name: String(hit.name).slice(0, 60) };
   }
   try {
     await saveSubmission(parsed.lead);

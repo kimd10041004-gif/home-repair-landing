@@ -63,8 +63,8 @@ const nextConfig: NextConfig = {
           },
         ],
       },
-      // 뒤에 오는 같은 이름 헤더가 앞의 것을 덮는다(관리 화면만)
-      ...["/admin", "/admin/:path*", "/admin-demo", "/admin-demo/:path*"].map((source) => ({
+      // 뒤에 오는 같은 이름 헤더가 앞의 것을 덮는다(관리 화면·예시 화면·휴대폰 폭 미리보기만)
+      ...["/admin", "/admin/:path*", "/admin-demo", "/admin-demo/:path*", "/partners/demo", "/phone-preview"].map((source) => ({
         source,
         headers: [
           { key: "Content-Security-Policy", value: ADMIN_CSP },

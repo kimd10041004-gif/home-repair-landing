@@ -116,6 +116,7 @@ export default function ContractView({ id }: { id: string }) {
     : r.status === "signed" && !c.done ? (r.site
         ? { tone: "none" as const, text: "서명이 끝난 계약이에요. 공사 소식·사진은 현장 일지에 올리고, 공사가 끝나면 완료확인서를 쓰고 손님 서명을 받아요." }
         : { tone: r.canMakeSite ? "urgent" as const : "none" as const, text: r.canMakeSite ? "서명이 끝났어요. 현장 일지를 만들면 공사 일정·팀장·사진을 이어서 챙길 수 있어요." : "서명이 끝난 계약이에요. 현장 일지는 현장을 맡은 분이 만들어요." })
+    : r.status === "signed" && c.done && r.extra && !r.extra.doneSig && num(c.tv) >= 2 ? { tone: "urgent" as const, text: `완료확인서를 썼어요${c.done.date ? ` (${dayShort(c.done.date)})` : ""}. 손님 서명이 아직이에요. 아래 완료확인서에서 서명 링크를 보내거나, 현장이면 계약서 앱에서 바로 서명받아요.` }
     : c.done && leftText ? { tone: "urgent" as const, text: `공사 완료 확인이 끝났어요${c.done.date ? ` (${dayShort(c.done.date)})` : ""}.${leftText} 받으면 '입금 확인'으로 기록해 주세요.` }
     : c.done ? { tone: "done" as const, text: `공사 완료 확인이 끝났어요${c.done.date ? ` (${dayShort(c.done.date)})` : ""}.${!lim && (c.payments ?? []).length ? " 받을 돈도 다 받았어요." : ""}` }
     : req ? { tone: "wait" as const, text: req.viewed ? "손님이 서명 링크를 열어봤어요. 서명을 기다리는 중이에요." : "손님이 아직 서명 링크를 열지 않았어요. 필요하면 다시 알려 주세요." }
@@ -231,6 +232,7 @@ export default function ContractView({ id }: { id: string }) {
                 {canEdit && r.status === "draft" && <a href={editHref} className={`${ghostOnWhite} w-full`}>계약서 고치기</a>}
                 {!lim && <button type="button" onClick={() => void openDoc("body")} className={`${ghostOnWhite} w-full`}><Icon name="doc" size={18} />계약서 본문 보기</button>}
                 {r.status === "signed" && !c.done && canDone && r.site?.status === "done" && <button type="button" onClick={() => setDoneOpen(true)} className={`${btn} w-full`}>완료확인서 쓰기</button>}
+                {r.status === "signed" && c.done && r.extra && !r.extra.doneSig && num(c.tv) >= 2 && <a href="#donecard" className={`${btn} w-full`}>완료확인서 서명받기</a>}
                 {ps && ps.out > 0 && c.done && !overStage && canPay && <button type="button" onClick={() => setPayOpen({})} className={`${ghostOnWhite} w-full`}>입금 확인</button>}
                 <a href={CONTRACT_APP.home} target="_blank" rel="noopener noreferrer" className={`${ghostOnWhite} w-full`}>{r.status === "draft" ? "계약서 앱에서 열기(이 휴대폰으로 바로 서명받기)" : "계약서 앱에서 열기"}<Icon name="ext" size={16} /></a>
               </div>} />
@@ -321,7 +323,7 @@ export default function ContractView({ id }: { id: string }) {
                 <Row key={`d-${i}`} title="공사 완료 확인" chip={{ text: REQ_STATUS[x.status] ?? x.status, tone: x.status === "signed" ? "success" : "warn" }}
                   sub={[x.created ? `보냄 ${msText(x.created)}` : "", x.signed ? `서명 ${msText(x.signed)}` : ""].filter(Boolean).join(" · ") || undefined} />
               ))}
-              {c.done && <Row title="완료 확인" chip={{ text: "끝남", tone: "success" }} sub={[c.done.date ? dayShort(c.done.date) : "", c.done.signer, c.done.via, c.done.memo].filter(Boolean).join(" · ") || undefined} />}
+              {c.done && <Row title="완료확인서" href="#donecard" chip={r.extra?.doneSig ? { text: "손님 서명", tone: "success" } : { text: "손님 서명 전", tone: "warn" }} sub={[c.done.date ? `확인일 ${dayShort(c.done.date)}` : "", c.done.signer, c.done.via === "link" ? "링크 서명" : ""].filter(Boolean).join(" · ") || undefined} />}
             </Group>
 
             <ChangeOrders cid={id} list={r.changes} canEdit={Boolean(meta?.canEditContract)} status={r.status} origTotal={contractCalc(c).total} contractVat={c.vat}

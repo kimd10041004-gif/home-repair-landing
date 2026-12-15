@@ -16,7 +16,7 @@ $P -d dt -f $D/tests/docs_v7_test.sql 2>&1 | sed -n -e 's/.*NOTICE:  /7단계 /p
 $P -d dt -f $D/tests/docs_v8_test.sql 2>&1 | sed -n -e 's/.*NOTICE:  /8단계 /p' -e '/ERROR/p'
 $P -d dt -f $D/tests/docs_v9_test.sql 2>&1 | sed -n -e 's/.*NOTICE:  /9단계 /p' -e '/ERROR/p'
 $P -d dt -f $D/docs_v9_rollback.sql
-$P -d dt -tAc "select case when to_regprocedure('public.oa_doc_acc(text,text,text,text,jsonb)') is null and to_regprocedure('public.oa_doc_prog(text,text,text,text,jsonb)') is null then 'PASS 9단계 되돌리기' else 'FAIL 9단계 되돌리기' end"
+$P -d dt -tAc "select case when to_regprocedure('public.oa_doc_acc(text,text,text,text,jsonb)') is null and to_regprocedure('public.oa_doc_prog(text,text,text,text,jsonb)') is null and to_regprocedure('public.oa_doc_file(text,text,text,text,jsonb)') is null then 'PASS 9단계 되돌리기' else 'FAIL 9단계 되돌리기' end"
 $P -d dt -f $D/docs_v8_rollback.sql
 $P -d dt -tAc "select case when to_regprocedure('public.oa_doc_contract_act(text,text,text,text,jsonb)') is null and to_regprocedure('public.oa_doc_contract_delete(text,text,text)') is null and position('docs_v8' in pg_get_functiondef('public.op_save(text,text,jsonb)'::regprocedure)) = 0 and position('docs_v8' in pg_get_functiondef('public._doc_merge3(jsonb,jsonb,jsonb)'::regprocedure)) = 0 and to_regprocedure('public._doc_ids_ok(jsonb)') is null and position('_doc_merge_in' in pg_get_functiondef('public.op_save(text,text,jsonb)'::regprocedure)) > 0 then 'PASS 8단계 되돌리기' else 'FAIL 8단계 되돌리기' end"
 $P -d dt -f $D/docs_v7_rollback.sql

@@ -22,6 +22,8 @@ export default function ContractEditor({ id }: { id?: string }) {
   const sp = useSearchParams();
   const base = useBase();
   const fromQuote = id ? null : sp.get("quote");
+  // 계약서 앱 '이 내용으로 새 계약서'(dupC): 다른 계약서 내용을 복사해 새로(제목·받은 돈·완료·서명은 빼고)
+  const fromCopy = id || fromQuote ? null : (sp.get("copy") ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40) || null;
   // 상담에서 이어 온 계약서면 저장할 때 그 상담에 이어 둔다
   const lead = (sp.get("lead") ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
   const lq = lead ? `lead=${lead}` : "";
@@ -74,6 +76,18 @@ export default function ContractEditor({ id }: { id?: string }) {
               start({ ...blank, ...pick(r.data) }, r.data);
             })
             .catch(() => setErr("계약서를 불러오지 못했어요. 인터넷 연결을 확인해 주세요."));
+        } else if (fromCopy) {
+          fetch(`/api/admin/docs/c/${fromCopy}`, { cache: "no-store" })
+            .then(async (x) => ({ ok: x.ok, body: await x.json().catch(() => null) }))
+            .then(({ ok, body }) => {
+              if (!ok || !body) { setErr(body?.error ?? "복사할 계약서를 불러오지 못했어요."); return; }
+              const src = pick((body as ContractDetail).data) as Record<string, unknown>;
+              // 고를 수 있는 칸만 복사. 제목·견적서 연결은 빼고, 날짜는 새 계약서 처음 값
+              for (const k of ["title", "quoteId", "quoteNo", "date", "schedMemo"]) delete src[k];
+              start({ ...blank, ...(src as Editable) }, null);
+              toast("복사했어요. 손님 정보와 공사 기간을 확인해 주세요.", "neutral");
+            })
+            .catch(() => setErr("복사할 계약서를 불러오지 못했어요. 인터넷 연결을 확인해 주세요."));
         } else {
           // 새 계약서: 견적서 내용 → 비어 있는 칸만 상담 내용(손님 이름·전화·지역·평수·유형). 상담을 못 읽어도 견적서만으로 시작
           const leadP: Promise<(LeadForDoc & { partner?: { id?: string; name?: string } | null }) | null> = lead
@@ -91,7 +105,7 @@ export default function ContractEditor({ id }: { id?: string }) {
           });
         }
       });
-  }, [id, fromQuote, lead]);
+  }, [id, fromQuote, fromCopy, lead]);
 
   const dirty = c !== null && JSON.stringify(c) !== orig;
   useLeaveGuard(dirty && Boolean(id));

@@ -15,7 +15,7 @@ import { SideButton } from "../../../SidePane";
 import ChangeOrders from "./ChangeOrders";
 import PartnerJob from "./PartnerJob";
 import { DoneCard, PayCard, ProfitCard, type PayOpen } from "./ContractMoney";
-import { AccessCard, ProgressCard } from "./ContractSite";
+import { AccessCard, FilesCard, ProgressCard } from "./ContractSite";
 import { contractBlocks, type BodyBlock } from "@/lib/contractBody";
 import { ask, ErrorState, Chip, ContactBar, DetailLayout, Empty, Group, Icon, MoreMenu, NextCard, Notice, Page, PageHead, Row, Sheet, Skeleton, Slot, btn, btnBlock, ghostOnWhite, smallGhost, useNotice, NoticeLine, type ChipTone } from "../../../ds";
 
@@ -213,7 +213,8 @@ export default function ContractView({ id }: { id: string }) {
           !lim && !!c.done && { label: "완료확인서 보기", sub: "확인 항목·보수할 곳·잔금", onClick: () => void openDoc("done") },
           { label: "계약서 앱에서 열기", sub: c.no ? "계약 번호를 복사해 두고 열어요(앱 찾기 칸에 붙여 넣기)" : "바로 서명받기·서명 그림 있는 PDF", onClick: () => void openAppFor("필요한 일을 해 주세요") },
           !lim && !!c.reqLink && { label: "서명 링크 복사", sub: "손님께 다시 보낼 때", onClick: () => void copyLink() },
-          canPay && r.status !== "signed" && !!meta?.canEditContract && { label: "이 계약서 지우기", sub: (r.extra?.files ?? 0) > 0 ? "사진·서류가 붙어 있어 계약서 앱에서만 지워요" : "보관함에 남아요", onClick: () => void delContract() },
+          !!meta?.canEditContract && { label: "이 내용으로 새 계약서", sub: "손님·현장·항목·조건을 복사해요(받은 돈·서명은 빼고)", href: withAs(`/admin/docs/c/new?copy=${id}`) },
+          canPay && r.status !== "signed" && !!meta?.canEditContract && { label: "이 계약서 지우기", sub: (r.extra?.files ?? 0) > 0 ? "사진·서류가 붙어 있어 계약서 앱에서만 지워요" : "보관함에 남아요", danger: true, onClick: () => void delContract() },
         ]} /></span>}
       />
       <NoticeLine n={say.notice} />
@@ -359,12 +360,13 @@ export default function ContractView({ id }: { id: string }) {
               {!phone && !client.name && !c.fill?.name ? <li className="px-4 py-3 text-[14px] text-[#8b95a1]">손님 정보가 가려져 있어요.</li> : null}
             </Group>
 
-            {(r.papers.length > 0 || r.files.length > 0) && (
+            {r.papers.length > 0 && (
               <Group title="딸린 것">
                 {r.papers.map((p, i) => <Row key={`p-${i}`} title={PAPER_KIND[p.kind] ?? p.kind} chip={{ text: REQ_STATUS[p.status] ?? p.status, tone: p.status === "signed" ? "success" : "warn" }} sub={[p.signer, p.signed ? `서명 ${msText(p.signed)}` : p.created ? `보냄 ${msText(p.created)}` : ""].filter(Boolean).join(" · ") || undefined} />)}
-                {r.files.length > 0 && <Row title="첨부 사진·서류" sub={Object.entries(r.files.reduce<Record<string, number>>((m, f) => ({ ...m, [f.kind]: (m[f.kind] ?? 0) + 1 }), {})).map(([k, n]) => `${k} ${n}`).join(" · ")} />}
               </Group>
             )}
+
+            {canPay && <FilesCard cid={id} />}
 
             {c.sup && (
               <Group title="공급자(다다철거)">

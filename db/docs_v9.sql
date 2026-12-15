@@ -3,6 +3,8 @@
 --   대표·실장·담당 팀장(내 이름이 작업자에 든 계약만). 진입 정보는 암호화 그대로, 볼 때마다 열람 기록을 남긴다.
 --   완료확인서를 저장하면 진입 정보가 지워지는 장치(contracts_acc_wipe)는 그대로.
 -- 1) oa_doc_acc(op: state | new | view | delete)
+-- 3) oa_doc_file(op: list | get | begin | chunk | finish | delete): 계약서 '서류·사진'(op_doc_*와 같은 표·같은 암호화, 512KB 조각).
+--    대표·실장만(계약서 앱과 같음). 지우기는 되돌릴 수 없어 기록을 남긴다.
 -- 2) oa_doc_prog(op: get | link | revoke | post | delete). 소식 사진은 계약서 앱 현장 기록 사진만 고를 수 있어(_prog_photos),
 --    여기서 고친 소식은 원래 고른 사진을 그대로 둔다.
 
@@ -98,6 +100,55 @@ begin
   return jsonb_build_object('error', 'BAD_INPUT');
 end $$;
 
+create or replace function public.oa_doc_file(p_key text, p_actor text, p_cid text, p_op text, p_arg jsonb default '{}'::jsonb) returns jsonb
+language plpgsql volatile security definer set search_path = public, extensions as $$
+declare a text := coalesce(p_actor, (select id from public.org_people where is_root)); w jsonb := public._doc_who(a);
+  c public.contracts; d public.docs; v bytea; vid text; vn int; vsize int; vidx int;
+begin
+  if not public._pa_ok(p_key) then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  if coalesce(w->>'role', '') not in ('owner', 'manager') then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  select * into c from public.contracts where id = p_cid;
+  if not found or not public._mine(w, c.data) then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  if p_op = 'list' then
+    return jsonb_build_object('ok', true, 'data', coalesce((select jsonb_agg(public._doc_meta(x) order by x.created) from public.docs x where x.ot = 'c' and x.oid = p_cid and x.done), '[]'::jsonb));
+  elsif p_op = 'begin' then
+    vn := (p_arg->>'n')::int; vsize := (p_arg->>'size')::int;
+    if coalesce(p_arg->>'kind', '') not in ('철거 전 내부','철거 전 외부','철거 후 내부','철거 후 외부','현장사진','폐기물 서류','세금계산서·영수증','고객 서류','기타')
+       or length(coalesce(p_arg->>'name', '')) not between 1 and 80 or coalesce(p_arg->>'mime', '') not in ('image/jpeg','image/png','image/webp','application/pdf')
+       or vsize is null or vsize < 1 or vsize > 10485760 or vn is null or vn < 1 or vn > 21 then return jsonb_build_object('error', 'BAD_INPUT'); end if;
+    delete from public.docs where done = false and created < now() - interval '1 day';
+    if (select count(*) from public.docs) >= 5000 then return jsonb_build_object('error', 'TOO_MANY'); end if;
+    insert into public.docs(ot, oid, kind, name, mime, size, n) values ('c', p_cid, p_arg->>'kind', p_arg->>'name', p_arg->>'mime', vsize, vn) returning id into vid;
+    return jsonb_build_object('ok', true, 'id', vid);
+  end if;
+  select * into d from public.docs where id = p_arg->>'id' and ot = 'c' and oid = p_cid;
+  if not found then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  if p_op = 'get' then
+    vidx := (p_arg->>'idx')::int;
+    select x.data into v from public.doc_chunks x where x.doc_id = d.id and x.idx = vidx and d.done;
+    if v is null then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+    return jsonb_build_object('ok', true, 'data', translate(encode(extensions.pgp_sym_decrypt_bytea(v, public._staff_key()), 'base64'), E'\n', ''), 'mime', d.mime, 'n', d.n);
+  elsif p_op = 'chunk' then
+    vidx := (p_arg->>'idx')::int;
+    if d.done or vidx is null or vidx < 0 or vidx >= d.n or p_arg->>'b64' is null or length(p_arg->>'b64') > 800000 then return jsonb_build_object('error', 'BAD_INPUT'); end if;
+    insert into public.doc_chunks(doc_id, idx, data) values (d.id, vidx, extensions.pgp_sym_encrypt_bytea(decode(p_arg->>'b64', 'base64'), public._staff_key()))
+      on conflict (doc_id, idx) do update set data = excluded.data;
+    return jsonb_build_object('ok', true);
+  elsif p_op = 'finish' then
+    if (select count(*) from public.doc_chunks where doc_id = d.id) <> d.n then return jsonb_build_object('error', 'INCOMPLETE'); end if;
+    update public.docs set done = true where id = d.id returning * into d;
+    perform public._org_log(a, 'dada', 'contract.file_add', 'contract', p_cid, jsonb_build_object('no', c.data->'no', 'kind', d.kind, 'size', d.size));
+    return jsonb_build_object('ok', true, 'data', public._doc_meta(d));
+  elsif p_op = 'delete' then
+    delete from public.docs where id = d.id;
+    perform public._org_log(a, 'dada', 'contract.file_delete', 'contract', p_cid, jsonb_build_object('no', c.data->'no', 'kind', d.kind, 'name', d.name));
+    return jsonb_build_object('ok', true);
+  end if;
+  return jsonb_build_object('error', 'BAD_INPUT');
+end $$;
+
+revoke all on function public.oa_doc_file(text, text, text, text, jsonb) from public;
+grant execute on function public.oa_doc_file(text, text, text, text, jsonb) to anon, authenticated;
 revoke all on function public.oa_doc_acc(text, text, text, text, jsonb) from public;
 revoke all on function public.oa_doc_prog(text, text, text, text, jsonb) from public;
 grant execute on function public.oa_doc_acc(text, text, text, text, jsonb) to anon, authenticated;

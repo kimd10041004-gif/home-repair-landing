@@ -26,6 +26,8 @@ import { defaultChecklist, demoApprovals, demoContracts, demoKinds, demoLeads, d
 import { contractCalc, payOfSum, quoteSum, ymdKst, type ContractData, type ContractSum, type DocMeta, type QuoteBody, type QuoteData } from "@/lib/docsShared";
 import DocsList from "../admin/docs/DocsList";
 import QuoteEditor from "../admin/docs/q/QuoteEditor";
+/** 예시 서류 그림(회색 1점) */
+const DEMO_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mO8+x8AAuUB8bkcDccAAAAASUVORK5CYII=";
 import ContractEditor from "../admin/docs/c/ContractEditor";
 import ContractView from "../admin/docs/c/[id]/ContractView";
 import QuoteView from "../admin/docs/q/[id]/QuoteView";
@@ -589,6 +591,24 @@ function docs(parts: string[], method: string, b: Record<string, unknown>): Resp
     const pt = qq?.data.quote?.partner ? d.ptn.data.find((x) => x.id === qq.data.quote!.partner!.id && DOC_KINDS.includes(x.kind) && !x.test && x.status !== "stopped") : undefined;
     if (pt) { d.doclinks[id] = { partnerId: pt.id, quoteId: qq!.id, by: ac.root ? "사장님" : ac.name, at: new Date().toISOString() }; return json({ ok: true, id, no: data.no, voided: 0, partnerLinked: { id: pt.id, name: pt.name } }); }
     return json({ ok: true, id, no: data.no, voided: 0 });
+  }
+  // 서류·사진(실제 DB oa_doc_file, docs_v9). 예시는 이 화면 메모리에만 담아요
+  if (parts[1] === "c" && parts[2] && parts[3] === "files") {
+    const c = d.contracts.find((x) => x.id === parts[2]);
+    if (!w || !c || !mine(c) || !(w.role === "owner" || w.role === "manager")) return json({ error: "서류·사진은 사장님·실장만 다뤄요." }, 403);
+    const ex = c.extra as typeof c.extra & { demoFiles?: { id: string; kind: string; name: string; mime: string; size: number; n: number; created: string; chunks: string[]; done: boolean }[] };
+    if (!ex.demoFiles) ex.demoFiles = c.extra.files.map((f, i) => ({ id: `fDemo${i}`, kind: f.kind, name: f.name ?? `${f.kind}.jpg`, mime: "image/png", size: f.size ?? 1000, n: 1, created: ymdNow, chunks: [DEMO_PNG], done: true }));
+    const fs = ex.demoFiles;
+    if (method === "GET") return json({ ok: true, data: fs.filter((f) => f.done).map(({ chunks: _c, ...f }) => { void _c; return f; }) });
+    const a = (b.arg ?? {}) as Record<string, unknown>;
+    if (b.op === "begin") { const id = `fDemoN${Date.now().toString(36)}`; fs.push({ id, kind: String(a.kind), name: String(a.name), mime: String(a.mime), size: Number(a.size), n: Number(a.n), created: ymdNow, chunks: [], done: false }); return json({ ok: true, id }); }
+    const f = fs.find((x) => x.id === a.id);
+    if (!f) return json({ error: "찾을 수 없어요." }, 404);
+    if (b.op === "chunk") { f.chunks[Number(a.idx)] = String(a.b64 ?? ""); return json({ ok: true }); }
+    if (b.op === "finish") { f.done = true; return json({ ok: true }); }
+    if (b.op === "get") return json({ ok: true, data: f.chunks[Number(a.idx)] ?? DEMO_PNG, mime: f.mime, n: f.n });
+    if (b.op === "delete") { ex.demoFiles = fs.filter((x) => x !== f); return json({ ok: true }); }
+    return json({ error: "입력한 내용을 확인해 주세요." }, 400);
   }
   // 현장 진입 정보·고객 진행 상황(실제 DB oa_doc_acc·oa_doc_prog, docs_v9). 예시라 링크는 가짜 주소
   if (parts[1] === "c" && parts[2] && (parts[3] === "acc" || parts[3] === "prog")) {

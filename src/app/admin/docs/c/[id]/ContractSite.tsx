@@ -192,3 +192,120 @@ export function ProgressCard({ cid, c, status }: { cid: string; c: ContractData;
     </>
   );
 }
+
+// ── 서류·사진(계약서 앱 docsBox와 같은 칸·같은 줄이기·512KB 조각) ─────────────────
+const FILE_KINDS = ["철거 전 내부", "철거 전 외부", "철거 후 내부", "철거 후 외부", "현장사진", "폐기물 서류", "세금계산서·영수증", "고객 서류", "기타"];
+const STAMP_KINDS = ["철거 전 내부", "철거 전 외부", "철거 후 내부", "철거 후 외부"];
+const CHUNK = 512 * 1024;
+type FileMeta = { id: string; kind: string; name: string; mime: string; size: number; n: number; created?: string };
+const kb = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)}MB` : `${Math.max(1, Math.round(n / 1024))}KB`);
+/** 계약서 앱 shrink: 사진은 긴 변 2000px JPEG로 줄이고, 철거 전·후 사진에는 올린 날을 찍는다 */
+async function shrink(file: File, stamp: string): Promise<File> {
+  if (!/^image\//.test(file.type) || file.type === "image/gif") return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const r = Math.min(1, 2000 / Math.max(bmp.width, bmp.height)), cv = document.createElement("canvas");
+    cv.width = Math.round(bmp.width * r); cv.height = Math.round(bmp.height * r);
+    const g = cv.getContext("2d"); if (!g) return file;
+    g.drawImage(bmp, 0, 0, cv.width, cv.height); bmp.close?.();
+    if (stamp) {
+      const fs = Math.max(22, Math.round(cv.width / 32));
+      g.font = `700 ${fs}px sans-serif`; const tw = g.measureText(stamp).width;
+      g.fillStyle = "rgba(0,0,0,.62)"; g.fillRect(cv.width - tw - fs * 1.2, cv.height - fs * 1.9, tw + fs * 0.9, fs * 1.5);
+      g.fillStyle = "#ffd43b"; g.textBaseline = "middle"; g.fillText(stamp, cv.width - tw - fs * 0.75, cv.height - fs * 1.15);
+    }
+    const b = await new Promise<Blob | null>((res) => cv.toBlob(res, "image/jpeg", 0.82));
+    return b && (stamp || b.size < file.size) ? new File([b], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
+  } catch { return file; }
+}
+const b64of = (buf: ArrayBuffer) => { let s = ""; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
+
+export function FilesCard({ cid }: { cid: string }) {
+  const [list, setList] = useState<FileMeta[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
+  const [kind, setKind] = useState(FILE_KINDS[4]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [view, setView] = useState<{ f: FileMeta; url: string | null } | null>(null);
+  useEffect(() => {
+    fetch(`/api/admin/docs/c/${cid}/files`, { cache: "no-store" }).then(async (r) => ({ ok: r.ok, d: await r.json().catch(() => ({})) }))
+      .then(({ ok, d }) => { if (ok) setList(d.data ?? []); else setErr(d.error ?? "불러오지 못했어요."); }).catch(() => setErr("불러오지 못했어요."));
+  }, [cid, tick]);
+  useEffect(() => () => { if (view?.url) URL.revokeObjectURL(view.url); }, [view]);
+  if (err && !list) return null;
+  async function upload(files: File[]) {
+    let ok = 0;
+    try {
+      for (let i = 0; i < files.length; i++) {
+        setBusy(`올리는 중 ${i + 1}/${files.length}…`);
+        const now = new Date();
+        const stamp = STAMP_KINDS.includes(kind) ? `올린 날 ${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, "0")}.${String(now.getDate()).padStart(2, "0")} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}` : "";
+        const f = await shrink(files[i], stamp);
+        const mime = f.type === "application/pdf" ? "application/pdf" : /^image\/(jpeg|png|webp)$/.test(f.type) ? f.type : "";
+        if (!mime) { toast(`${files[i].name}: 사진(JPG·PNG)이나 PDF만 올릴 수 있어요`, "danger"); continue; }
+        if (f.size > 10 * 1024 * 1024) { toast(`${files[i].name}: 10MB가 넘어서 올릴 수 없어요`, "danger"); continue; }
+        const buf = await f.arrayBuffer(), n = Math.max(1, Math.ceil(buf.byteLength / CHUNK));
+        const b = await post(`/api/admin/docs/c/${cid}/files`, { op: "begin", arg: { kind, name: String(f.name || kind).slice(0, 80), mime, size: buf.byteLength, n } });
+        if (b.error) { toast(b.error, "danger"); continue; }
+        let bad = false;
+        for (let k = 0; k < n && !bad; k++) { const c = await post(`/api/admin/docs/c/${cid}/files`, { op: "chunk", arg: { id: b.id, idx: k, b64: b64of(buf.slice(k * CHUNK, (k + 1) * CHUNK)) } }); if (c.error) { toast(c.error, "danger"); bad = true; } }
+        if (bad) continue;
+        const fin = await post(`/api/admin/docs/c/${cid}/files`, { op: "finish", arg: { id: b.id } });
+        if (fin.error) { toast(fin.error, "danger"); continue; }
+        ok++;
+      }
+      if (ok) toast(`${kind} ${ok}개를 저장했어요`);
+    } finally { setBusy(null); setTick((n) => n + 1); }
+  }
+  function pick() {
+    const inp = document.createElement("input");
+    inp.type = "file"; inp.accept = "image/*,application/pdf"; inp.multiple = true;
+    inp.onchange = () => { const F = [...(inp.files ?? [])]; if (F.length) void upload(F); };
+    inp.click();
+  }
+  async function open(f: FileMeta) {
+    setView({ f, url: null });
+    const parts: Uint8Array[] = [];
+    for (let k = 0; k < (f.n || 1); k++) {
+      const g = await post(`/api/admin/docs/c/${cid}/files`, { op: "get", arg: { id: f.id, idx: k } });
+      if (g.error) { toast(g.error, "danger"); setView(null); return; }
+      const bin = atob(g.data); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); parts.push(u);
+    }
+    setView({ f, url: URL.createObjectURL(new Blob(parts as BlobPart[], { type: f.mime })) });
+  }
+  async function del(f: FileMeta) {
+    if (!(await ask({ title: `${f.kind} 파일을 지울까요?`, text: `${f.name} · 지우면 되돌릴 수 없어요.`, ok: "지우기", danger: true }))) return;
+    const d = await post(`/api/admin/docs/c/${cid}/files`, { op: "delete", arg: { id: f.id } });
+    if (d.error) { toast(d.error, "danger"); return; }
+    setView(null); toast("지웠어요", "neutral"); setTick((n) => n + 1);
+  }
+  const groups = FILE_KINDS.map((k) => [k, (list ?? []).filter((f) => f.kind === k)] as const).filter(([, l]) => l.length);
+  return (
+    <>
+      <Group title={<>서류 · 사진 <span className="font-medium text-[#8b95a1]">{list?.length ?? 0}개</span></>} footer="현장 사진, 폐기물 처리 서류, 세금계산서, 손님 사업자등록증 등을 이 계약서에 묶어 보관해요. 손님에게는 보이지 않아요.">
+        {groups.map(([k, l]) => l.map((f) => (
+          <Row key={f.id} title={f.name} sub={`${k} · ${kb(f.size)}${f.created ? ` · ${f.created.slice(0, 10)}` : ""}`} onClick={() => void open(f)} />
+        )))}
+        {list && !list.length && <li className="px-4 py-3 text-[14px] text-[#8b95a1]">아직 올린 것이 없어요.</li>}
+        <li className="grid gap-2 px-4 py-3">
+          <select aria-label="올릴 칸" value={kind} onChange={(e) => setKind(e.target.value)} className="h-12 rounded-xl border border-[#e5e8eb] bg-white px-3 text-base">
+            {FILE_KINDS.map((k) => <option key={k}>{k}</option>)}
+          </select>
+          <button type="button" disabled={!!busy} onClick={pick} className={`${btn} w-full`}>{busy ?? "사진·PDF 올리기"}</button>
+          {STAMP_KINDS.includes(kind) && <p className="text-[12px] text-[#8b95a1]">철거 전·후 사진에는 올린 날짜가 찍혀요(계약서 앱과 같음).</p>}
+        </li>
+      </Group>
+      <Sheet open={!!view} title={view?.f.kind ?? ""} onClose={() => setView(null)}>
+        {view && <>
+          {!view.url ? <p className="text-[14px] text-[#6b7684]">불러오는 중…</p>
+            : view.f.mime === "application/pdf" ? <a href={view.url} target="_blank" rel="noopener noreferrer" className={`${btn} w-full`}>PDF 열기</a>
+            // eslint-disable-next-line @next/next/no-img-element
+            : <img alt={view.f.kind} src={view.url} className="w-full rounded-xl" />}
+          <p className="text-[13px] text-[#6b7684]">{view.f.name} · {kb(view.f.size)}</p>
+          {view.url && <a href={view.url} download={view.f.name} className={`${ghostOnWhite} w-full`}>저장</a>}
+          <button type="button" onClick={() => void del(view.f)} className="h-11 w-full rounded-xl text-[15px] font-semibold text-[#d22030]">지우기</button>
+        </>}
+      </Sheet>
+    </>
+  );
+}

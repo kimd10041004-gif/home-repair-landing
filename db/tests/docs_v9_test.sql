@@ -2,6 +2,8 @@
 \set ON_ERROR_STOP on
 -- 로컬 시험 바탕(dt)에 없는 계약서 앱 도움 함수·기본값은 운영과 같은 모양으로(운영에는 이미 있음)
 alter table public.site_access alter column status set default 'pending', alter column views set default '[]'::jsonb, alter column n_submit set default 0;
+create table if not exists public.doc_chunks (doc_id text not null references public.docs(id) on delete cascade, idx int not null, data bytea not null, primary key (doc_id, idx));
+alter table public.docs alter column id set default replace(gen_random_uuid()::text, '-', ''), alter column done set default false, alter column created set default now();
 do $$ begin
   if to_regprocedure('public._acc_key()') is null then
     execute $f$create function public._acc_key() returns text language sql as 'select ''local-test-key''::text'$f$; end if;
@@ -9,6 +11,10 @@ do $$ begin
     execute $f$create function public._acc_purge() returns int language plpgsql as 'declare k int; begin update public.site_access set enc = null, status = ''deleted'', deleted_at = now(), del_reason = ''expired'' where status <> ''deleted'' and purge_at < now(); get diagnostics k = row_count; return k; end'$f$; end if;
   if to_regprocedure('public._acc_wipe(text,text,text)') is null then
     execute $f$create function public._acc_wipe(p_where_cid text, p_token text, p_reason text) returns int language plpgsql as 'declare k int; begin update public.site_access set enc = null, status = ''deleted'', deleted_at = now(), del_reason = p_reason where status <> ''deleted'' and ((p_token is not null and token = p_token) or (p_where_cid is not null and contract_id = p_where_cid)); get diagnostics k = row_count; return k; end'$f$; end if;
+  if to_regprocedure('public._staff_key()') is null then
+    execute $f$create function public._staff_key() returns text language sql as 'select ''local-staff-key''::text'$f$; end if;
+  if to_regprocedure('public._doc_meta(public.docs)') is null then
+    execute $f$create function public._doc_meta(d public.docs) returns jsonb language sql as 'select jsonb_build_object(''id'', d.id, ''kind'', d.kind, ''name'', d.name, ''mime'', d.mime, ''size'', d.size, ''n'', d.n)'$f$; end if;
   delete from public.contracts where id in ('zv9s', 'zv9d');
   insert into public.contracts(id, status, data) values ('zv9s', 'signed', '{"id":"zv9s","no":"V9S","status":"signed","staff":["이팀장"],"work":{"start":"2026-12-20","end":"2026-12-21"}}');
   insert into public.contracts(id, status, data) values ('zv9d', 'draft', '{"id":"zv9d","no":"V9D","status":"draft"}');
@@ -61,4 +67,20 @@ begin
   assert public.oa_doc_prog(k, null, 'zv9s', 'get')->'data'->'link' = 'null', 'revoked';
   assert public.oa_doc_prog(k, han, 'zv9s', 'get')->>'error' = 'NOT_FOUND', 'other leader prog';
   raise notice 'PASS 고객 진행 상황(링크·소식 쓰기·고치기·내리기·링크 끄기)';
+  -- 서류·사진
+  j := public.oa_doc_file(k, null, 'zv9s', 'begin', '{"kind":"현장사진","name":"a.jpg","mime":"image/jpeg","size":6,"n":2}');
+  pid := j->>'id'; assert pid is not null, 'begin ' || j::text;
+  assert public.oa_doc_file(k, null, 'zv9s', 'begin', '{"kind":"신분증","name":"a.jpg","mime":"image/jpeg","size":6,"n":1}')->>'error' = 'BAD_INPUT', 'id kind not for contract';
+  assert public.oa_doc_file(k, lee, 'zv9s', 'list')->>'error' = 'FORBIDDEN', 'leader no files';
+  assert public.oa_doc_file(k, null, 'zv9s', 'chunk', jsonb_build_object('id', pid, 'idx', 0, 'b64', encode('abc'::bytea, 'base64')))->>'ok' = 'true', 'chunk0';
+  assert public.oa_doc_file(k, null, 'zv9s', 'finish', jsonb_build_object('id', pid))->>'error' = 'INCOMPLETE', 'incomplete';
+  assert public.oa_doc_file(k, null, 'zv9s', 'chunk', jsonb_build_object('id', pid, 'idx', 1, 'b64', encode('def'::bytea, 'base64')))->>'ok' = 'true', 'chunk1';
+  assert public.oa_doc_file(k, null, 'zv9s', 'finish', jsonb_build_object('id', pid))->>'ok' = 'true', 'finish';
+  assert public.oa_doc_file(k, null, 'zv9s', 'chunk', jsonb_build_object('id', pid, 'idx', 1, 'b64', 'AA=='))->>'error' = 'BAD_INPUT', 'no chunk after done';
+  assert jsonb_array_length(public.oa_doc_file(k, null, 'zv9s', 'list')->'data') = 1, 'list';
+  assert decode(public.oa_doc_file(k, null, 'zv9s', 'get', jsonb_build_object('id', pid, 'idx', 1))->>'data', 'base64') = 'def'::bytea, 'get round trip';
+  assert public.oa_doc_file(k, null, 'zv9d', 'get', jsonb_build_object('id', pid, 'idx', 0))->>'error' = 'NOT_FOUND', 'other contract';
+  assert public.oa_doc_file(k, null, 'zv9s', 'delete', jsonb_build_object('id', pid))->>'ok' = 'true', 'delete';
+  assert not exists(select 1 from public.doc_chunks where doc_id = pid) and exists(select 1 from public.org_log where action = 'contract.file_delete'), 'deleted+log';
+  raise notice 'PASS 서류·사진(올리기 조각·보기·지우기, 대표·실장만)';
 end $$;

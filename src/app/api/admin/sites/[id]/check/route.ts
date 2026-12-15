@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { guardSite } from "@/lib/siteAccess";
 import { toggleCheck } from "@/lib/fieldLog";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function POST(req: NextRequest, { params }: Ctx) {
   const { id } = await params;
+  const g = await guardSite(req, id, "edit");
+  if (g instanceof NextResponse) return g;
   const body = (await req.json().catch(() => ({}))) as { itemId?: unknown; done?: unknown };
   if (typeof body.itemId !== "string" || typeof body.done !== "boolean") return NextResponse.json({ error: "잘못된 요청입니다." }, { status: 400 });
   try {

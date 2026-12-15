@@ -58,20 +58,20 @@ export default function PhotoUploadButton({ currentUrl, onUploaded, label = "사
           handleFiles(e.dataTransfer.files);
         }}
         className={`flex flex-col items-center gap-2 rounded-xl border-2 border-dashed p-4 text-center transition ${
-          dragOver ? "border-brand-teal-dark bg-brand-cream" : "border-slate-300"
+          dragOver ? "border-[#23392f] bg-[#eaf1ec]" : "border-[#d1d6db] bg-white"
         }`}
       >
         {currentUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={currentUrl} alt="" className="h-32 w-full rounded-lg object-cover" />
         ) : (
-          <p className="text-sm text-slate-500">사진을 끌어다 놓거나 아래 버튼으로 선택하세요.</p>
+          <p className="text-[14px] text-[#8b95a1]">사진을 끌어다 놓거나 아래 버튼으로 선택하세요.</p>
         )}
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
           disabled={uploading}
-          className="min-h-11 rounded-lg border border-brand-navy px-4 text-sm font-semibold text-brand-navy hover:bg-brand-cream disabled:opacity-60"
+          className="min-h-11 rounded-xl bg-[#eaf1ec] px-4 text-[14px] font-semibold text-[#23392f] active:opacity-80 disabled:opacity-60"
         >
           {uploading ? "업로드 중..." : label}
         </button>
@@ -83,7 +83,7 @@ export default function PhotoUploadButton({ currentUrl, onUploaded, label = "사
           onChange={(e) => handleFiles(e.target.files)}
         />
       </div>
-      {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+      {error && <p className="mt-1 text-[13px] text-[#d22030]">{error}</p>}
     </div>
   );
 }

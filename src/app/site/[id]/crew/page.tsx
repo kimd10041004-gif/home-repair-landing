@@ -12,5 +12,5 @@ export default async function CrewPage({ params, searchParams }: { params: Promi
   const key = typeof k === "string" ? k : "";
   const log = await getFieldLog(id);
   if (!log || !sameKey(key, log.crewKey)) notFound();
-  return <CrewPoster initial={publicLog(log)} crewKey={key} />;
+  return <CrewPoster initial={publicLog(log)} crewKey={key} addr={log.addr ?? ""} />;
 }

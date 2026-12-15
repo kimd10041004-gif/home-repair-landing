@@ -1,0 +1,272 @@
+-- 업체 관리 합치기 1단계 되돌리기 (ptn_merge_v1.sql 이전 상태로)
+-- 합친 뒤 생긴 업체 계정·업체 요청 현장(partner_users·partner_jobs)이 있으면 멈춘다(ptn_partners를 가리키고 있어서 옮길 곳이 없음).
+-- ptn_* 표의 행(업체 명부·가입·정산서·기록)은 그대로 둔다.
+do $$ begin
+  if exists (select 1 from public.partner_users) or exists (select 1 from public.partner_jobs) then
+    raise exception '업체 계정이나 업체 요청 현장이 있어 되돌리기를 멈춥니다';
+  end if;
+end $$;
+drop function if exists public.pa_ptn_invite(text, text, jsonb), public.pa_ptn_evidence(text, text), public.pa_ptn_stmt_make(text, text, text, jsonb),
+  public.pa_contract_pick(text), public.pa_ptn_stmt_paid(text, text, text, text, numeric, text);
+alter table public.partner_users drop constraint if exists partner_users_org_id_fkey;
+alter table public.partner_users add constraint partner_users_org_id_fkey foreign key (org_id) references public.partner_orgs(id) on delete cascade;
+alter table public.partner_jobs drop constraint if exists partner_jobs_org_id_fkey;
+alter table public.partner_jobs add constraint partner_jobs_org_id_fkey foreign key (org_id) references public.partner_orgs(id) on delete cascade;
+comment on table public.partner_orgs is null;
+
+-- 홈페이지 업체 함수: partner_accounts_v1.sql의 정의로
+create or replace function public._pwho(p_token text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare h text; s public.partner_sessions; u public.partner_users; o public.partner_orgs;
+begin
+  if p_token is null or p_token not like 'P.%' then return jsonb_build_object('err', 'BAD_SESSION'); end if;
+  h := encode(extensions.digest(p_token, 'sha256'), 'hex');
+  select * into s from public.partner_sessions where token_hash = h;
+  if not found or s.expires_at < now() then return jsonb_build_object('err', 'BAD_SESSION'); end if;
+  select * into u from public.partner_users where id = s.uid;
+  select * into o from public.partner_orgs where id = u.org_id;
+  if not u.active or o.status <> 'active' then
+    delete from public.partner_sessions where token_hash = h;
+    return jsonb_build_object('err', 'BAD_SESSION');
+  end if;
+  if s.last_used < now() - interval '10 minutes' then
+    update public.partner_sessions set last_used = now(), expires_at = now() + interval '30 days' where token_hash = h;
+  end if;
+  return jsonb_build_object('uid', u.id, 'name', u.name, 'login', u.login,
+    'org_id', o.id, 'org_name', o.name, 'discount_pct', o.discount_pct, 'is_test', o.is_test);
+end $$;
+
+create or replace function public.partner_signin(p_login text, p_pass text, p_device text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare lg text := lower(btrim(coalesce(p_login, ''))); u public.partner_users; o public.partner_orgs; tok text;
+begin
+  select * into u from public.partner_users where login = lg for update;
+  if not found or not u.active then perform pg_sleep(0.4); return jsonb_build_object('error', 'BAD_PASS'); end if;
+  if u.locked_until is not null and u.locked_until > now() then return jsonb_build_object('error', 'LOCKED'); end if;
+  if extensions.crypt(coalesce(p_pass, ''), u.pass_hash) <> u.pass_hash then
+    if u.fail_count + 1 >= 10 then update public.partner_users set fail_count = 0, locked_until = now() + interval '15 minutes' where id = u.id;
+    else update public.partner_users set fail_count = fail_count + 1 where id = u.id; end if;
+    return jsonb_build_object('error', 'BAD_PASS');
+  end if;
+  select * into o from public.partner_orgs where id = u.org_id;
+  if o.status <> 'active' then return jsonb_build_object('error', 'PAUSED'); end if;
+  update public.partner_users set fail_count = 0, locked_until = null, last_login = now() where id = u.id;
+  delete from public.partner_sessions where expires_at < now();
+  tok := 'P.' || translate(encode(extensions.gen_random_bytes(32), 'base64'), '+/=', '-_');
+  insert into public.partner_sessions(token_hash, uid, device) values (encode(extensions.digest(tok, 'sha256'), 'hex'), u.id, left(coalesce(p_device, ''), 80));
+  return jsonb_build_object('ok', true, 'session', tok, 'me', public._pwho(tok));
+end $$;
+
+create or replace function public.pa_org_list(p_key text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public._pa_ok(p_key) then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  return jsonb_build_object('ok', true, 'data', coalesce((
+    select jsonb_agg(to_jsonb(o) || jsonb_build_object(
+      'users', coalesce((select jsonb_agg(jsonb_build_object('id', u.id, 'login', u.login, 'name', u.name, 'active', u.active, 'last_login', u.last_login,
+        'locked', u.locked_until is not null and u.locked_until > now()) order by u.created_at) from public.partner_users u where u.org_id = o.id), '[]'::jsonb),
+      'open_jobs', (select count(*) from public.partner_jobs j where j.org_id = o.id and j.status not in ('done','canceled')))
+      order by o.created_at desc)
+    from public.partner_orgs o), '[]'::jsonb));
+end $$;
+
+create or replace function public.pa_org_save(p_key text, p_org jsonb) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare v_id text := nullif(p_org->>'id', ''); v_name text := btrim(coalesce(p_org->>'name', ''));
+  v_biz text := nullif(btrim(coalesce(p_org->>'biz_no', '')), ''); v_phone text := nullif(btrim(coalesce(p_org->>'contact_phone', '')), '');
+  v_status text := coalesce(nullif(p_org->>'status', ''), 'active'); v_pct int;
+begin
+  if not public._pa_ok(p_key) then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  if char_length(v_name) not between 1 and 40 or v_status not in ('active','paused')
+     or (v_biz is not null and v_biz !~ '^[0-9]{3}-?[0-9]{2}-?[0-9]{5}$')
+     or (v_phone is not null and v_phone !~ '^[0-9-]{9,14}$')
+     or coalesce(p_org->>'discount_pct', '10') !~ '^[0-9]{1,2}$' then return jsonb_build_object('error', 'BAD_INPUT'); end if;
+  v_pct := coalesce(nullif(p_org->>'discount_pct', ''), '10')::int;
+  if v_pct > 30 then return jsonb_build_object('error', 'BAD_INPUT'); end if;
+  if v_id is null then
+    if (select count(*) from public.partner_orgs) >= 500 then return jsonb_build_object('error', 'TOO_MANY'); end if;
+    v_id := public._pid('o');
+    insert into public.partner_orgs(id, name, biz_no, kind, contact_name, contact_phone, status, discount_pct, is_test, note)
+    values (v_id, v_name, v_biz, nullif(left(btrim(coalesce(p_org->>'kind', '')), 30), ''), nullif(left(btrim(coalesce(p_org->>'contact_name', '')), 20), ''),
+      v_phone, v_status, v_pct, coalesce((p_org->>'is_test')::boolean, false), nullif(left(btrim(coalesce(p_org->>'note', '')), 500), ''));
+  else
+    update public.partner_orgs set name = v_name, biz_no = v_biz, kind = nullif(left(btrim(coalesce(p_org->>'kind', '')), 30), ''),
+      contact_name = nullif(left(btrim(coalesce(p_org->>'contact_name', '')), 20), ''), contact_phone = v_phone, status = v_status,
+      discount_pct = v_pct, note = nullif(left(btrim(coalesce(p_org->>'note', '')), 500), ''), updated_at = now()
+    where id = v_id;
+    if not found then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+    if v_status <> 'active' then delete from public.partner_sessions s using public.partner_users u where s.uid = u.id and u.org_id = v_id; end if;
+  end if;
+  return jsonb_build_object('ok', true, 'data', v_id);
+end $$;
+
+create or replace function public.pa_user_save(p_key text, p_u jsonb) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare v_id text := nullif(p_u->>'id', ''); v_org text := p_u->>'org_id'; v_login text := lower(btrim(coalesce(p_u->>'login', '')));
+  v_name text := btrim(coalesce(p_u->>'name', '')); v_pass text := coalesce(p_u->>'pass', ''); v_active boolean := coalesce((p_u->>'active')::boolean, true);
+begin
+  if not public._pa_ok(p_key) then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  if v_login !~ '^[a-z0-9][a-z0-9_.-]{2,19}$' then return jsonb_build_object('error', 'BAD_LOGIN'); end if;
+  if char_length(v_name) not between 1 and 20 then return jsonb_build_object('error', 'BAD_INPUT'); end if;
+  if v_pass <> '' and char_length(v_pass) < 8 then return jsonb_build_object('error', 'WEAK_PASS'); end if;
+  if exists(select 1 from public.partner_users where login = v_login and id is distinct from v_id) then return jsonb_build_object('error', 'LOGIN_TAKEN'); end if;
+  if v_id is null then
+    if not exists(select 1 from public.partner_orgs where id = v_org) then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+    if v_pass = '' then return jsonb_build_object('error', 'WEAK_PASS'); end if;
+    if (select count(*) from public.partner_users where org_id = v_org) >= 20 then return jsonb_build_object('error', 'TOO_MANY'); end if;
+    v_id := public._pid('p');
+    insert into public.partner_users(id, org_id, login, name, pass_hash, active)
+    values (v_id, v_org, v_login, v_name, extensions.crypt(v_pass, extensions.gen_salt('bf', 10)), v_active);
+  else
+    update public.partner_users set login = v_login, name = v_name, active = v_active, updated_at = now(), fail_count = 0, locked_until = null,
+      pass_hash = case when v_pass <> '' then extensions.crypt(v_pass, extensions.gen_salt('bf', 10)) else pass_hash end
+    where id = v_id;
+    if not found then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+    if v_pass <> '' or not v_active then delete from public.partner_sessions where uid = v_id; end if;
+  end if;
+  return jsonb_build_object('ok', true, 'data', v_id);
+end $$;
+
+create or replace function public.pa_job_list(p_key text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public._pa_ok(p_key) then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  return jsonb_build_object('ok', true, 'data', coalesce((
+    select jsonb_agg(to_jsonb(j) || jsonb_build_object('org_name', o.name, 'org_is_test', o.is_test,
+      'contract', case when c.id is null then null else jsonb_build_object('no', c.data->>'no', 'status', c.status) end) order by j.updated_at desc)
+    from (select * from public.partner_jobs order by updated_at desc limit 300) j
+    join public.partner_orgs o on o.id = j.org_id left join public.contracts c on c.id = j.contract_id), '[]'::jsonb));
+end $$;
+
+-- 업체용 사이트 함수: 합치기 이전 정의로
+CREATE OR REPLACE FUNCTION public.op_ptn_evidence(p_pass text, p_id text)
+ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public'
+AS $function$
+declare w jsonb := public._role(p_pass, array[]::text[]);
+begin
+  if w ? 'err' then return jsonb_build_object('error', w->>'err'); end if;
+  if w->>'role' <> 'owner' then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  if not exists (select 1 from public.ptn_partners where id = p_id) then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  return jsonb_build_object('ok', true,
+    'partner', (select to_jsonb(p) from public.ptn_partners p where id = p_id),
+    'joins', coalesce((select jsonb_agg(to_jsonb(j) - 'token' || jsonb_build_object('token8', left(j.token, 8), 'idv', j.idv - 'id') order by j.created_at desc) from public.ptn_joins j where j.partner_id = p_id), '[]'::jsonb),
+    'statements', coalesce((select jsonb_agg(jsonb_build_object('token', s.token, 'month', s.month, 'status', s.status, 'hash', s.hash, 'due_at', s.due_at, 'answered_at', s.answered_at,
+        'answer', s.answer - 'sig', 'totals', s.snapshot->'totals', 'deemed', s.status = 'sent' and s.due_at < now()) order by s.month desc) from public.ptn_statements s where s.partner_id = p_id and s.status <> 'void'), '[]'::jsonb),
+    'log', coalesce((select jsonb_agg(jsonb_build_object('at', l.at, 'ev', l.ev, 'detail', l.detail - 'before') order by l.id) from public.ptn_log l where l.ref = p_id), '[]'::jsonb));
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.op_ptn_invite(p_pass text, p_id text, p_req jsonb)
+ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public'
+AS $function$
+declare w jsonb := public._role(p_pass, array[]::text[]); p public.ptn_partners; t text; s jsonb;
+begin
+  if w ? 'err' then return jsonb_build_object('error', w->>'err'); end if;
+  if w->>'role' <> 'owner' then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  select * into p from public.ptn_partners where id = p_id;
+  if not found or p.status = 'stopped' then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  /* 실제 업체는 사업자 조회·본인인증을 끌 수 없다. 시험 업체만 끌 수 있음 */
+  if not p.is_test then p_req := '{}'::jsonb; end if;
+  /* 본인인증이 아직 테스트 채널이면 실제 업체 가입 링크를 만들지 않는다 (증거 효력 약함) */
+  if not p.is_test and not public._ptn_idv_live() then return jsonb_build_object('error', 'IDV_TEST_MODE'); end if;
+  update public.ptn_joins set status = 'void' where partner_id = p_id and status = 'pending';
+  t := public._ptn_tok();
+  s := public._ptn_snapshot(p, p_req);
+  insert into public.ptn_joins(token, partner_id, snapshot, snap_hash, is_test) values (t, p_id, s, public._ptn_hash(s), p.is_test);
+  perform public._ptn_log(p_id, 'join.invite', jsonb_build_object('token8', left(t, 8), 'snap_hash', public._ptn_hash(s)));
+  return jsonb_build_object('ok', true, 'token', t);
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.op_ptn_list(p_pass text)
+ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public'
+AS $function$
+declare w jsonb := public._role(p_pass, array[]::text[]);
+begin
+  if w ? 'err' then return jsonb_build_object('error', w->>'err'); end if;
+  if w->>'role' <> 'owner' then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  return jsonb_build_object('ok', true,
+    'data', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'kind', p.kind, 'kindLabel', public._ptn_kind_label(p.kind), 'name', p.name, 'aliases', p.aliases,
+       'bizno', p.bizno, 'rep', p.rep, 'phone', p.phone, 'email', p.email, 'settle', p.settle, 'status', p.status, 'joined_at', p.joined_at, 'test', p.is_test, 'memo', p.memo,
+       'join', (select jsonb_build_object('token', j.token, 'status', j.status, 'signed_at', j.signed_at, 'expires_at', j.expires_at, 'views', j.views,
+                 'idv', j.idv is not null, 'biz', j.bizchk->>'status') from public.ptn_joins j where j.partner_id = p.id and j.status <> 'void' order by j.created_at desc limit 1),
+       'jobs', (select count(*) from public.events e where e.data ? 'job' and public._ptn_norm(e.data->'job'->>'co') = any(array(select public._ptn_norm(x) from unnest(array[p.name] || p.aliases) x))))
+       order by p.is_test, p.kind, p.name) from public.ptn_partners p), '[]'::jsonb),
+    'found', coalesce((select jsonb_agg(jsonb_build_object('co', co, 'jobs', n, 'amount', amt)) from (
+        select e.data->'job'->>'co' co, count(*) n, sum(coalesce((e.data->'job'->>'amount')::numeric, 0)) amt from public.events e
+        where e.data ? 'job' and coalesce(e.data->'job'->>'co', '') <> ''
+          and not exists (select 1 from public.ptn_partners p where public._ptn_norm(e.data->'job'->>'co') = any(array(select public._ptn_norm(x) from unnest(array[p.name] || p.aliases) x)))
+        group by 1) f), '[]'::jsonb),
+    'kinds', jsonb_build_object('jobgiver', public._ptn_default_settle('jobgiver'), 'client', public._ptn_default_settle('client'), 'subcon', public._ptn_default_settle('subcon'), 'referrer', public._ptn_default_settle('referrer')));
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.op_ptn_save(p_pass text, p_p jsonb)
+ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public'
+AS $function$
+declare w jsonb := public._role(p_pass, array[]::text[]); v_id text; old public.ptn_partners; st jsonb; al text[];
+begin
+  if w ? 'err' then return jsonb_build_object('error', w->>'err'); end if;
+  if w->>'role' <> 'owner' then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  if jsonb_typeof(p_p) <> 'object' or pg_column_size(p_p) > 20000 then return jsonb_build_object('error', 'BAD_INPUT'); end if;
+  v_id := nullif(p_p->>'id', '');
+  if v_id is not null then select * into old from public.ptn_partners where id = v_id; if not found then return jsonb_build_object('error', 'NOT_FOUND'); end if; end if;
+  if coalesce(p_p->>'kind', old.kind, '') not in ('jobgiver','client','subcon','referrer') then return jsonb_build_object('error', 'BAD_KIND'); end if;
+  if char_length(btrim(coalesce(p_p->>'name', old.name, ''))) not between 1 and 60 then return jsonb_build_object('error', 'BAD_NAME'); end if;
+  st := coalesce(p_p->'settle', old.settle, public._ptn_default_settle(coalesce(p_p->>'kind', old.kind)));
+  if jsonb_typeof(st) <> 'object' then return jsonb_build_object('error', 'BAD_SETTLE'); end if;
+  al := coalesce(array(select left(btrim(x), 60) from jsonb_array_elements_text(case when jsonb_typeof(p_p->'aliases') = 'array' then p_p->'aliases' end) x where btrim(x) <> ''), old.aliases, '{}');
+  if p_p ? 'status' and p_p->>'status' not in ('invited','applied','review','active','stopped') then return jsonb_build_object('error', 'BAD_STATUS'); end if;
+  if v_id is null then
+    v_id := 'p' || substr(translate(public._ptn_tok(), '-_', 'xy'), 1, 11);
+    insert into public.ptn_partners(id, kind, name, aliases, settle, status, is_test, memo, phone)
+    values (v_id, p_p->>'kind', btrim(p_p->>'name'), al, st, coalesce(p_p->>'status', 'invited'), coalesce((p_p->>'test')::boolean, false), left(p_p->>'memo', 500), left(p_p->>'phone', 20));
+    perform public._ptn_log(v_id, 'partner.create', jsonb_build_object('by', coalesce(w->>'login', 'owner'), 'kind', p_p->>'kind', 'settle', st));
+  else
+    update public.ptn_partners set kind = coalesce(p_p->>'kind', kind), name = btrim(coalesce(p_p->>'name', name)), aliases = al, settle = st,
+      status = coalesce(p_p->>'status', status), memo = coalesce(left(p_p->>'memo', 500), memo), phone = coalesce(left(p_p->>'phone', 20), phone), updated_at = now() where id = v_id;
+    perform public._ptn_log(v_id, 'partner.update', jsonb_build_object('by', coalesce(w->>'login', 'owner'), 'before', to_jsonb(old) - 'created_at', 'patch', p_p));
+  end if;
+  return jsonb_build_object('ok', true, 'id', v_id);
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.op_ptn_stmt_make(p_pass text, p_id text, p_month text, p_lines jsonb)
+ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public'
+AS $function$
+declare w jsonb := public._role(p_pass, array[]::text[]); p public.ptn_partners; j public.ptn_joins; lines jsonb; tot jsonb; s jsonb; t text; days int;
+begin
+  if w ? 'err' then return jsonb_build_object('error', w->>'err'); end if;
+  if w->>'role' <> 'owner' then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  if p_month !~ '^\d{4}-(0[1-9]|1[0-2])$' then return jsonb_build_object('error', 'BAD_MONTH'); end if;
+  select * into p from public.ptn_partners where id = p_id;
+  if not found then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  select * into j from public.ptn_joins where partner_id = p_id and status = 'signed' order by signed_at desc limit 1;
+  if not found then return jsonb_build_object('error', 'NOT_JOINED'); end if;
+  if p.is_test and jsonb_typeof(p_lines) = 'array' then
+    lines := (select coalesce(jsonb_agg(jsonb_build_object('eid', null, 'date', x->>'date', 'title', left(x->>'title', 80), 'amount', (x->>'amount')::numeric,
+      'paid', coalesce((x->>'paid')::boolean, false), 'paidAt', x->>'paidAt')), '[]'::jsonb) from jsonb_array_elements(p_lines) x);
+  else
+    lines := (select coalesce(jsonb_agg(jsonb_build_object('eid', e.id, 'date', e.data->>'start', 'title', left(e.data->>'title', 80),
+      'amount', coalesce((e.data->'job'->>'amount')::numeric, 0), 'vat', e.data->'job'->>'vat', 'rate', e.data->'job'->>'rate',
+      'paid', coalesce((e.data->'job'->>'paid')::boolean, false), 'paidAt', e.data->'job'->>'paidAt', 'feePaid', coalesce((e.data->'job'->>'feePaid')::boolean, false)) order by e.data->>'start'), '[]'::jsonb)
+      from public.events e where e.data ? 'job' and left(e.data->>'start', 7) = p_month
+        and public._ptn_norm(e.data->'job'->>'co') = any(array(select public._ptn_norm(x) from unnest(array[p.name] || p.aliases) x)));
+  end if;
+  if jsonb_array_length(lines) = 0 then return jsonb_build_object('error', 'NO_LINES'); end if;
+  tot := (select jsonb_build_object('count', count(*), 'amount', sum((x->>'amount')::numeric),
+      'rate', coalesce((p.settle->>'rate')::numeric, 0), 'mode', p.settle->>'mode',
+      'calc', round(sum((x->>'amount')::numeric) * coalesce((p.settle->>'rate')::numeric, 0) / 100),
+      'paidAmount', sum(case when (x->>'paid')::boolean then (x->>'amount')::numeric else 0 end))
+    from jsonb_array_elements(lines) x);
+  days := greatest(3, least(30, coalesce((p.settle->>'objectDays')::int, 7)));
+  s := jsonb_build_object('partner', jsonb_build_object('id', p.id, 'name', p.name, 'kind', p.kind, 'kindLabel', public._ptn_kind_label(p.kind), 'bizno', p.bizno, 'rep', p.rep),
+    'month', p_month, 'lines', lines, 'totals', tot, 'settle', p.settle, 'objectDays', days,
+    'join', jsonb_build_object('doc_hash', j.doc_hash, 'signed_at', j.signed_at, 'terms_ver', j.consents->>'terms_ver'), 'test', p.is_test,
+    'issuer', jsonb_build_object('name', '다다워크', 'brand', '다다철거'), 'at', (extract(epoch from now()) * 1000)::bigint);
+  update public.ptn_statements set status = 'void' where partner_id = p_id and month = p_month and status = 'sent';
+  t := public._ptn_tok();
+  insert into public.ptn_statements(token, partner_id, month, snapshot, hash, due_at, is_test) values (t, p_id, p_month, s, public._ptn_hash(s), now() + make_interval(days => days), p.is_test);
+  perform public._ptn_log(p_id, 'stmt.make', jsonb_build_object('token8', left(t, 8), 'month', p_month, 'hash', public._ptn_hash(s), 'totals', tot));
+  return jsonb_build_object('ok', true, 'token', t, 'totals', tot);
+end $function$;
+
+drop function if exists public._ptn_list_do(), public._ptn_save_do(text, jsonb), public._ptn_invite_do(text, text, jsonb), public._ptn_evidence_do(text),
+  public._ptn_stmt_do(text, text, text, jsonb), public._ptn_portal(public.ptn_partners), public._ptn_discount(jsonb),
+  public._ptn_base(numeric, text, text), public._ptn_stmt_paid(text, text);

@@ -4,21 +4,21 @@ import { useRef, useState } from "react";
 import Mark from "./Mark";
 
 /* 업체 계정 첫 화면 예시. 실제 업체 데이터가 아니라 화면 설명용 예시. */
-type Row = { name: string; kind: string; state: string; tone: "wait" | "go" | "done"; next: string; amount: string };
+type Row = { name: string; kind: string; state: string; tone: "wait" | "go" | "done"; next: string; amount: string; call?: boolean };
 const ROWS: Record<"now" | "wait" | "done", Row[]> = {
   now: [
-    { name: "예시 · ○○아파트 32평", kind: "집 전체 철거", state: "철거 2일차", tone: "go", next: "주방 철거 중 · 사진 4장", amount: "계약 완료" },
-    { name: "예시 · ○○동 카페 18평", kind: "매장 원상복구", state: "내일 착수", tone: "go", next: "공용부 보양 포함", amount: "계약 완료" },
+    { name: "예시 · ○○아파트 32평", kind: "집 전체 철거", state: "공사 중", tone: "go", next: "담당 정○○ · 공사 끝 예정 12/17", amount: "계약 완료" },
+    { name: "예시 · ○○동 카페 18평", kind: "매장 원상복구", state: "계약 완료", tone: "go", next: "담당 박○○ · 공사 시작 내일", amount: "서명 완료" },
   ],
   wait: [
-    { name: "예시 · ○○빌라 욕실 1칸", kind: "부분 철거", state: "견적 도착", tone: "wait", next: "견적 금액 확인", amount: "견적 보냄" },
-    { name: "예시 · ○○오피스텔 원룸", kind: "집 전체 철거", state: "서명 대기", tone: "wait", next: "업체 대표 서명 필요", amount: "계약서 도착" },
+    { name: "예시 · ○○빌라 욕실 1칸", kind: "부분 철거", state: "견적 보냄", tone: "wait", next: "담당 정○○ · 다다 견적 1,210,000원", amount: "견적 보냄", call: true },
+    { name: "예시 · ○○오피스텔 원룸", kind: "집 전체 철거", state: "담당자 정하는 중", tone: "wait", next: "다다가 담당자를 정하고 있어요", amount: "접수" },
   ],
   done: [
-    { name: "예시 · ○○상가 1층 40평", kind: "매장 원상복구", state: "완료", tone: "done", next: "완료 확인서·전후 사진", amount: "완료" },
+    { name: "예시 · ○○상가 1층 40평", kind: "매장 원상복구", state: "공사 끝", tone: "done", next: "담당 박○○ · 위치별 전후 사진", amount: "완료" },
   ],
 };
-const TABS = [["now", "진행 중"], ["wait", "내 차례"], ["done", "끝난 현장"]] as const;
+const TABS = [["wait", "견적·계약"], ["now", "공사"], ["done", "끝난 현장"]] as const;
 
 export function PartnerBoard() {
   const [t, setT] = useState<"now" | "wait" | "done">("wait");
@@ -26,9 +26,9 @@ export function PartnerBoard() {
     <div className="pboard card" aria-label="업체 계정 첫 화면 예시">
       <div className="pb-head"><Mark /><b>업체 계정</b><small>예시 화면</small></div>
       <div className="pb-sum">
-        <div><b>2</b><span>진행 중</span></div>
-        <div className="hot"><b>2</b><span>내 차례</span></div>
-        <div><b>1</b><span>이번 달 완료</span></div>
+        <div className="hot"><b>2</b><span>견적·계약</span></div>
+        <div><b>2</b><span>공사</span></div>
+        <div><b>1</b><span>끝난 현장</span></div>
       </div>
       <div className="stabs" role="tablist" aria-label="현장 목록">
         {TABS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={t === k} onClick={() => setT(k)}>{l}</button>)}
@@ -40,9 +40,8 @@ export function PartnerBoard() {
             <p>{r.kind} · {r.next}</p>
             <div className="pb-act">
               <span>{r.amount}</span>
-              {r.tone === "wait" && <span className="pb-btn">{r.state === "서명 대기" ? "계약서 열기" : "견적 보기"}</span>}
-              {r.tone === "go" && <span className="pb-link">현장 일지 보기 →</span>}
-              {r.tone === "done" && <span className="pb-link">서류 받기 →</span>}
+              {r.call && <span className="pb-btn">담당자에게 전화</span>}
+              {r.tone !== "wait" && <span className="pb-link">현장 일지 보기 →</span>}
             </div>
           </li>
         ))}

@@ -10,7 +10,7 @@
 
 import { del, list, put } from "@vercel/blob";
 
-import { LEAD_SOURCES, LEAD_STATUS_LABEL, type Lead, type LeadQuote, type LeadSource, type LeadState, type LeadStatus, type LeadSubmission } from "./leadShared";
+import { cleanDocInput, docLogText, LEAD_CONTACT_KINDS, LEAD_SOURCES, LEAD_STATUS_LABEL, visitText, type Lead, type LeadContactKind, type LeadLogItem, type LeadQuote, type LeadSource, type LeadState, type LeadStatus, type LeadSubmission } from "./leadShared";
 export { LEAD_STATUS_LABEL, type Lead, type LeadQuote, type LeadState, type LeadStatus, type LeadSubmission };
 
 const STATUSES = Object.keys(LEAD_STATUS_LABEL) as LeadStatus[];
@@ -115,7 +115,19 @@ async function assemble(files: BlobItem[]): Promise<Lead | null> {
   const states = stateFiles(files);
   const [submission, state] = await Promise.all([readJson<LeadSubmission>(sub.url), states.length ? readJson<LeadState>(states[states.length - 1].url) : Promise.resolve(null)]);
   if (!submission) return null;
-  return { ...submission, ...(state ?? { status: "new", note: "", siteId: "", updatedAt: submission.createdAt }) };
+  const st = state ?? { status: "new" as LeadStatus, note: "", siteId: "", updatedAt: submission.createdAt };
+  // 직원이 고친 손님 정보는 처음 신청 위에 덮어 보여 준다(처음 신청 파일은 그대로)
+  const e = st.edits ?? {};
+  return withPartner({ ...submission, ...(e.name !== undefined ? { name: e.name } : {}), ...(e.phone !== undefined ? { phone: e.phone } : {}), ...(e.area ? { area: e.area } : {}), ...(e.memo !== undefined ? { memo: e.memo } : {}), ...st }, submission.partner);
+}
+
+/** 어느 업체 일인지: 나중에 고친 값(partnerSet)이 있으면 그것, 없으면 처음 넣을 때 값 */
+function withPartner(l: Lead, first?: { id: string; name: string }): Lead {
+  const ps = l.partnerSet;
+  const partner = ps === "none" ? undefined : ps ?? first;
+  const { partner: _p, ...rest } = l;
+  void _p;
+  return partner ? { ...rest, partner } : rest;
 }
 
 export async function getLead(id: string): Promise<Lead | null> {
@@ -133,8 +145,77 @@ export async function updateLeadState(id: string, input: unknown): Promise<Lead 
     siteId: typeof r.siteId === "string" && /^[A-Za-z0-9]{20,40}$/.test(r.siteId) ? r.siteId : prev.siteId,
     updatedAt: new Date().toISOString(),
   };
+  // 맡은 사람·소속: 누가 바꿀 수 있는지는 API(leadAccess)가 먼저 확인한다. 여기서는 값 모양만.
+  const assignee = r.assignee === "" ? "" : typeof r.assignee === "string" && /^p[A-Za-z0-9_-]{4,20}$/.test(r.assignee) ? r.assignee : prev.assignee;
+  if (assignee) state.assignee = assignee;
+  const unit = (v: unknown, old?: string) => (typeof v === "string" && /^[a-z0-9][a-z0-9-]{1,39}$/.test(v) ? v : old);
+  const company = unit(r.company, prev.company);
+  const branch = unit(r.branch, prev.branch);
+  if (company) state.company = company;
+  if (branch) state.branch = branch;
+  // 방문 약속: 'YYYY-MM-DDTHH:mm' 또는 ""(지우기). 안 보내면 그대로
+  const visitAt = r.visitAt === "" ? "" : typeof r.visitAt === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(r.visitAt) ? r.visitAt : prev.visitAt;
+  if (visitAt) state.visitAt = visitAt;
+  // 어느 업체 일인지 고치기: 누가·어느 업체로 바꿀 수 있는지는 API가 먼저 확인한다. 여기서는 값 모양만
+  const pr = r.partnerSet;
+  const okP = (v: unknown): v is { id: string; name: string } => Boolean(v && typeof v === "object" && /^[A-Za-z0-9_-]{4,40}$/.test(String((v as { id?: unknown }).id)) && typeof (v as { name?: unknown }).name === "string");
+  const partnerSet = pr === "none" ? "none" : okP(pr) ? { id: pr.id, name: pr.name.slice(0, 60) } : prev.partnerSet;
+  if (partnerSet) state.partnerSet = partnerSet;
+  const qa = r.quoteAmount === null ? undefined : typeof r.quoteAmount === "number" && Number.isFinite(r.quoteAmount) && r.quoteAmount >= 0 && r.quoteAmount < 1e10 ? Math.round(r.quoteAmount) : prev.quoteAmount;
+  if (qa !== undefined) state.quoteAmount = qa;
+  // 손님 정보 고치기(이름·전화·지역·메모): 보낸 칸만 바꾸고 나머지는 이전 고친 값 그대로
+  const pe = prev.edits ?? {};
+  const ne = (r.edits && typeof r.edits === "object" ? r.edits : {}) as Record<string, unknown>;
+  const str = (v: unknown, n: number) => (typeof v === "string" ? v.trim().slice(0, n) : undefined);
+  const edits = {
+    ...pe,
+    ...(str(ne.name, 40) !== undefined ? { name: str(ne.name, 40) } : {}),
+    ...(str(ne.phone, 20) !== undefined ? { phone: (str(ne.phone, 20) as string).replace(/[^0-9-]/g, "") } : {}),
+    ...(str(ne.area, 60) ? { area: str(ne.area, 60) } : {}),
+    ...(str(ne.memo, 2000) !== undefined ? { memo: str(ne.memo, 2000) } : {}),
+  };
+  if (Object.keys(edits).length) state.edits = edits;
+  // 다음 연락 약속: 계약·보류로 끝나면 지운다. 안 보내면 그대로
+  const nextAt = state.status === "won" || state.status === "lost" ? "" : r.nextAt === "" ? "" : typeof r.nextAt === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(r.nextAt) ? r.nextAt : prev.nextAt;
+  if (nextAt) state.nextAt = nextAt;
+  // 연락·진행 기록: 이전 기록에 이번 변경을 이어 붙인다(누가는 API가 _by로 넣는다)
+  const by = typeof r._by === "string" ? r._by.slice(0, 40) : "";
+  const byName = typeof r._byName === "string" && r._byName ? r._byName.slice(0, 40) : undefined;
+  const at = state.updatedAt;
+  const add: LeadLogItem[] = [];
+  // 업체가 업체 화면에서 남긴 메모(업체 화면 요청과 이어진 상담만, API가 먼저 확인)
+  const pn = str(r.partnerNote, 300);
+  if (pn) add.push({ at, by, byName, kind: "partner", text: `업체 메모 · ${pn}` });
+  const c = (r.contact && typeof r.contact === "object" ? r.contact : null) as Record<string, unknown> | null;
+  if (c && LEAD_CONTACT_KINDS.includes(c.kind as LeadContactKind)) add.push({ at, by, byName, kind: c.kind as LeadContactKind, ...(str(c.text, 200) ? { text: str(c.text, 200) } : {}) });
+  if (state.status !== prev.status) add.push({ at, by, byName, kind: "status", text: `${LEAD_STATUS_LABEL[prev.status]} → ${LEAD_STATUS_LABEL[state.status]}` });
+  if ((state.visitAt ?? "") !== (prev.visitAt ?? "")) add.push({ at, by, byName, kind: "visit", text: state.visitAt ? visitText(state.visitAt) : "약속 지움" });
+  if (state.nextAt && state.nextAt !== prev.nextAt) add.push({ at, by, byName, kind: "next", text: visitText(state.nextAt) });
+  // 처음 넣을 때 업체(처음 신청 파일 값). prev.partner는 고친 값이 덮였을 수 있다
+  const firstP = prev.partnerSet === undefined ? prev.partner : await firstPartner(id);
+  const pName = (v: LeadState["partnerSet"]) => (v === "none" ? "" : v?.name ?? firstP?.name ?? "");
+  if (r.partnerSet !== undefined && pName(state.partnerSet) !== (prev.partner?.name ?? "")) add.push({ at, by, byName, kind: "partner", text: pName(state.partnerSet) ? `${pName(state.partnerSet)} 일로 바꿈` : "업체 일 아님으로 바꿈" });
+  // 이어 둔 견적서·계약서: 보낸 것만 바꾸고 나머지는 그대로
+  const doc = cleanDocInput(r.doc);
+  const docs = { ...(prev.docs ?? {}), ...(doc ? { [doc.kind]: { id: doc.id, no: doc.no, ...(doc.total !== undefined ? { total: doc.total } : {}) } } : {}) };
+  if (docs.quote || docs.contract) state.docs = docs;
+  if (doc) {
+    const was = prev.docs?.[doc.kind];
+    if (!was || was.id !== doc.id || was.total !== doc.total) add.push({ at, by, byName, kind: "doc", text: docLogText(doc) });
+  }
+  const log = [...(prev.log ?? []), ...add].slice(-60);
+  if (log.length) state.log = log;
   await putJson(`${ROOT}${id}/s-${String(Date.now()).padStart(13, "0")}-${token(6)}.json`, state);
-  return { ...prev, ...state };
+  const e = state.edits ?? {};
+  // prev에는 지난 값이 덮여 있고 지운 값(visitAt·quoteAmount)도 남아 있으니, 그 둘은 state 기준으로 다시 맞춘다
+  const { visitAt: _v, quoteAmount: _q, nextAt: _n, log: _l, ...base } = prev;
+  void _v; void _q; void _n; void _l;
+  return withPartner({ ...base, ...(e.name !== undefined ? { name: e.name } : {}), ...(e.phone !== undefined ? { phone: e.phone } : {}), ...(e.area ? { area: e.area } : {}), ...(e.memo !== undefined ? { memo: e.memo } : {}), ...state }, firstP);
+}
+
+async function firstPartner(id: string): Promise<{ id: string; name: string } | undefined> {
+  const sub = (await listAll(`${ROOT}${id}/`)).find((b) => b.pathname.endsWith("/lead.json"));
+  return sub ? (await readJson<LeadSubmission>(sub.url))?.partner : undefined;
 }
 
 export async function deleteLead(id: string): Promise<void> {

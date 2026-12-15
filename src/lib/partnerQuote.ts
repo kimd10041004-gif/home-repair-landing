@@ -121,7 +121,7 @@ export const partnerDiscount = (items: QuoteItem[] | undefined, pct: number) => 
  * - 부가세·절사·대금 나누기·유효 기간은 기준에 정한 것만 바꾼다. 할인은 업체 할인율이 있으면 합계를 따라가게 한다.
  * 돌려주는 changed: 바뀐 단가 줄 수(알림에 쓴다)
  */
-export function applyPartner(q: QuoteBody, opt: PartnerQuoteOption | null, prev: PartnerQuoteOption | null, rid: () => string): { q: QuoteBody; changed: number; removedEntry: boolean } {
+export function applyPartner(q: QuoteBody, opt: PartnerQuoteOption | null, prev: PartnerQuoteOption | null, rid: () => string): { q: QuoteBody; changed: number; removedEntry: boolean; addedEntry: boolean } {
   const type = q.siteType ?? "apt";
   let changed = 0;
   let removedEntry = false;
@@ -141,10 +141,19 @@ export function applyPartner(q: QuoteBody, opt: PartnerQuoteOption | null, prev:
     changed++;
     return { ...it, price: nextStr };
   });
+  let addedEntry = false;
   if (rule?.entry === "waive") {
     const before = items.length;
     items = items.filter((it) => it.key !== "entry");
     removedEntry = items.length !== before;
+  } else if (prev?.rule.entry === "waive" && !items.some((it) => it.key === "entry") && items.some((it) => it.key && findCat(type, it.key))) {
+    // 앞 업체 때문에 뺀 진입비는 다시 넣는다(단가표 품목으로 쓴 견적서일 때만)
+    const row = findCat(type, "entry");
+    if (row) {
+      const pr = priceFor(rule, row);
+      items.splice(Math.min(1, items.length), 0, { id: rid(), key: row[0], name: row[1], spec: row[2], unit: row[3], price: pr === null ? "" : String(pr), qty: "1", areaLink: false });
+      addedEntry = true;
+    }
   }
   const out: QuoteBody = { ...q, items: items.length ? items : q.items };
   if (rule?.vat) out.vat = rule.vat;
@@ -166,7 +175,7 @@ export function applyPartner(q: QuoteBody, opt: PartnerQuoteOption | null, prev:
   } else {
     delete out.partner;
   }
-  return { q: out, changed, removedEntry };
+  return { q: out, changed, removedEntry, addedEntry };
 }
 
 /** 항목이 바뀌면 업체 자동 할인 금액을 다시(손으로 할인을 고쳤으면 그대로) */

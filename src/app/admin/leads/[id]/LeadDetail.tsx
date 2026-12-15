@@ -274,6 +274,8 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
           ? (docs.quote ? <button type="button" disabled={busy} onClick={openQuoteSheet} className={`${ghost} w-full`}>견적 보냈어요</button>
             : canQuote ? <button type="button" onClick={() => go(quoteNew)} className={`${ghost} w-full`}>방문 없이 견적서 쓰기</button> : null)
           : null;
+        // 보기만 하는 사람(내가 넣었지만 남이 맡은 상담)에게는 할 일 대신 진행 상황만
+        if (!canEdit) return <NextCard tone="none" title="진행 상황" text={`맡은 직원이 진행하고 있어요. 지금 '${stageText(lead.status)}' 단계예요.`} />;
         return <NextCard tone={dueNext || (lead.status === "new" && !waiting) || nudge ? "urgent" : waiting ? "wait" : "none"} title={dueNext ? "다시 연락할 시간" : undefined} text={text} action={second ? <div className="grid gap-2">{action}{second}</div> : action} />;
       })()}
 

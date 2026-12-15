@@ -115,8 +115,8 @@ export default function QuoteEditor({ id }: { id?: string }) {
     const prev = q.partner ? curOpt ?? { id: q.partner.id, name: q.partner.name, kind: "", rule: {} } : null;
     const r = applyPartner(q, opt, prev, rid);
     setQ(r.q);
-    const bits = [r.changed ? `단가 ${r.changed}줄` : "", r.removedEntry ? "진입비 뺌" : "", opt?.rule.discountPct ? `할인 ${opt.rule.discountPct}%` : ""].filter(Boolean).join(", ");
-    toast(opt ? `${opt.name} 기준을 적용했어요.${bits ? ` (${bits})` : ""}` : `기본 단가표로 돌렸어요.${r.changed ? ` (단가 ${r.changed}줄)` : ""}`);
+    const bits = [r.changed ? `단가 ${r.changed}줄` : "", r.removedEntry ? "진입비 뺌" : "", r.addedEntry ? "진입비 다시 넣음" : "", opt?.rule.discountPct ? `할인 ${opt.rule.discountPct}%` : ""].filter(Boolean).join(", ");
+    toast(opt ? `${opt.name} 기준을 적용했어요.${bits ? ` (${bits})` : ""}` : `기본 단가표로 돌렸어요.${bits ? ` (${bits})` : ""}`);
   }
   function addCat(r: CatRow) {
     setQ((x) => {

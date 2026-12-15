@@ -39,6 +39,7 @@ export default function QuoteEditor({ id }: { id?: string }) {
   const [orig, setOrig] = useState<string>(first ? JSON.stringify(first) : "");
   const [approved, setApproved] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [ver, setVer] = useState<number | undefined>(undefined); // 열 때의 updated: 그사이 다른 곳에서 고쳤으면 저장을 막는다
   const [saving, setSaving] = useState(false);
   const [picker, setPicker] = useState(false);
   const [pq, setPq] = useState("");
@@ -77,6 +78,7 @@ export default function QuoteEditor({ id }: { id?: string }) {
       .then(({ ok, body }) => {
         if (!ok || !body) { setErr(body?.error ?? "견적서를 불러오지 못했어요."); return; }
         const d = (body as QuoteDetail).data;
+        setVer(typeof (body as QuoteDetail).updated === "number" ? (body as QuoteDetail).updated : undefined);
         const qq: QuoteBody = { ...(d.quote ?? {}) };
         delete qq.approval;
         if (!qq.items?.length) qq.items = [newItem()];
@@ -228,9 +230,15 @@ export default function QuoteEditor({ id }: { id?: string }) {
     };
     setSaving(true);
     try {
-      const r = await fetch(`/api/admin/docs/q/${id ?? "new"}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ quote: body }) });
+      const r = await fetch(`/api/admin/docs/q/${id ?? "new"}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ quote: body, ver }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(j.error ?? "저장하지 못했어요.", "danger"); return; }
+      if (!r.ok) {
+        if (j.code === "CHANGED") {
+          if (await ask({ title: "다른 곳에서 먼저 고쳤어요", text: "이 화면을 연 뒤 계약서 앱이나 다른 사람이 이 견적서를 고쳤어요. 덮어쓰지 않으려고 저장하지 않았어요. 새로 불러오면 바뀐 내용이 보이고, 여기서 쓴 내용은 사라져요.", ok: "새로 불러오기" })) window.location.reload();
+          return;
+        }
+        toast(j.error ?? "저장하지 못했어요.", "danger"); return;
+      }
       setOrig(JSON.stringify(q));
       // 상담에서 쓴 견적서는 그 상담에 이어 둔다(상담 화면 '진행'에 견적서·금액이 보임)
       const linked = lead ? await linkLeadDoc(lead, { kind: "quote", id: j.id, no: j.no ?? "", total: typeof j.total === "number" ? j.total : undefined }) : false;

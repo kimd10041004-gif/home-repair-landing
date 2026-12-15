@@ -4,13 +4,16 @@ set -e
 P="psql -h /tmp -p 5544 -U postgres -v ON_ERROR_STOP=1 -q"
 D=$(cd "$(dirname "$0")/.." && pwd)
 psql -h /tmp -p 5544 -U postgres -q -c "drop database if exists dt" -c "create database dt" 2>/dev/null
-for f in $D/tests/local_stubs.sql $D/partner_accounts_v1.sql $D/partner_accounts_v2_register_key.sql $D/partner_accounts_v3_claim_key.sql $D/tests/ptn_base_snapshot.sql $D/tests/ptn_op_before.sql $D/tests/contract_app_snapshot.sql $D/ptn_merge_v1.sql $D/org_v1.sql $D/org_v2.sql $D/org_v3_apps.sql $D/tests/docs_snapshot.sql $D/docs_v1.sql $D/docs_v2.sql $D/docs_v3.sql $D/docs_v4.sql $D/docs_v5.sql $D/ptn_portal_v1.sql $D/ptn_referral_pay_v1.sql; do $P -d dt -f $f >/dev/null; done
+for f in $D/tests/local_stubs.sql $D/partner_accounts_v1.sql $D/partner_accounts_v2_register_key.sql $D/partner_accounts_v3_claim_key.sql $D/tests/ptn_base_snapshot.sql $D/tests/ptn_op_before.sql $D/tests/contract_app_snapshot.sql $D/ptn_merge_v1.sql $D/org_v1.sql $D/org_v2.sql $D/org_v3_apps.sql $D/tests/docs_snapshot.sql $D/docs_v1.sql $D/docs_v2.sql $D/docs_v3.sql $D/docs_v4.sql $D/docs_v5.sql $D/ptn_portal_v1.sql $D/ptn_referral_pay_v1.sql $D/docs_v6.sql; do $P -d dt -f $f >/dev/null; done
 $P -d dt -c "insert into partner_admin_keys(key_hash,label) select encode(extensions.digest(repeat('k',40),'sha256'),'hex'),'t' on conflict do nothing"
 $P -d dt -f $D/tests/docs_v1_test.sql 2>&1 | sed -n -e 's/.*NOTICE:  /1단계 /p' -e '/ERROR/p'
 $P -d dt -f $D/tests/docs_v2_test.sql 2>&1 | sed -n -e 's/.*NOTICE:  /2단계 /p' -e '/ERROR/p'
 $P -d dt -f $D/tests/docs_v3_test.sql 2>&1 | sed -n -e 's/.*NOTICE:  /3단계 /p' -e '/ERROR/p'
 $P -d dt -f $D/tests/docs_v4_test.sql 2>&1 | sed -n -e 's/.*NOTICE:  /4단계 /p' -e '/ERROR/p'
 $P -d dt -f $D/tests/docs_v5_test.sql 2>&1 | sed -n -e 's/.*NOTICE:  /5단계 /p' -e '/ERROR/p'
+$P -d dt -f $D/tests/docs_v6_test.sql 2>&1 | sed -n -e 's/.*NOTICE:  /6단계 /p' -e '/ERROR/p'
+$P -d dt -f $D/docs_v6_rollback.sql
+$P -d dt -tAc "select case when to_regclass('public.doc_merge_base') is null and to_regprocedure('public.oa_doc_contract_save(text,text,text,jsonb)') is not null and position('_doc_merge_in' in pg_get_functiondef('public.op_save(text,text,jsonb)'::regprocedure)) = 0 then 'PASS 6단계 되돌리기' else 'FAIL 6단계 되돌리기' end"
 $P -d dt -f $D/tests/ptn_portal_v1_test.sql 2>&1 | sed -n -e 's/.*NOTICE:  /업체 화면 /p' -e '/ERROR/p'
 $P -d dt -tAc "select case when public._ptn_default_settle('referrer')->>'pay' = '다음 달 25일 (25일이 주말이면 앞 평일, 공휴일이면 다음 영업일)' and public._ptn_default_settle('jobgiver')->>'rate' = '10' then 'PASS 소개처 지급일 문구' else 'FAIL 소개처 지급일 문구' end"
 $P -d dt -f $D/ptn_referral_pay_v1_rollback.sql

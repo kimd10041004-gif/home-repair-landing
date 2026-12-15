@@ -32,6 +32,7 @@ export default function ContractEditor({ id }: { id?: string }) {
   const [status, setStatus] = useState("draft");
   const [hasReq, setHasReq] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [ver, setVer] = useState<number | undefined>(undefined); // 열 때의 updated: 그사이 다른 곳에서 고쳤으면 저장을 막는다
   const [saving, setSaving] = useState(false);
   const [presets, setPresets] = useState(false);
   const [kind, setKind] = useState("demo");
@@ -66,6 +67,7 @@ export default function ContractEditor({ id }: { id?: string }) {
             .then(({ ok, body }) => {
               if (!ok || !body) { setErr(body?.error ?? "계약서를 불러오지 못했어요."); return; }
               const r = body as ContractDetail;
+              setVer(typeof r.updated === "number" ? r.updated : undefined);
               setStatus(r.status);
               setKind(r.data.kind ?? "demo");
               setHasReq(r.requests.some((x) => x.status === "pending"));
@@ -136,9 +138,15 @@ export default function ContractEditor({ id }: { id?: string }) {
     if (!pii && body.client) { const { phone: _p, birth: _b, bizno: _z, ...rest } = body.client; void _p; void _b; void _z; body.client = rest; }
     setSaving(true);
     try {
-      const r = await fetch(`/api/admin/docs/c/${id ?? "new"}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data: body }) });
+      const r = await fetch(`/api/admin/docs/c/${id ?? "new"}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data: body, ver }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(j.error ?? "저장하지 못했어요.", "danger"); return; }
+      if (!r.ok) {
+        if (j.code === "CHANGED") {
+          if (await ask({ title: "다른 곳에서 먼저 고쳤어요", text: "이 화면을 연 뒤 계약서 앱이나 다른 사람이 이 계약서를 고쳤어요. 덮어쓰지 않으려고 저장하지 않았어요. 새로 불러오면 바뀐 내용이 보이고, 여기서 쓴 내용은 사라져요.", ok: "새로 불러오기" })) window.location.reload();
+          return;
+        }
+        toast(j.error ?? "저장하지 못했어요.", "danger"); return;
+      }
       setOrig(JSON.stringify(c));
       const linked = lead && !id ? await linkLeadDoc(lead, { kind: "contract", id: j.id, no: j.no ?? "" }) : false;
       toast(j.voided ? "저장했어요. 보낸 서명 링크는 취소됐어요." : id ? "저장했어요." : `계약서 ${j.no ?? ""}를 만들었어요.${linked ? " 상담에도 이어 뒀어요." : ""}${j.partnerLinked?.name ? ` ${j.partnerLinked.name} 일감으로 정산에 이어 뒀어요.` : ""}`);

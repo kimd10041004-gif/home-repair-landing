@@ -92,6 +92,8 @@ export default function GlobalSearch({ open, onClose, menus }: { open: boolean; 
     // 자주 하는 일: 권한 있는 것만, 찾는 말에 맞는 것만
     const acts: { label: string; sub: string; href: string; need: string; section: SectionKey; icon?: IconName }[] = [
       { label: "새 상담 넣기", sub: "전화·방문 문의를 바로 적기", href: "/admin/leads?new=1", need: "/admin/leads", section: "leads" },
+      { label: "새 연락처 넣기", sub: "영업 목록에 연락할 곳 넣기", href: "/admin/sales?new=1", need: "/admin/sales", section: "sales" },
+      { label: "오늘 연락할 곳", sub: "날짜 된 영업 연락처", href: "/admin/sales", need: "/admin/sales", section: "sales" },
       { label: "견적서 쓰기", sub: "새 견적서(지난 견적 항목 불러오기)", href: "/admin/docs/q/new", need: "/admin/docs/q/new", section: "contract", icon: "doc" },
       { label: "계약서 쓰기", sub: "새 계약서(견적서에서 채우기도)", href: "/admin/docs/c/new", need: "/admin/docs/c/new", section: "contract", icon: "pen" },
       { label: "서명 기다리는 계약서", sub: "보낸 서명 요청 확인", href: "/admin/docs?tab=c", need: "/admin/docs", section: "contract", icon: "doc" },

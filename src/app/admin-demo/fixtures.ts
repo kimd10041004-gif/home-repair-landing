@@ -203,7 +203,7 @@ export function demoContracts(): DemoContract[] {
         site: { addr: "예시 화성 동탄 예시아파트 101동", type: "아파트", py: "33", m2: "109", year: "2008" },
         work: { name: "아파트 전체 철거", start: ymd(0), end: ymd(2), tFrom: "09:00", tTo: "17:00" },
         items: [{ name: "주방 철거", desc: "상하부장·타일", qty: "1", unit: "식", price: 1200000, waste: "포함" }, { name: "욕실 철거", desc: "2곳, 방수층 남김", qty: "2", unit: "곳", price: 700000 }, { name: "바닥재 철거", desc: "강마루", qty: "33", unit: "평", price: 30000 }],
-        pay: { dep: 30, mid: 0, bal: 70, midWhen: "", balDays: 3 }, payments: [{ id: "p1", kind: "dep", date: ymd(-3), amount: 1077000, method: "계좌이체", payer: "예시 고객E", memo: "" }],
+        pay: { dep: 30, mid: 0, bal: 70, midWhen: "", balDays: 3 }, payments: [{ id: "p1", kind: "dep", date: ymd(-3), amount: 1184700, method: "계좌이체", payer: "예시 고객E", memo: "" }],
         special: ["철거 중 발견되는 배관 누수는 따로 상의해요.", "엘리베이터 보양은 다다철거가 해요."], ...COND, check: { elev: true, mgmt: true, util: true, breaker: false, photo: true, waste: "3" },
         staff: ["예시팀장"], schedMemo: "첫날 보양 먼저", sup: SUP, costs: [{ id: "k1", label: "폐기물 처리", amount: 600000, memo: "1톤 2대" }], crewWage: { 예시팀장: 250000 },
         signedAt: msAgo(70), signer: "예시 고객E", reqLink: "https://sign.example/s/?t=예시", idv: { at: new Date(msAgo(71)).toISOString(), test: true } },

@@ -397,8 +397,11 @@ export function payOfSum(c: ContractSum, today: string): PayState | null {
 /** 계약서 앱 목록 paytag와 같은 말: '미수 ○원 · 잔금 12/20까지' / '연체 ○원 · 잔금 12/10 지남' / '완납' */
 export function payTag(ps: PayState): { text: string; tone: "done" | "due" | "over" } {
   if (!ps.out) return { text: "다 받음", tone: "done" };
+  // 기한 지난 돈이 있으면 그 돈과 단계를 먼저(남은 돈 전체를 '지남'으로 읽지 않게)
+  const o = ps.stages.find((s) => s.over);
+  if (o) return { text: `기한 지남 ${won(ps.over)} · ${o.label} ${dayShort(o.due)}${ps.out > ps.over ? ` · 남은 돈 ${won(ps.out)}` : ""}`, tone: "over" };
   const n = ps.next;
-  return { text: `${ps.over ? "기한 지남" : "받을 돈"} ${won(ps.out)}${n ? ` · ${n.label}${n.due ? ` ${dayShort(n.due)}${n.over ? " 지남" : "까지"}` : ""}` : ""}`, tone: ps.over ? "over" : "due" };
+  return { text: `받을 돈 ${won(ps.out)}${n ? ` · ${n.label}${n.due ? ` ${dayShort(n.due)}까지` : ""}` : ""}`, tone: "due" };
 }
 /** 오늘 날짜(한국 시간) YYYY-MM-DD */
 export const ymdKst = (ms: number) => new Date(ms + 9 * 3600000).toISOString().slice(0, 10);

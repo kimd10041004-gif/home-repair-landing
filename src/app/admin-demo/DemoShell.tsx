@@ -590,6 +590,56 @@ function docs(parts: string[], method: string, b: Record<string, unknown>): Resp
     if (pt) { d.doclinks[id] = { partnerId: pt.id, quoteId: qq!.id, by: ac.root ? "사장님" : ac.name, at: new Date().toISOString() }; return json({ ok: true, id, no: data.no, voided: 0, partnerLinked: { id: pt.id, name: pt.name } }); }
     return json({ ok: true, id, no: data.no, voided: 0 });
   }
+  // 받은 돈·비용·인건비·완료확인서(실제 DB oa_doc_contract_act와 같은 규칙, docs_v8)
+  if (parts[1] === "c" && parts[2] && parts[3] === "act" && method === "POST") {
+    const c = d.contracts.find((x) => x.id === parts[2]);
+    if (!w || !c || !mine(c)) return json({ error: "찾을 수 없어요." }, 404);
+    const op = String(b.op ?? ""), a = (b.arg ?? {}) as Record<string, unknown>, cd = c.data as ContractData & Record<string, unknown>;
+    const nowMs = Date.now(), n = (v: unknown) => Number(String(v ?? "").replace(/[^0-9.\-]/g, "")) || 0;
+    if (op.startsWith("pay.") && !(w.role === "owner" || w.role === "manager")) return json({ error: "이 기록은 권한이 있는 사람만 할 수 있어요." }, 403);
+    if ((op.startsWith("cost.") || op === "wage.set") && w.role !== "owner") return json({ error: "이 기록은 권한이 있는 사람만 할 수 있어요." }, 403);
+    if (op === "pay.add") {
+      if (!(n(a.amount) > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(String(a.date ?? ""))) return json({ error: "입력한 내용을 확인해 주세요." }, 400);
+      cd.payments = [...(cd.payments ?? []), { id: `p${nowMs.toString(36)}`, at: nowMs, amount: n(a.amount), kind: String(a.kind), date: String(a.date), method: String(a.method ?? ""), payer: String(a.payer ?? ""), memo: String(a.memo ?? "") }];
+    } else if (op === "pay.del") cd.payments = (cd.payments ?? []).filter((x) => x.id !== a.id);
+    else if (op === "cost.add") cd.costs = [...(cd.costs ?? []), { id: `k${nowMs.toString(36)}`, label: String(a.label), amount: n(a.amount), proof: String(a.proof ?? ""), memo: String(a.memo ?? "") }];
+    else if (op === "cost.del") cd.costs = (cd.costs ?? []).filter((x) => x.id !== a.id);
+    else if (op === "wage.set") {
+      const nm = String(a.name ?? "");
+      if ("wage" in a) { const o = { ...(cd.crewWage ?? {}) }; if (a.wage === null) delete o[nm]; else o[nm] = n(a.wage); cd.crewWage = o; }
+      if ("days" in a) { const o = { ...(cd.crewDays ?? {}) }; if (a.days === null) delete o[nm]; else o[nm] = n(a.days); cd.crewDays = o; }
+    } else if (op === "done.save") {
+      if (c.status !== "signed") return json({ error: "완료확인서는 서명이 끝난 계약서에만 써요." }, 409);
+      const nd = { date: String(a.date), ck: (a.ck ?? {}) as Record<string, unknown>, fix: (Array.isArray(a.fix) ? a.fix : []) as { t?: string; amt?: string; due?: string; doneAt?: string }[], memo: String(a.memo ?? ""), who: String(a.who ?? "") };
+      const od = cd.done as Record<string, unknown> | undefined;
+      const same = od && JSON.stringify({ date: od.date, ck: od.ck, fix: od.fix, memo: od.memo, who: od.who }) === JSON.stringify(nd);
+      cd.done = (same ? { ...od, ...nd } : { ...nd, sig: null, ssig: true }) as ContractData["done"];
+      for (const r of c.extra.doneSigns) if (!same && r.status === "pending") r.status = "void";
+      c.updated = nowMs;
+      return json({ ok: true, updated: nowMs, reset: !same });
+    } else if (op === "done.fix") {
+      const f = (cd.done?.fix ?? [])[Number(a.i)];
+      if (!f) return json({ error: "찾을 수 없어요." }, 404);
+      f.doneAt = f.doneAt ? "" : ymdNow;
+    } else return json({ error: "입력한 내용을 확인해 주세요." }, 400);
+    c.updated = nowMs;
+    return json({ ok: true, updated: nowMs });
+  }
+  if (parts[1] === "c" && parts[2] && parts[3] === "done-sign" && method === "POST") {
+    const c = d.contracts.find((x) => x.id === parts[2]);
+    if (!w || !c || !mine(c) || !c.data.done) return json({ error: "완료확인서를 먼저 작성해 주세요." }, 409);
+    for (const r of c.extra.doneSigns) if (r.status === "pending") r.status = "void";
+    c.extra.doneSigns.unshift({ status: "pending", created: Date.now(), expires: Date.now() + 14 * 864e5 });
+    return json({ ok: true, link: "https://example.invalid/d/?t=demo", hash: "DEMO-DEMO-DEMO", text: `[다다철거] ${c.data.client?.name || "고객"}님, ${c.data.site?.addr ?? ""} 공사를 마쳤습니다.\n완료확인서를 확인하시고 맞으면 서명해 주세요.` });
+  }
+  if (parts[1] === "c" && parts[2] && !parts[3] && method === "DELETE") {
+    const i = d.contracts.findIndex((x) => x.id === parts[2]);
+    if (!w || i < 0 || !mine(d.contracts[i]) || !(w.role === "owner" || w.role === "manager")) return json({ error: "찾을 수 없어요." }, 404);
+    if (d.contracts[i].status === "signed") return json({ error: "서명이 끝난 계약서는 지우지 않아요.", code: "SIGNED" }, 409);
+    if (d.contracts[i].extra.files.length) return json({ error: "사진·서류가 붙어 있어 지우지 않았어요.", code: "HAS_FILES" }, 409);
+    d.contracts.splice(i, 1);
+    return json({ ok: true });
+  }
   if (method !== "GET") return json({ error: "예시 화면이라 저장되지 않아요." }, 400);
   if (!parts[1]) {
     const contracts: ContractSum[] = !w ? [] : d.contracts.filter(mine).map((c) => {
@@ -622,7 +672,10 @@ function docs(parts: string[], method: string, b: Record<string, unknown>): Resp
     if (!w || !c || !mine(c)) return json({ error: "찾을 수 없어요. 지워졌거나 볼 권한이 없을 수 있어요." }, 404);
     const lead = w.role === "leader";
     const site = c.data.no ? d.sites.find((x) => x.contractNo === c.data.no) : undefined;
-    return json({ ok: true, role: w.role, status: c.status, updated: c.updated, data: cFor(w, c.data), ...c.extra,
+    const dn = c.data.done as Record<string, unknown> | undefined;
+    const extra = { doneSig: Boolean(dn && (dn.sig || (dn.sig === undefined && c.extra.doneSigns.some((x) => x.status === "signed")))), doneSsig: Boolean(dn && dn.ssig !== false), supSig: true, files: c.extra.files.length,
+      wages: w.role === "owner" ? (c.data.staff ?? []).map((name) => ({ name, wage: 200000 })) : [], unmatched: false };
+    return json({ ok: true, role: w.role, status: c.status, updated: c.updated, data: cFor(w, c.data), ...c.extra, extra,
       site: site ? { id: site.id, title: site.title, status: site.status } : null, canMakeSite: canAt(ac, "site.edit", { company: "dada", branch: "dada-main", team: null, owner: null }),
       requests: lead ? c.extra.requests.map((r) => ({ ...r, signer: null })) : c.extra.requests,
       idvLog: lead ? [] : c.extra.idvLog, changes: lead ? [] : c.extra.changes, papers: w.role === "owner" ? c.extra.papers : [] });

@@ -7,7 +7,7 @@ import { siteTextOn, stages, todos, type TodayData } from "@/lib/todayShared";
 import { crewHas } from "@/lib/orgShared";
 import { visitText } from "@/lib/leadShared";
 import { CONTRACT_APP } from "./adminLinks";
-import { Chip, Empty, Group, Icon, Notice, Page, PageHead, Row, Skeleton, callBtn, crewText, type Tone } from "./ds";
+import { Chip, Empty, Group, Icon, MiniChips, Notice, Page, PageHead, Row, Skeleton, callBtn, crewText, type Tone } from "./ds";
 
 const ERR_TEXT: Record<string, string> = { leads: "상담 접수함", sites: "현장 일지", jobs: "업체 일감", partners: "업체 할 일", sales: "영업 연락", docs: "계약서" };
 const ALL_CAN = { leads: true, addLead: true, sites: true, addSite: true, sched: true, ptn: true, sales: false, addSales: false, contractApp: true, quote: true };
@@ -33,6 +33,12 @@ const OPEN_LABEL: Record<string, string> = { lead: "상담 열기", next: "상�
 const openLabel = (id: string) => OPEN_LABEL[id.split("-")[0]] ?? "열기";
 
 /** 묶음 오른쪽 '전체 보기 ›' (모든 묶음이 같은 모양) */
+// 할 일 종류(할 일 id 앞부분으로 나눔). 할 일이 많을 때 종류별로 골라 본다
+type Area = "all" | "lead" | "site" | "doc" | "ptn";
+const AREA_OF: Record<string, Exclude<Area, "all">> = { lead: "lead", next: "lead", quoted: "lead", stale: "lead", late: "site", crew: "site", idv: "doc", sign: "doc", wait: "doc", mksite: "doc", job: "ptn", ptn: "ptn" };
+const AREA_LABEL: Record<Exclude<Area, "all">, string> = { lead: "상담", site: "현장", doc: "계약서", ptn: "업체" };
+const areaOf = (id: string) => AREA_OF[id.split("-")[0]] ?? "lead";
+
 function SeeAll({ href, children = "전체 보기" }: { href: string; children?: React.ReactNode }) {
   return <Link href={href} className="-my-2 inline-flex min-h-11 items-center gap-0.5 text-[14px] font-medium text-[#6b7684]">{children}<Icon name="chev" size={16} /></Link>;
 }
@@ -43,6 +49,7 @@ export default function AdminToday() {
   const [denied] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("denied") === "1");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [area, setArea] = useState<Area>("all");
 
   const apply = useCallback((r: { ok: boolean; data: unknown }) => {
     if (r.ok) {
@@ -98,6 +105,10 @@ export default function AdminToday() {
   const heroSite = !heroSales && leader && myToday ? myToday : undefined;
   const top = heroSales || heroSite ? undefined : list[0];
   const rest = heroSales || heroSite ? list : list.slice(1);
+  // 종류 고르기: 할 일에 있는 종류만, 고른 종류가 없어지면 전체로
+  const areas = (["lead", "site", "doc", "ptn"] as const).filter((k) => rest.some((t) => areaOf(t.id) === k));
+  const pick: Area = area !== "all" && areas.includes(area) ? area : "all";
+  const shownRest = pick === "all" ? rest : rest.filter((t) => areaOf(t.id) === pick);
   const dueShown = heroSales ? due.filter((x) => x.id !== heroSales.id) : due;
   const showFlow = can.leads && can.sites;
 
@@ -197,7 +208,13 @@ export default function AdminToday() {
         ? <Empty title="지금 할 일이 없어요" text="새 문의, 날짜 지난 현장, 팀장 안 정한 현장이 없어요" />
         : rest.length > 0 && (
           <Group title={top || heroSales || heroSite ? "이어서 할 일" : "지금 할 일"} footer="빨간 점은 늦었거나 급한 일, 노란 점은 오늘 할 일, 회색 점은 시간 날 때 할 일이에요.">
-            {rest.map((t) => (
+            {areas.length > 1 && rest.length >= 6 && (
+              <li className="list-none px-4 py-3">
+                <MiniChips label="종류" value={pick} onChange={setArea}
+                  items={[{ key: "all" as Area, label: `전체 ${rest.length}` }, ...areas.map((k) => ({ key: k as Area, label: `${AREA_LABEL[k]} ${rest.filter((t) => areaOf(t.id) === k).length}` }))]} />
+              </li>
+            )}
+            {shownRest.map((t) => (
               <Row key={t.id} tone={TODO_TONE[t.tone]} title={t.title} sub={t.detail} href={t.href}
                 action={t.action ? <a href={t.action.href} className={callBtn}><Icon name="phone" size={16} />{t.action.label}</a> : undefined} />
             ))}

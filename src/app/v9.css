@@ -668,6 +668,34 @@ body:has(.v9-calcbar) .v9-bottom{display:none}
 .v9 .pest small,.v9 .pest-none{color:var(--muted);font-size:12px;margin:0}
 .v9 .perr{margin:0;color:#ff8a7a;font-size:14px}
 .v9 .papp-help{margin:16px 0 0;color:var(--muted);font-size:13px}
+.v9 .pj-st.sg-received,.v9 .pj-st.sg-assigned,.v9 .pj-st.sg-consult,.v9 .pj-st.sg-visit,.v9 .pj-st.sg-quoted,.v9 .pj-st.sg-contract{background:color-mix(in srgb,var(--brand) 22%,transparent);color:var(--accent)}
+.v9 .pj-st.sg-signed,.v9 .pj-st.sg-working{background:color-mix(in srgb,var(--ok) 22%,transparent);color:var(--ok)}
+.v9 .pj-steps{list-style:none;margin:0 0 12px;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.v9 .pj-steps li{display:grid;gap:5px;justify-items:center;font-size:11px;line-height:1.2;color:var(--muted);text-align:center}
+.v9 .pj-steps li::before{content:"";width:100%;height:5px;border-radius:3px;background:var(--line)}
+.v9 .pj-steps li.done::before{background:var(--ok)}
+.v9 .pj-steps li.now::before{background:var(--brand)}
+.v9 .pj-steps li.now{color:var(--ink);font-weight:700}
+.v9 .pj-who{display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:10px 12px;border-radius:12px;background:var(--soft)}
+.v9 .pj-who>span:last-child{display:grid;gap:1px;min-width:0}
+.v9 .pj-who small{color:var(--muted);font-size:12px}
+.v9 .pj-who b{font-size:15px}
+.v9 .pj-av{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--bg);font-weight:700;font-size:15px}
+.v9 .pj-who.wait .pj-av{background:transparent;border:1px dashed var(--muted);color:var(--muted)}
+.v9 .pj-who-line{margin:0 0 8px;font-size:14px;color:var(--muted)}
+.v9 .pj-who-line b{color:var(--ink)}
+.v9 .pj-next dd b{color:var(--accent)}
+.v9 .pj-more{margin-top:8px;font-size:14px}
+.v9 .pj-more summary{cursor:pointer;color:var(--muted);min-height:32px;display:flex;align-items:center}
+.v9 .pj-more .pj-dl{margin-top:4px}
+.v9 .pj-memo{white-space:pre-wrap}
+.v9 .papp-hint{margin:0 0 12px;font-size:13px;color:var(--muted)}
+.v9 .pcontact{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px;padding:14px 16px}
+.v9 .pcontact small{color:var(--muted);font-size:12px}
+.v9 .pcontact b{display:block;font-size:18px;margin:2px 0 4px}
+.v9 .pcontact p{margin:0;color:var(--muted);font-size:13px}
+.v9 .pcontact .pj-btn{flex:none;min-height:44px;padding:0 18px}
+@media(max-width:380px){.v9 .pj-steps li{font-size:10px}}
 .v9 .papp-help a{text-decoration:underline}
 .v9 .plogin{max-width:420px;padding-top:24px}
 @media(max-width:420px){.v9 .pseg.four{grid-template-columns:1fr 1fr}}

@@ -26,9 +26,12 @@ export async function GET(req: NextRequest) {
   const home = { company: DEFAULT_COMPANY, branch: DEFAULT_BRANCH, team: null, owner: null };
   const errors: string[] = [];
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
-  const [leads, sites, jobs, ptn] = await Promise.all([
+  // 상담은 한 번만 읽어 상담 할 일과 '업체 요청이 상담으로 이어졌는지'에 같이 쓴다
+  const allLeads = seeLeads || seePtn ? listLeads() : Promise.resolve([]);
+  void allLeads.catch(() => undefined);
+  const [leads, sites, jobs0, ptn] = await Promise.all([
     // 오늘 할 일은 내가 손댈 수 있는 상담만(내가 넣었지만 남이 맡은 상담은 상담 목록·영업 화면에서 진행만 본다)
-    (seeLeads ? listLeads() : Promise.resolve([])).then((all) => all.filter((l) => canSeeLead(a, l) && canEditLead(a, l)).map((l) => maskLead(a, l))).catch((e) => {
+    (seeLeads ? allLeads : Promise.resolve([])).then((all) => all.filter((l) => canSeeLead(a, l) && canEditLead(a, l)).map((l) => maskLead(a, l))).catch((e) => {
       console.error("[api/admin/today] leads", e);
       errors.push("leads");
       return [];
@@ -64,6 +67,9 @@ export async function GET(req: NextRequest) {
       return ptnTodos(list, []).map((t) => ({ id: t.id, tone: t.tone, title: t.title, detail: t.detail, href: ptnTodoHref(t) }));
     }),
   ]);
+  // 업체 화면에서 맡겨 상담으로 들어간 요청은 상담 할 일(새 문의)로 보이므로 업체 견적 요청에서는 빼기
+  const linked = new Set((await allLeads.catch(() => [])).filter((l) => l.partnerJob).map((l) => l.partnerJob as string));
+  const jobs = jobs0.filter((j) => !linked.has(j.id));
   // 영업: 오늘까지 연락할 곳(연락 거절·거래 시작·거절 빼고). 승인: 내가 승인할 것, 내 요청 중 기다리는 것.
   // 팀장 이름 연결: 직원을 고칠 수 있는 사람에게만(연결 안 된 현장 직원이 있으면 할 일 한 줄)
   const seeLink = a.root || hasAny(a, "staff.edit");

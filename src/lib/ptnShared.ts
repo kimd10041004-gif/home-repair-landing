@@ -132,6 +132,8 @@ export function stmtMessage(name: string, month: string, url: string, objectDays
 }
 
 export const PTN_ERROR_TEXT: Record<string, string> = {
+  NO_LEAD_PERM: "상담을 넣을 권한이 없어요. 사장님께 부탁해 주세요.",
+  JOB_CANCELED: "업체가 취소한 요청이라 상담으로 받을 수 없어요.",
   NOT_CONFIGURED: "이 서버에는 관리 설정이 없어 업체 기능을 연결할 수 없어요.",
   FORBIDDEN: "업체 기능이 아직 계약서 DB에 연결되지 않았어요.",
   BAD_KIND: "업체 종류를 골라 주세요.",
@@ -255,9 +257,10 @@ export function nextAction(p: PtnPartner, idvLive: boolean, now = new Date()): N
 export type PtnTodo = { id: string; tone: "urgent" | "normal" | "info"; title: string; detail: string; partnerId?: string; action: NextAction["kind"] | "job" | "found"; month?: string };
 
 /** 업체 쪽 할 일 전체 (관리 화면 '할 일'과 오늘 화면이 같이 씀). 시험 업체는 뺀다. */
-export function ptnTodos(list: PtnList, jobs: { id: string; status: string; org_name: string; org_is_test?: boolean; data?: { title?: string } }[], now = new Date()): PtnTodo[] {
+export function ptnTodos(list: PtnList, jobs: { id: string; status: string; org_name: string; org_is_test?: boolean; data?: { title?: string }; lead?: unknown }[], now = new Date()): PtnTodo[] {
   const out: PtnTodo[] = [];
-  for (const j of jobs.filter((x) => x.status === "requested" && !x.org_is_test))
+  // 상담으로 이어진 요청은 상담 쪽 할 일(새 문의)로 보이므로 여기서는 빼기
+  for (const j of jobs.filter((x) => x.status === "requested" && !x.org_is_test && !x.lead))
     out.push({ id: `job-${j.id}`, tone: "urgent", title: `${j.org_name} 견적 요청`, detail: j.data?.title ?? "", action: "job" });
   for (const p of list.data.filter((x) => !x.test)) {
     const a = nextAction(p, !!list.idv_live, now);

@@ -228,6 +228,17 @@ async function loadMeta(id: string, items: BlobItem[]): Promise<FieldMeta | null
   return meta ? { ...meta, checklist: meta.checklist ?? defaultChecklist(), crewName: meta.crewName ?? "" } : null;
 }
 
+/** 현장 정보만(기록·사진 없이). 업체 화면 진행 보기처럼 날짜·상태만 필요할 때 */
+export async function getFieldMeta(id: string): Promise<FieldMeta | null> {
+  if (!isValidFieldLogId(id)) return null;
+  try {
+    return await loadMeta(id, await listAll(`${ROOT}${id}/`));
+  } catch (error) {
+    console.error("[fieldLog] meta failed", error);
+    return null;
+  }
+}
+
 export async function getFieldLog(id: string): Promise<FieldLog | null> {
   if (!isValidFieldLogId(id)) return null;
   try {

@@ -39,7 +39,7 @@ export function demoLeads(): Lead[] {
     // 영업(정예시)이 영업처에서 받아 넣은 일: 하나는 상담 직원이 맡아 견적까지(영업은 보기만), 하나는 영업이 직접 맡음
     lead({ area: "예시 고양 일산동구 장항동", status: "quoted", source: "partner", name: "예시 고객G", phone: "010-0000-0007", consentAt: "", by: "pDemoNew01", fromSales: { id: "sDemo00005", name: "예시 프랜차이즈" }, assignee: "pDemoPark1", quoteAmount: 2860000, memo: "가맹점 이전, 상가 22평 원상복구" }, 30, 4),
     // 업체(예시 일감업체 가)가 맡긴 일: 견적서를 쓰면 그 업체 기준이 처음부터 들어간다
-    lead({ area: "예시 수원 권선구 권선동", status: "contacted", source: "partner", name: "예시 고객I", phone: "010-0000-0009", consentAt: "", partner: { id: "pDemoJob01", name: "예시 일감업체 가" }, assignee: "pDemoPark1", memo: "아파트 32평 전체 철거, 업체 현장 담당자 통해 연락", quote: null }, 8),
+    lead({ area: "예시 수원 권선구 권선동", status: "contacted", source: "partner", name: "예시 고객I", phone: "010-0000-0009", consentAt: "", partner: { id: "pDemoJob01", name: "예시 일감업체 가" }, partnerJob: "jDemo00002", assignee: "pDemoPark1", memo: "[업체 요청] 예시 일감업체 가 · 예시 권선동 아파트 32평\n아파트 전체 · 32평 · 엘리베이터 있음", quote: null }, 8),
     lead({ area: "예시 서울 마포구 서교동", status: "new", source: "partner", name: "예시 고객H", phone: "010-0000-0008", consentAt: "", by: "pDemoNew01", fromSales: { id: "sDemo00001", name: "예시 인테리어" }, assignee: "pDemoNew01", memo: "카페 철거, 다음 주 공사" }, 3),
   ];
 }

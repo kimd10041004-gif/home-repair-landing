@@ -11,6 +11,7 @@ import {
   type PtnKind, type PtnList, type PtnPartner,
 } from "@/lib/ptnShared";
 import { JOB_STATUS_TEXT } from "@/lib/partnerShared";
+import { LEAD_STAGE_LABEL } from "@/lib/leadShared";
 import { AddPartner, ConnectCard, JobForm, PAY_WAIT_TEXT, btnBlock, call, copy, errMsg, ghost, input, usePartners, usePayApprovals, type Job } from "./parts";
 import { MonthSheetBody, monthState } from "./sheets";
 import { Empty, Group, PageHead, Row, Segmented, Sheet, wonText, type Tone } from "./ui";
@@ -70,7 +71,7 @@ type SheetState = { kind: "job"; job: Job } | { kind: "found"; co: string } | { 
 
 function TodoTab({ list, jobs, base, open }: { list: PtnList; jobs: Job[]; base: string; open: (s: SheetState) => void }) {
   const todos = ptnTodos(list, jobs);
-  const reqJobs = jobs.filter((j) => j.status === "requested" && !j.org_is_test);
+  const reqJobs = jobs.filter((j) => j.status === "requested" && !j.org_is_test && !j.lead);
   const partnerTodos = todos.filter((t) => t.partnerId);
   const locked = list.data.filter((p) => { const k = nextAction(p, !!list.idv_live); return !p.test && (k.kind === "invite" || k.kind === "reinvite") && k.locked; }).length;
   const lockNote = locked > 0 ? `업체 ${locked}곳은 가입 링크를 아직 못 보내요. 가입할 때 하는 휴대폰 본인확인 서비스 연결이 끝나면 보낼 수 있어요. 업체 정보 정리·담당자 계정·현장 요청은 지금도 돼요.` : undefined;
@@ -149,11 +150,13 @@ function JobsTab({ jobs: all, open }: { jobs: Job[]; open: (s: SheetState) => vo
   const [showTest, setShowTest] = useState(false);
   const testN = all.filter((j) => j.org_is_test).length;
   const jobs = all.filter((j) => showTest || !j.org_is_test);
-  const req = jobs.filter((j) => j.status === "requested");
-  const going = jobs.filter((j) => ["quoted", "contracted", "working"].includes(j.status));
-  const done = jobs.filter((j) => j.status === "done" || j.status === "canceled");
+  // 상담으로 이어진 요청은 상담 진행을 따른다(새 요청 칸에서 빠지고, 보류·취소면 끝난 현장)
+  const ended = (j: Job) => j.status === "done" || j.status === "canceled" || j.lead?.status === "lost";
+  const req = jobs.filter((j) => j.status === "requested" && !j.lead);
+  const done = jobs.filter(ended);
+  const going = jobs.filter((j) => !ended(j) && (j.lead || ["quoted", "contracted", "working"].includes(j.status)));
   const row = (j: Job, tone: Tone) => (
-    <Row key={j.id} tone={tone} title={j.data.title} sub={`${j.org_name}${j.org_is_test ? " (연습용)" : ""} · ${JOB_STATUS_TEXT[j.status]}${j.contract?.no ? ` · ${j.contract.no}` : ""}`}
+    <Row key={j.id} tone={tone} title={j.data.title} sub={`${j.org_name}${j.org_is_test ? " (연습용)" : ""} · ${j.lead ? `상담 ${LEAD_STAGE_LABEL[j.lead.status]}${j.lead.assigned ? "" : " · 담당 미정"}` : JOB_STATUS_TEXT[j.status]}${j.contract?.no ? ` · ${j.contract.no}` : ""}`}
       right={j.quote_total != null ? wonText(j.quote_total) : undefined} onClick={() => open({ kind: "job", job: j })} />
   );
   const testBox = testN > 0 && <label className="flex min-h-11 items-center gap-2 px-1 text-[14px] text-[#4e5968] wide:col-span-2"><input type="checkbox" className="h-5 w-5 accent-[#23392f]" checked={showTest} onChange={(e) => setShowTest(e.target.checked)} /> 연습용 업체도 보기 ({testN}건)</label>;
@@ -259,7 +262,7 @@ export default function PartnersAdmin({ base = "/admin" }: { base?: string }) {
 
   let sheetTitle = "";
   let sheetBody: React.ReactNode = null;
-  if (sheet?.kind === "job") { sheetTitle = sheet.job.status === "requested" ? "견적 요청" : "업체 현장"; sheetBody = <JobForm key={sheet.job.id} j={sheet.job} onSaved={() => { close(); reload(); }} />; }
+  if (sheet?.kind === "job") { sheetTitle = sheet.job.status === "requested" ? "견적 요청" : "업체 현장"; sheetBody = <JobForm key={sheet.job.id} j={sheet.job} base={base} onLinked={reload} onSaved={() => { close(); reload(); }} />; }
   else if (sheet?.kind === "found" && list) { const f = list.found.find((x) => x.co === sheet.co); sheetTitle = "등록 안 된 업체 이름"; sheetBody = f ? <FoundForm {...f} partners={real} onSaved={() => { close(); reload(); }} /> : <p>이미 정리됐어요.</p>; }
   else if (sheet?.kind === "approve") {
     const p = live(sheet.p); sheetTitle = "가입 신청 승인";

@@ -655,7 +655,10 @@ function partners(parts: string[], method: string, b: Record<string, unknown>, u
     }).filter(Boolean) });
   }
   if (!parts[1] && method === "GET")
-    return json({ list: withDocJobs(d), jobs: [{ id: "jDemo00001", org_id: "pDemoJob03", org_name: "예시 시험 일감업체", org_is_test: true, org_kind: "jobgiver", status: "requested", data: { title: "예시 상가 원상복구", addr: "예시 강남구", kind: "store", type: "store", py: 20 }, contract_id: null, fieldlog_id: null, owner_note: null, quote_total: null, created_at: now, contract: null }] });
+    return json({ list: withDocJobs(d), jobs: [{ id: "jDemo00001", org_id: "pDemoJob03", org_name: "예시 시험 일감업체", org_is_test: true, org_kind: "jobgiver", status: "requested", data: { title: "예시 상가 원상복구", addr: "예시 강남구", kind: "store", type: "store", py: 20 }, contract_id: null, fieldlog_id: null, owner_note: null, quote_total: null, created_at: now, contract: null },
+      // 업체 화면에서 맡겨 상담으로 들어간 요청(예시 상담 '예시 고객I'와 이어짐)
+      { id: "jDemo00002", org_id: "pDemoJob01", org_name: "예시 일감업체 가", org_is_test: false, org_kind: "jobgiver", status: "requested", data: { title: "예시 권선동 아파트 32평", addr: "예시 수원 권선구 권선동", kind: "home", type: "apartment", py: 32, elevator: true }, contract_id: null, fieldlog_id: null, owner_note: null, quote_total: null, created_at: now, contract: null,
+        lead: { id: "LDemo0009xxxxxxxxxxxxxx", status: "contacted", assigned: true } }] });
   if (!parts[1] && method === "POST") {
     const p = b.id ? find(b.id) : null;
     if (b.id && !p) return json({ error: "NOT_FOUND" }, 400);
@@ -707,6 +710,7 @@ function partners(parts: string[], method: string, b: Record<string, unknown>, u
     });
   }
   if (parts[1] === "jobs" && method === "PATCH") return json({ ok: true });
+  if (parts[1] === "jobs" && parts[3] === "lead" && method === "POST") return json({ ok: true, lead: "LDemo0009xxxxxxxxxxxxxx", existed: true });
   if (parts[1] === "pick" && method === "GET")
     return json({
       contracts: [

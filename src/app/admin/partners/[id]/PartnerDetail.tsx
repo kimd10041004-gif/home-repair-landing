@@ -11,6 +11,7 @@ import {
   KIND_DESC, KIND_LABEL, PORTAL_KINDS, STATUS_LABEL, addMonth, calcLabel, monthCalc, monthLabel, nextAction, partnerSteps, seoulMonth, settleLine, settleRows,
   type PtnPartner,
 } from "@/lib/ptnShared";
+import { LEAD_STAGE_LABEL } from "@/lib/leadShared";
 import { AccountsPanel, ConnectCard, EditPanel, EvidencePanel, InvitePanel, JobForm, PAY_WAIT_TEXT, btnBlock, call, date, errMsg, ghost, usePartners, usePayApprovals, type Job } from "../parts";
 import { MonthSheetBody, monthState } from "../sheets";
 import { Group, NextCard, PageHead, Row, Sheet, wonText, type Tone } from "../ui";
@@ -103,7 +104,7 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
   const portal = PORTAL_KINDS.includes(p.kind);
   const signed = p.join?.status === "signed";
   const cur = seoulMonth();
-  const reqJobs = myJobs.filter((j) => j.status === "requested");
+  const reqJobs = myJobs.filter((j) => j.status === "requested" && !j.lead);
   const a0 = nextAction(p, !!list.idv_live);
   // 업체가 맡긴 견적 요청이 있으면 그게 먼저다
   const a = reqJobs.length && (a0.kind === "none" || a0.kind === "wait_stmt" || a0.kind === "account")
@@ -133,7 +134,7 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
 
   let title = ""; let body: React.ReactNode = null;
   if (sheet?.k === "month") { title = `${monthLabel(sheet.month)} 정산`; body = <MonthSheetBody p={p} month={sheet.month} onDone={reload} base={base} />; }
-  else if (sheet?.k === "job") { title = sheet.job.status === "requested" ? "견적 요청" : "업체 현장"; body = <JobForm key={sheet.job.id} j={sheet.job} onSaved={() => { close(); reload(); }} />; }
+  else if (sheet?.k === "job") { title = sheet.job.status === "requested" ? "견적 요청" : "업체 현장"; body = <JobForm key={sheet.job.id} j={sheet.job} base={base} onLinked={reload} onSaved={() => { close(); reload(); }} />; }
   else if (sheet?.k === "join") {
     title = "가입 (약관·정산 조건 서명)";
     body = (
@@ -201,8 +202,8 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
       {portal && (
         <Group id="jobs" title={`현장 요청${myJobs.length ? ` ${myJobs.length}` : ""}`}>
           {myJobs.length ? myJobs.slice(0, 6).map((j) => (
-            <Row key={j.id} tone={j.status === "requested" ? "urgent" : j.status === "done" ? "done" : j.status === "canceled" ? "none" : "wait"} title={j.data.title}
-              sub={`${JOB_STATUS_TEXT[j.status]} · ${date(j.created_at)} 요청`} right={j.quote_total != null ? wonText(j.quote_total) : undefined} onClick={() => setSheet({ k: "job", job: j })} />
+            <Row key={j.id} tone={j.status === "requested" && !j.lead ? "urgent" : j.status === "done" ? "done" : j.status === "canceled" || j.lead?.status === "lost" ? "none" : "wait"} title={j.data.title}
+              sub={`${j.lead ? `상담 ${LEAD_STAGE_LABEL[j.lead.status]}${j.lead.assigned ? "" : " · 담당 미정"}` : JOB_STATUS_TEXT[j.status]} · ${date(j.created_at)} 요청`} right={j.quote_total != null ? wonText(j.quote_total) : undefined} onClick={() => setSheet({ k: "job", job: j })} />
           )) : <Row title="업체 계정으로 맡긴 현장이 아직 없어요" />}
         </Group>
       )}

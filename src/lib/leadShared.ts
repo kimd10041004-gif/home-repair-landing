@@ -60,6 +60,8 @@ export type LeadSubmission = {
   fromSales?: { id: string; name: string };
   /** 업체 명부(ptn_partners)의 업체에서 받은 일이면 그 업체. 견적서 '업체 기준'을 처음부터 고르고, 계약서·월 정산까지 이어진다 */
   partner?: { id: string; name: string };
+  /** 업체가 홈페이지 업체 화면으로 맡긴 현장(partner_jobs.id). 업체 화면에 이 상담의 담당자·진행 단계가 보인다 */
+  partnerJob?: string;
 };
 
 export type LeadState = {

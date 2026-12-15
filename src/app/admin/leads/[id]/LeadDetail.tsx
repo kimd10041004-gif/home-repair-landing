@@ -339,7 +339,7 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
         {(lead.visitAt || lead.status === "visit") && <Row title="방문 약속" onClick={canEdit ? () => setSheet("visit") : undefined}
           right={<span className={`text-[15px] font-medium ${lead.visitAt ? "text-[#191f28]" : "text-[#8b95a1]"}`}>{lead.visitAt ? visitText(lead.visitAt) : "날짜 안 정함"}</span>} />}
         {lead.fromSales && <Row title="영업처" sub="이곳에서 받은 일감이에요" right={<span className="text-[15px] font-medium text-[#191f28]">{lead.fromSales.name}</span>} />}
-        {lead.partner ? <Row title="업체" sub="견적서·계약서·월 정산까지 이 업체 일로 이어져요" onClick={canPartner && ptns.length > 0 ? () => setSheet("partner") : undefined} right={<span className="text-[15px] font-medium text-[#191f28]">{lead.partner.name}</span>} />
+        {lead.partner ? <Row title="업체" sub={lead.partnerJob ? "업체 화면에서 맡긴 일이에요. 담당자 이름·진행 단계·방문·공사 날짜가 업체 화면에 보여요" : "견적서·계약서·월 정산까지 이 업체 일로 이어져요"} onClick={canPartner && ptns.length > 0 ? () => setSheet("partner") : undefined} right={<span className="text-[15px] font-medium text-[#191f28]">{lead.partner.name}</span>} />
           : canPartner && ptns.length > 0 && lead.status !== "lost" ? <Row title="업체" sub="업체에서 받은 일이면 골라 두세요. 견적서·월 정산까지 이어져요" onClick={() => setSheet("partner")} right={<Chip>없음</Chip>} /> : null}
         {docs.quote && !canEdit ? <Row title="견적서" sub={`${docs.quote.no}${docs.quote.total ? ` · ${won(docs.quote.total)}` : ""}`} right={<Chip>보냄</Chip>} />
           : docs.quote ? <Row title="견적서" sub={`${docs.quote.no}${docs.quote.total ? ` · ${won(docs.quote.total)}` : ""}`} href={quoteHref} right={<span className="flex items-center gap-2"><SideButton href={quoteHref} /><Chip tone="accent">보기</Chip></span>} />
@@ -444,7 +444,7 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
       </Sheet>
 
       <Sheet open={sheet === "partner"} title="어느 업체 일인가요" onClose={() => setSheet(null)}>
-        <p className="-mt-2 text-[14px] text-[#6b7684]">고른 업체의 견적 기준으로 견적서가 써지고, 계약하면 그 달 업체 정산에 들어가요.{docs.quote ? " 이미 쓴 견적서는 그대로예요." : ""}</p>
+        <p className="-mt-2 text-[14px] text-[#6b7684]">고른 업체의 견적 기준으로 견적서가 써지고, 계약하면 그 달 업체 정산에 들어가요.{docs.quote ? " 이미 쓴 견적서는 그대로예요." : ""}{lead.partnerJob ? ` 다른 업체나 '업체 일 아님'으로 바꾸면 ${lead.partner?.name ?? "맡긴 업체"} 화면에서 진행이 더는 안 보여요.` : ""}</p>
         <ul className="divide-y divide-[#f2f4f6] overflow-hidden rounded-2xl bg-white">
           {[{ id: "", name: "업체 일 아님" }, ...ptns].map((x) => (
             <Row key={x.id || "none"} title={x.name} onClick={() => { setSheet(null); if (x.id !== (lead.partner?.id ?? "")) void save({ partnerSet: x.id || "none" }, x.id ? `${x.name} 일로 바꿨어요.` : "업체 일 아님으로 바꿨어요."); }}

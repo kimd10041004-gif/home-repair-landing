@@ -3,7 +3,9 @@
 // 업체 관리 화면 부품: 목록(PartnersAdmin)과 업체 상세(PartnerDetail)가 같이 쓴다.
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { JOB_STATUS_TEXT, TYPE_TEXT, type JobData, type JobStatus } from "@/lib/partnerShared";
+import { LEAD_STAGE_LABEL, type LeadStatus } from "@/lib/leadShared";
 import {
   type PickContract, type PickSite,
   EVENT_LABEL, KIND_LABEL, PTN_KINDS, STATUS_LABEL, accountMessage, calcLabel, joinMessage, monthLabel, ptnErrorText, seoulMonth, addMonth, settleRows, stmtMessage,
@@ -13,6 +15,8 @@ import {
 export type Job = {
   id: string; org_id: string; org_name: string; org_is_test: boolean; org_kind?: PtnKind; status: JobStatus; data: JobData; contract_id: string | null;
   fieldlog_id: string | null; owner_note: string | null; quote_total: number | null; created_at: string; contract: { no?: string; status?: string } | null;
+  /** 상담으로 이어졌으면(업체 화면에서 맡긴 일) 그 상담. 업체 화면에 상담의 담당자·진행이 보인다 */
+  lead?: { id: string; status: LeadStatus; assigned: boolean };
 };
 type Evidence = {
   joins: { status: string; signer: string | null; signed_at: string | null; doc_hash: string | null; snapshot: { settle?: Settle } | null;
@@ -123,7 +127,19 @@ const SITE_STATUS: Record<string, string> = { scheduled: "예정", working: "진
 
 // ── 업체 현장 요청 한 건 ──────────────────────────────────────────────────────
 /** 업체 현장 요청 한 건: 내용과 처리 칸 (시트 안에 넣어 씀) */
-export function JobForm({ j, onSaved }: { j: Job; onSaved: () => void }) {
+export function JobForm({ j, onSaved, onLinked, base = "/admin" }: { j: Job; onSaved: () => void; onLinked?: () => void; base?: string }) {
+  const [leadId, setLeadId] = useState(j.lead?.id ?? "");
+  const [taking, setTaking] = useState(false);
+  const [takeMsg, setTakeMsg] = useState("");
+  async function take() {
+    setTaking(true); setTakeMsg("");
+    try {
+      const r = await call<{ lead: string; existed?: boolean }>(`/api/admin/partners/jobs/${j.id}/lead`, "POST", {});
+      setLeadId(r.lead);
+      setTakeMsg(r.existed ? "이미 상담으로 들어가 있어요." : "상담으로 넣었어요. 담당자를 정하면 업체 화면에 이름이 보여요.");
+      onLinked?.();
+    } catch (e) { setTakeMsg(errMsg(e)); } finally { setTaking(false); }
+  }
   const [st, setSt] = useState<JobStatus>(j.status);
   const [total, setTotal] = useState(j.quote_total != null ? String(j.quote_total) : "");
   const [cid, setCid] = useState(j.contract_id ?? "");
@@ -168,6 +184,24 @@ export function JobForm({ j, onSaved }: { j: Job; onSaved: () => void }) {
         {d.est?.total != null && <p className="text-[#4e5968]">단가표 예상 {won(d.est.total)} (부가세 포함)</p>}
         {d.memo && <p className="mt-1 whitespace-pre-wrap text-[#333d4b]">{d.memo}</p>}
       </div>
+      {leadId ? (
+        <div className="grid gap-2 rounded-xl border border-[#d6e4dc] bg-[#f3f8f5] p-3 text-[15px]">
+          <p className="font-semibold text-[#23392f]">상담으로 이어진 요청이에요{j.lead ? ` · ${LEAD_STAGE_LABEL[j.lead.status]}${j.lead.assigned ? "" : " · 담당 미정"}` : ""}</p>
+          <p className="text-[14px] text-[#4e5968]">상담의 담당자 이름, 진행 단계, 방문·공사 날짜, 보낸 견적, 계약서 서명 상태가 업체 화면에 자동으로 보여요. 손님 연락처·상담 메모·직원 전화는 안 보여요.</p>
+          <Link className={btnBlock} href={`${base}/leads/${leadId}`}>상담 열기</Link>
+          {takeMsg && <p className="text-[14px] text-[#4e5968]">{takeMsg}</p>}
+        </div>
+      ) : j.status !== "canceled" ? (
+        <div className="grid gap-2 rounded-xl border border-[#e5e8eb] p-3 text-[15px]">
+          <p className="font-semibold">아직 상담으로 안 들어간 요청이에요</p>
+          <p className="text-[14px] text-[#4e5968]">상담으로 받으면 담당자를 정하고 견적서·계약서를 이어 쓸 수 있어요. 업체 화면에는 담당자와 진행 단계가 보여요.</p>
+          <button type="button" className={btnBlock} disabled={taking} onClick={() => void take()}>{taking ? "넣는 중…" : "상담으로 받기"}</button>
+          {takeMsg && <p className="text-[14px] text-[#4e5968]">{takeMsg}</p>}
+        </div>
+      ) : null}
+      <details className="grid gap-4" open={!leadId}>
+      <summary className="cursor-pointer text-[15px] text-[#6b7684]">{leadId ? "직접 적기(예전 방식: 견적 금액·계약서·현장 일지·메모)" : "직접 적기"}</summary>
+      <div className="mt-3 grid gap-4">
       <label className={label}>다다 견적 (부가세 포함, 원)<input className={`${input} text-right tabular-nums`} inputMode="numeric" value={fmtWonInput(total)} onChange={(e) => setTotal(e.target.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 10))} placeholder={d.est?.total != null ? `예상 ${d.est.total.toLocaleString("ko-KR")}` : "예: 1650000"} /></label>
       {pickErr ? (
         <>
@@ -204,6 +238,8 @@ export function JobForm({ j, onSaved }: { j: Job; onSaved: () => void }) {
       </p>
       <button type="button" className={btnBlock} disabled={busy || !open} onClick={() => save()}>{busy ? "저장 중…" : "저장"}</button>
       {msg && <p className="text-center text-[15px] text-[#4e5968]">{msg}</p>}
+      </div>
+      </details>
     </div>
   );
 }

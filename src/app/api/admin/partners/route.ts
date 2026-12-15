@@ -4,6 +4,7 @@ import { PTN_KINDS, type PtnKind } from "@/lib/ptnShared";
 import { needActor } from "@/lib/orgServer";
 import { canAt, DEFAULT_COMPANY } from "@/lib/orgShared";
 import { requestTermsChange } from "@/lib/approvals";
+import { listLeads } from "@/lib/leads";
 
 // 인증은 middleware.ts가 처리한다(/api/admin/*). 사장님만 들어온다.
 // 업체 명부는 계약서 DB의 ptn_partners 하나다(업체용 사이트와 같은 명부).
@@ -11,8 +12,16 @@ import { requestTermsChange } from "@/lib/approvals";
 export async function GET() {
   const [list, jobs] = await Promise.all([partnerAdminRpc("pa_org_list", {}), partnerAdminRpc("pa_job_list", {})]);
   if (!list.ok || !jobs.ok) return NextResponse.json({ error: list.error ?? jobs.error ?? "UNAVAILABLE" }, { status: 503 });
+  // 업체 현장이 상담으로 이어졌으면(업체 화면에서 맡긴 일) 그 상담 id·상태를 붙인다. 상담을 못 읽어도 목록은 보여 준다
+  const rows = (Array.isArray(jobs.data) ? jobs.data : []) as { id: string; org_id: string }[];
+  const leads = await listLeads().catch(() => []);
+  const byJob = new Map(leads.filter((l) => l.partnerJob && l.partner?.id).map((l) => [`${l.partner!.id}/${l.partnerJob}`, l]));
+  const withLead = rows.map((j) => {
+    const l = byJob.get(`${j.org_id}/${j.id}`);
+    return l ? { ...j, lead: { id: l.id, status: l.status, assigned: Boolean(l.assignee) } } : j;
+  });
   return NextResponse.json(
-    { list: { data: list.data, found: list.found, kinds: list.kinds, idv_live: list.idv_live }, jobs: jobs.data },
+    { list: { data: list.data, found: list.found, kinds: list.kinds, idv_live: list.idv_live }, jobs: withLead },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

@@ -118,7 +118,16 @@ async function assemble(files: BlobItem[]): Promise<Lead | null> {
   const st = state ?? { status: "new" as LeadStatus, note: "", siteId: "", updatedAt: submission.createdAt };
   // 직원이 고친 손님 정보는 처음 신청 위에 덮어 보여 준다(처음 신청 파일은 그대로)
   const e = st.edits ?? {};
-  return { ...submission, ...(e.name !== undefined ? { name: e.name } : {}), ...(e.phone !== undefined ? { phone: e.phone } : {}), ...(e.area ? { area: e.area } : {}), ...(e.memo !== undefined ? { memo: e.memo } : {}), ...st };
+  return withPartner({ ...submission, ...(e.name !== undefined ? { name: e.name } : {}), ...(e.phone !== undefined ? { phone: e.phone } : {}), ...(e.area ? { area: e.area } : {}), ...(e.memo !== undefined ? { memo: e.memo } : {}), ...st }, submission.partner);
+}
+
+/** 어느 업체 일인지: 나중에 고친 값(partnerSet)이 있으면 그것, 없으면 처음 넣을 때 값 */
+function withPartner(l: Lead, first?: { id: string; name: string }): Lead {
+  const ps = l.partnerSet;
+  const partner = ps === "none" ? undefined : ps ?? first;
+  const { partner: _p, ...rest } = l;
+  void _p;
+  return partner ? { ...rest, partner } : rest;
 }
 
 export async function getLead(id: string): Promise<Lead | null> {
@@ -147,6 +156,11 @@ export async function updateLeadState(id: string, input: unknown): Promise<Lead 
   // 방문 약속: 'YYYY-MM-DDTHH:mm' 또는 ""(지우기). 안 보내면 그대로
   const visitAt = r.visitAt === "" ? "" : typeof r.visitAt === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(r.visitAt) ? r.visitAt : prev.visitAt;
   if (visitAt) state.visitAt = visitAt;
+  // 어느 업체 일인지 고치기: 누가·어느 업체로 바꿀 수 있는지는 API가 먼저 확인한다. 여기서는 값 모양만
+  const pr = r.partnerSet;
+  const okP = (v: unknown): v is { id: string; name: string } => Boolean(v && typeof v === "object" && /^[A-Za-z0-9_-]{4,40}$/.test(String((v as { id?: unknown }).id)) && typeof (v as { name?: unknown }).name === "string");
+  const partnerSet = pr === "none" ? "none" : okP(pr) ? { id: pr.id, name: pr.name.slice(0, 60) } : prev.partnerSet;
+  if (partnerSet) state.partnerSet = partnerSet;
   const qa = r.quoteAmount === null ? undefined : typeof r.quoteAmount === "number" && Number.isFinite(r.quoteAmount) && r.quoteAmount >= 0 && r.quoteAmount < 1e10 ? Math.round(r.quoteAmount) : prev.quoteAmount;
   if (qa !== undefined) state.quoteAmount = qa;
   // 손님 정보 고치기(이름·전화·지역·메모): 보낸 칸만 바꾸고 나머지는 이전 고친 값 그대로
@@ -174,6 +188,10 @@ export async function updateLeadState(id: string, input: unknown): Promise<Lead 
   if (state.status !== prev.status) add.push({ at, by, byName, kind: "status", text: `${LEAD_STATUS_LABEL[prev.status]} → ${LEAD_STATUS_LABEL[state.status]}` });
   if ((state.visitAt ?? "") !== (prev.visitAt ?? "")) add.push({ at, by, byName, kind: "visit", text: state.visitAt ? visitText(state.visitAt) : "약속 지움" });
   if (state.nextAt && state.nextAt !== prev.nextAt) add.push({ at, by, byName, kind: "next", text: visitText(state.nextAt) });
+  // 처음 넣을 때 업체(처음 신청 파일 값). prev.partner는 고친 값이 덮였을 수 있다
+  const firstP = prev.partnerSet === undefined ? prev.partner : await firstPartner(id);
+  const pName = (v: LeadState["partnerSet"]) => (v === "none" ? "" : v?.name ?? firstP?.name ?? "");
+  if (r.partnerSet !== undefined && pName(state.partnerSet) !== (prev.partner?.name ?? "")) add.push({ at, by, byName, kind: "partner", text: pName(state.partnerSet) ? `${pName(state.partnerSet)} 일로 바꿈` : "업체 일 아님으로 바꿈" });
   // 이어 둔 견적서·계약서: 보낸 것만 바꾸고 나머지는 그대로
   const doc = cleanDocInput(r.doc);
   const docs = { ...(prev.docs ?? {}), ...(doc ? { [doc.kind]: { id: doc.id, no: doc.no, ...(doc.total !== undefined ? { total: doc.total } : {}) } } : {}) };
@@ -189,7 +207,12 @@ export async function updateLeadState(id: string, input: unknown): Promise<Lead 
   // prev에는 지난 값이 덮여 있고 지운 값(visitAt·quoteAmount)도 남아 있으니, 그 둘은 state 기준으로 다시 맞춘다
   const { visitAt: _v, quoteAmount: _q, nextAt: _n, log: _l, ...base } = prev;
   void _v; void _q; void _n; void _l;
-  return { ...base, ...(e.name !== undefined ? { name: e.name } : {}), ...(e.phone !== undefined ? { phone: e.phone } : {}), ...(e.area ? { area: e.area } : {}), ...(e.memo !== undefined ? { memo: e.memo } : {}), ...state };
+  return withPartner({ ...base, ...(e.name !== undefined ? { name: e.name } : {}), ...(e.phone !== undefined ? { phone: e.phone } : {}), ...(e.area ? { area: e.area } : {}), ...(e.memo !== undefined ? { memo: e.memo } : {}), ...state }, firstP);
+}
+
+async function firstPartner(id: string): Promise<{ id: string; name: string } | undefined> {
+  const sub = (await listAll(`${ROOT}${id}/`)).find((b) => b.pathname.endsWith("/lead.json"));
+  return sub ? (await readJson<LeadSubmission>(sub.url))?.partner : undefined;
 }
 
 export async function deleteLead(id: string): Promise<void> {

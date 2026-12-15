@@ -17,6 +17,7 @@ import { Group, NextCard, PageHead, Row, Sheet, wonText, type Tone } from "../ui
 import { Skeleton, Icon, ContactBar, DetailLayout, Page, Slot } from "../../ds";
 import QuoteRulePanel from "../QuoteRulePanel";
 import { ruleSummary, type PartnerQuoteRule } from "@/lib/partnerQuote";
+import { LEAD_STATUS_LABEL, type Lead } from "@/lib/leadShared";
 
 type SheetKey = { k: "month"; month: string } | { k: "job"; job: Job } | { k: "join" } | { k: "accounts" } | { k: "settle" } | { k: "edit" } | { k: "evidence" } | { k: "info" } | { k: "qrule" } | null;
 
@@ -61,6 +62,17 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
       .then((x) => live && setDocs(Array.isArray(x?.items) ? x.items : null)).catch(() => undefined);
     return () => { live = false; };
   }, [id]);
+
+  // 이 업체에서 받은 상담(상담을 볼 수 있는 사람에게만). 진행 중인 것이 위로
+  const [leads, setLeads] = useState<Lead[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/admin/leads", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null))
+      .then((x) => live && setLeads(Array.isArray(x) ? (x as Lead[]).filter((l) => l.partner?.id === id) : null)).catch(() => undefined);
+    return () => { live = false; };
+  }, [id]);
+  const openLead = (l: Lead) => l.status !== "won" && l.status !== "lost";
+  const shownLeads = (leads ?? []).slice().sort((a, z) => Number(openLead(z)) - Number(openLead(a)) || z.createdAt.localeCompare(a.createdAt));
 
   // 할 일에서 눌러 들어오면 그 일의 시트를 바로 연다 (?do=…&m=…)
   useEffect(() => {
@@ -209,6 +221,17 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
         {months.length > 3 && !allMonths && <Row title={<span className="text-[#23392f]">{months.length - 3}달 더 보기</span>} onClick={() => setAllMonths(true)} />}
         {signed && <Row title={<span className="text-[#23392f]">다른 달 정산서 만들기</span>} onClick={() => setSheet({ k: "month", month: addMonth(cur, -1) })} />}
       </Group>
+
+      {p.kind !== "subcon" && leads && (
+        <Group id="leads" title={`이 업체 상담${leads.length ? ` ${leads.length}` : ""}`}
+          footer={leads.length ? `진행 중 ${leads.filter(openLead).length}건 · 계약 ${leads.filter((l) => l.status === "won").length}건` : undefined}>
+          {shownLeads.length ? shownLeads.slice(0, 6).map((l) => (
+            <Row key={l.id} href={`${base}/leads/${l.id}`} tone={l.status === "won" ? "done" : openLead(l) ? "wait" : undefined} title={l.area || "현장"}
+              sub={[LEAD_STATUS_LABEL[l.status], l.name, date(l.createdAt)].filter(Boolean).join(" · ")} right={l.quoteAmount ? wonText(l.quoteAmount) : undefined} />
+          )) : <Row title="아직 이 업체 상담이 없어요" sub="상담을 넣을 때 '업체'를 고르면 여기 모여요." />}
+          {shownLeads.length > 6 && <Row title={<span className="text-[#23392f]">상담 전체 보기</span>} href={`${base}/leads`} />}
+        </Group>
+      )}
 
       {p.kind !== "subcon" && docs && (
         <Group id="docs" title={`이 업체 계약서${docs.length ? ` ${docs.length}` : ""}`}

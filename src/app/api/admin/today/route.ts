@@ -69,12 +69,22 @@ export async function GET(req: NextRequest) {
   const seeLink = a.root || hasAny(a, "staff.edit");
   // 계약서 할 일(서명 요청·서명 기다림·현장 일지·본인인증)은 계약서를 고치는 사람(사장님·실장)에게만
   const seeDocs = a.root || appRoleOf(a) === "manager";
-  const [sales, appr, roster, docList] = await Promise.all([
+  // 업체 고치는 사람에게: 견적서에서 업체를 골랐는데 계약서를 안 이은 것, 같은 달 일정에도 적혀 두 번 셀 수 있는 것
+  const editPtn = canAt(a, "ptn.edit", { company: DEFAULT_COMPANY, branch: null, team: null, owner: null });
+  const [sales, appr, roster, docList, ptnDoc] = await Promise.all([
     seeSales ? orgRpc("oa_sales_list", { p_actor: actorArg(a), p_filter: {} }) : Promise.resolve({ ok: true, items: [] }),
     orgRpc("oa_approval_list", { p_actor: actorArg(a), p_filter: { open: true } }),
     seeLink ? orgRpc("oa_app_roster", { p_actor: actorArg(a) }) : Promise.resolve({ ok: true, roster: [], unlinked: [] }),
     seeDocs ? orgRpc("oa_doc_list", { p_actor: actorArg(a) }) : Promise.resolve({ ok: true, contracts: [] } as Record<string, unknown>),
+    editPtn ? orgRpc("oa_ptn_doc_todo", { p_actor: actorArg(a) }).catch(() => ({ ok: false } as Record<string, unknown>)) : Promise.resolve({ ok: true, items: [] } as Record<string, unknown>),
   ]);
+  const ptnDocTodo: TodayPtn[] = ((ptnDoc.items as Record<string, unknown>[] | undefined) ?? []).map((x) => {
+    const month = String(x.month ?? "");
+    const mText = /^\d{4}-\d{2}$/.test(month) ? `${Number(month.slice(5))}월` : "";
+    return x.kind === "link"
+      ? { id: `doclink-${x.cid}`, tone: "normal" as const, title: `${x.name} 일감 잇기`, detail: `${x.title || x.no || "계약서"} · 견적서에서 이 업체를 골랐어요. 이으면 ${mText ? `${mText} ` : ""}정산에 들어가요`, href: `/admin/docs/c/${x.cid}` }
+      : { id: `docdup-${x.partnerId}-${month}`, tone: "info" as const, title: `${x.name} ${mText} 일감 확인`, detail: `계약서 ${x.contracts}건과 일정 일감 ${x.events}건이 함께 있어요. 같은 일이면 한쪽만 남겨 주세요`, href: `/admin/partners/${x.partnerId}?do=statement&m=${month}` };
+  });
   if (seeDocs && !docList.ok && docList.error !== "NOT_CONFIGURED") errors.push("docs");
   const docs: TodayDoc[] = ((docList.contracts as Record<string, unknown>[] | undefined) ?? []).filter((c) => c.status !== "void").slice(0, 200).map((c) => ({
     id: String(c.id), no: String(c.no ?? ""), title: String(c.title ?? ""), client: String(c.client ?? ""), status: String(c.status ?? ""),
@@ -124,7 +134,7 @@ export async function GET(req: NextRequest) {
       ...(s.schedOnly ? { schedOnly: true } : {}),
     })),
     jobs,
-    ptn,
+    ptn: [...ptnDocTodo, ...ptn],
     ...(seeDocs ? { docs } : {}),
     errors,
     me: {

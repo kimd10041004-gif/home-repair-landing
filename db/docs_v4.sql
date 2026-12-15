@@ -253,9 +253,43 @@ begin
     from (select * from public.ptn_doc_jobs where partner_id = p_partner order by linked_at desc limit 50) j join public.contracts c on c.id = j.contract_id), '[]'::jsonb));
 end $$;
 
+-- '오늘' 화면 업체 할 일(업체 고칠 권한): 놓치기 쉬운 두 가지
+--  1) link: 서명 끝난 계약서인데, 만든 견적서에서 업체를 골랐고 아직 업체와 안 이은 것 → 이으면 그 달 정산에 들어감
+--  2) dup : 업체와 이은 서명 계약서가 있는 달에, 같은 업체 일감이 계약서 앱 일정에도 적혀 있는 것 → 두 번 셀 수 있음
+create or replace function public.oa_ptn_doc_todo(p_key text, p_actor text) returns jsonb
+language plpgsql stable security definer set search_path = public, extensions as $$
+declare a text := coalesce(p_actor, (select id from public.org_people where is_root));
+begin
+  if not public._pa_ok(p_key) then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  if not public._org_can(a, 'ptn.edit', 'dada', null, null, null) then return jsonb_build_object('ok', true, 'items', '[]'::jsonb); end if;
+  return jsonb_build_object('ok', true, 'items', coalesce((select jsonb_agg(x) from (
+    (select jsonb_build_object('kind', 'link', 'cid', c.id, 'no', c.data->>'no',
+        'title', left(coalesce(nullif(c.data->'work'->>'name', ''), nullif(c.data->>'title', ''), c.data->'site'->>'addr', ''), 60),
+        'partnerId', pp.id, 'name', pp.name, 'month', left(coalesce(nullif(c.data->'work'->>'start', ''), c.data->>'date', ''), 7)) as x
+       from public.contracts c
+       join lateral (select q.data from public.quotes q where coalesce(c.data->>'quoteNo', '') <> '' and q.data->>'no' = c.data->>'quoteNo' order by q.updated_at desc limit 1) q on true
+       join public.ptn_partners pp on pp.id = q.data->'quote'->'partner'->>'id'
+      where c.status = 'signed' and public._ptn_doc_kind_ok(pp.kind) and pp.status <> 'stopped' and not pp.is_test
+        and not exists (select 1 from public.ptn_doc_jobs j where j.contract_id = c.id)
+      order by c.updated_at desc limit 10)
+    union all
+    (select jsonb_build_object('kind', 'dup', 'partnerId', p.id, 'name', p.name, 'month', m.month, 'contracts', m.n,
+        'cid', m.cid, 'events', (select count(*) from public.events e where e.data ? 'job' and left(e.data->>'start', 7) = m.month
+          and public._ptn_norm(e.data->'job'->>'co') = any(array(select public._ptn_norm(y) from unnest(array[p.name] || p.aliases) y))))
+       from (select j.partner_id, left(coalesce(nullif(c.data->'work'->>'start', ''), c.data->>'date', ''), 7) as month, count(*) as n, min(c.id) as cid
+               from public.ptn_doc_jobs j join public.contracts c on c.id = j.contract_id where c.status = 'signed' group by 1, 2) m
+       join public.ptn_partners p on p.id = m.partner_id
+      where p.status <> 'stopped' and not p.is_test and m.month <> ''
+        and not exists (select 1 from public.ptn_statements s where s.partner_id = p.id and s.month = m.month and s.status <> 'void')
+        and exists (select 1 from public.events e where e.data ? 'job' and left(e.data->>'start', 7) = m.month
+          and public._ptn_norm(e.data->'job'->>'co') = any(array(select public._ptn_norm(y) from unnest(array[p.name] || p.aliases) y)))
+      order by m.month desc limit 10)
+  ) t), '[]'::jsonb));
+end $$;
+
 revoke execute on function public._doc_cbase(jsonb), public._doc_cgot(jsonb), public._doc_cjob_amount(public.contracts), public._ptn_jobs(public.ptn_partners), public._ptn_doc_kind_ok(text),
   public._ptn_list_do(), public._ptn_stmt_do(text, text, text, jsonb) from public, anon, authenticated;
 revoke execute on function public.oa_doc_ptn_link(text, text, text), public.oa_doc_ptn_link_save(text, text, text, text),
-  public.oa_doc_ptn_link_auto(text, text, text, text), public.oa_ptn_doc_jobs(text, text, text) from public;
+  public.oa_doc_ptn_link_auto(text, text, text, text), public.oa_ptn_doc_jobs(text, text, text), public.oa_ptn_doc_todo(text, text) from public;
 grant execute on function public.oa_doc_ptn_link(text, text, text), public.oa_doc_ptn_link_save(text, text, text, text),
-  public.oa_doc_ptn_link_auto(text, text, text, text), public.oa_ptn_doc_jobs(text, text, text) to anon, authenticated;
+  public.oa_doc_ptn_link_auto(text, text, text, text), public.oa_ptn_doc_jobs(text, text, text), public.oa_ptn_doc_todo(text, text) to anon, authenticated;

@@ -47,7 +47,7 @@ function atText(iso: string): string {
   const h = Number(t.slice(11, 13));
   return `${Number(t.slice(5, 7))}/${Number(t.slice(8, 10))} ${h < 12 ? "오전" : "오후"} ${h % 12 || 12}:${t.slice(14, 16)}`;
 }
-const LOG_TITLE: Record<LeadLogItem["kind"], string> = { ...LEAD_CONTACT_LABEL, status: "진행 상태", visit: "방문", next: "다음 연락", doc: "서류" };
+const LOG_TITLE: Record<LeadLogItem["kind"], string> = { ...LEAD_CONTACT_LABEL, status: "진행 상태", visit: "방문", next: "다음 연락", doc: "서류", partner: "업체" };
 
 export default function LeadDetail({ initial, canEdit = true, canAssign = true, canDelete = true }: { initial: Lead; canEdit?: boolean; canAssign?: boolean; canDelete?: boolean }) {
   const [openedAt] = useState(() => Date.now()); // 견적 보낸 지 며칠(화면 연 때 기준)
@@ -72,7 +72,17 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
   const [busy, setBusy] = useState(false);
   const say = useNotice();
   const [link, setLink] = useState("");
-  const [sheet, setSheet] = useState<null | "status" | "assign" | "contract" | "visit" | "quote" | "edit" | "contact" | "next">(null);
+  const [sheet, setSheet] = useState<null | "status" | "assign" | "contract" | "visit" | "quote" | "edit" | "contact" | "next" | "partner">(null);
+  // 어느 업체 일인지 고를 업체 목록(견적서 쓰는 사람에게만 온다). 영업처가 넣은 상담은 그 영업처 업체로 고정
+  const [ptns, setPtns] = useState<{ id: string; name: string }[]>([]);
+  const canPartner = canEdit && !initial.fromSales;
+  useEffect(() => {
+    if (!canPartner) return;
+    let live = true;
+    fetch("/api/admin/docs/partner-rules", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null))
+      .then((d) => live && setPtns(Array.isArray(d?.items) ? d.items.map((x: { id: string; name: string }) => ({ id: x.id, name: x.name })) : [])).catch(() => undefined);
+    return () => { live = false; };
+  }, [canPartner]);
   // 연락 남기기: 어떻게 연락했는지 + 한 줄 + 다음 연락
   const [ck, setCk] = useState<LeadContactKind>("call");
   const [cText, setCText] = useState("");
@@ -329,7 +339,8 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
         {(lead.visitAt || lead.status === "visit") && <Row title="방문 약속" onClick={canEdit ? () => setSheet("visit") : undefined}
           right={<span className={`text-[15px] font-medium ${lead.visitAt ? "text-[#191f28]" : "text-[#8b95a1]"}`}>{lead.visitAt ? visitText(lead.visitAt) : "날짜 안 정함"}</span>} />}
         {lead.fromSales && <Row title="영업처" sub="이곳에서 받은 일감이에요" right={<span className="text-[15px] font-medium text-[#191f28]">{lead.fromSales.name}</span>} />}
-        {lead.partner && <Row title="업체" sub="견적서·계약서·월 정산까지 이 업체 일로 이어져요" right={<span className="text-[15px] font-medium text-[#191f28]">{lead.partner.name}</span>} />}
+        {lead.partner ? <Row title="업체" sub="견적서·계약서·월 정산까지 이 업체 일로 이어져요" onClick={canPartner && ptns.length > 0 ? () => setSheet("partner") : undefined} right={<span className="text-[15px] font-medium text-[#191f28]">{lead.partner.name}</span>} />
+          : canPartner && ptns.length > 0 && lead.status !== "lost" ? <Row title="업체" sub="업체에서 받은 일이면 골라 두세요. 견적서·월 정산까지 이어져요" onClick={() => setSheet("partner")} right={<Chip>없음</Chip>} /> : null}
         {docs.quote && !canEdit ? <Row title="견적서" sub={`${docs.quote.no}${docs.quote.total ? ` · ${won(docs.quote.total)}` : ""}`} right={<Chip>보냄</Chip>} />
           : docs.quote ? <Row title="견적서" sub={`${docs.quote.no}${docs.quote.total ? ` · ${won(docs.quote.total)}` : ""}`} href={quoteHref} right={<span className="flex items-center gap-2"><SideButton href={quoteHref} /><Chip tone="accent">보기</Chip></span>} />
           : canQuote && lead.status !== "won" && lead.status !== "lost" ? <Row title="견적서" sub="손님 정보를 채워 바로 써요" href={quoteNew} right={<span className="flex items-center gap-2"><SideButton href={quoteNew} label="옆에 쓰기" /><Chip>쓰기</Chip></span>} /> : null}
@@ -428,6 +439,16 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
           {FLOW.map((s) => (
             <Row key={s} title={stageText(s)} onClick={() => { setSheet(null); if (s !== lead.status) void save({ status: s }, `'${LEAD_STATUS_LABEL[s]}'${particle(LEAD_STATUS_LABEL[s], "로")} 바꿨어요.`); }}
               selected={lead.status === s} />
+          ))}
+        </ul>
+      </Sheet>
+
+      <Sheet open={sheet === "partner"} title="어느 업체 일인가요" onClose={() => setSheet(null)}>
+        <p className="-mt-2 text-[14px] text-[#6b7684]">고른 업체의 견적 기준으로 견적서가 써지고, 계약하면 그 달 업체 정산에 들어가요.{docs.quote ? " 이미 쓴 견적서는 그대로예요." : ""}</p>
+        <ul className="divide-y divide-[#f2f4f6] overflow-hidden rounded-2xl bg-white">
+          {[{ id: "", name: "업체 일 아님" }, ...ptns].map((x) => (
+            <Row key={x.id || "none"} title={x.name} onClick={() => { setSheet(null); if (x.id !== (lead.partner?.id ?? "")) void save({ partnerSet: x.id || "none" }, x.id ? `${x.name} 일로 바꿨어요.` : "업체 일 아님으로 바꿨어요."); }}
+              selected={(lead.partner?.id ?? "") === x.id} />
           ))}
         </ul>
       </Sheet>

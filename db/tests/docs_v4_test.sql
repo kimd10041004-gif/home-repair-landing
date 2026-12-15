@@ -117,3 +117,28 @@ do $$ declare r jsonb; begin
   assert not exists(select 1 from public.ptn_doc_jobs where contract_id = 'cV4draft1'), 'cascade';
   raise notice 'PASS 5 잇기 권한·기록';
 end $$;
+
+-- 6. '오늘' 업체 할 일: 견적서에서 업체를 골랐는데 계약서를 안 이은 것, 같은 달 일정에도 적혀 두 번 셀 수 있는 것(정산서 전까지만)
+do $$ declare r jsonb; begin
+  insert into public.contracts(id, status, data, updated_at) values
+    ('cV4sign03', 'signed', '{"no":"DD-261201-DDDD","title":"안 이은 현장","quoteNo":"Q-V4-03","vat":"excl","items":[{"qty":"1","price":"400000"}],"work":{"start":"2026-12-03"}}', now()),
+    ('cV4sign04', 'signed', '{"no":"DD-261202-EEEE","title":"이은 현장","quoteNo":"","vat":"excl","items":[{"qty":"1","price":"600000"}],"work":{"start":"2026-12-04"}}', now()),
+    ('cV4sign05', 'signed', '{"no":"DD-261203-FFFF","title":"외주 견적","quoteNo":"Q-V4-02","vat":"excl","items":[{"qty":"1","price":"100000"}],"work":{"start":"2026-12-05"}}', now());
+  insert into public.quotes(id, data, updated_at) values ('qV4q0003', '{"no":"Q-V4-03","quote":{"partner":{"id":"pV40001","name":"넷째 일감업체"}}}', now());
+  insert into public.events(id, data) values ('eV4ev0002', '{"title":"12월 일정 일감","start":"2026-12-10","end":"2026-12-10","job":{"co":"넷째 일감업체","amount":300000,"vat":"excl","rate":10}}');
+  assert (public.oa_doc_ptn_link_save(pg_temp.k(), null, 'cV4sign04', 'pV40001') ->> 'ok') = 'true', 'link dec';
+  r := public.oa_ptn_doc_todo(pg_temp.k(), pg_temp.id('kim4'));
+  assert exists(select 1 from jsonb_array_elements(r -> 'items') x where x->>'kind' = 'link' and x->>'cid' = 'cV4sign03' and x->>'partnerId' = 'pV40001' and x->>'month' = '2026-12'), 'todo link ' || r::text;
+  assert not exists(select 1 from jsonb_array_elements(r -> 'items') x where x->>'cid' = 'cV4sign05'), 'subcon quote not suggested';
+  assert exists(select 1 from jsonb_array_elements(r -> 'items') x where x->>'kind' = 'dup' and x->>'partnerId' = 'pV40001' and x->>'month' = '2026-12' and x->>'events' = '1' and x->>'contracts' = '1'), 'todo dup ' || r::text;
+  -- 11월은 정산서가 있으면 이미 확인한 달이라 안 띄움
+  assert not exists(select 1 from jsonb_array_elements(r -> 'items') x where x->>'kind' = 'dup' and x->>'month' = '2026-11'
+    and exists(select 1 from public.ptn_statements s where s.partner_id = 'pV40001' and s.month = '2026-11' and s.status <> 'void')), 'nov has stmt';
+  assert jsonb_array_length(public.oa_ptn_doc_todo(pg_temp.k(), pg_temp.id('park4')) -> 'items') = 0, 'inbound sees nothing';
+  assert jsonb_array_length(public.oa_ptn_doc_todo(pg_temp.k(), pg_temp.id('jung4')) -> 'items') = 0, 'outbound sees nothing';
+  assert public.oa_ptn_doc_todo('bad', null) ->> 'error' = 'FORBIDDEN', 'key';
+  -- 이으면 할 일에서 빠짐
+  assert (public.oa_doc_ptn_link_save(pg_temp.k(), null, 'cV4sign03', 'pV40001') ->> 'ok') = 'true', 'link 03';
+  assert not exists(select 1 from jsonb_array_elements(public.oa_ptn_doc_todo(pg_temp.k(), null) -> 'items') x where x->>'kind' = 'link' and x->>'cid' = 'cV4sign03'), 'gone after link';
+  raise notice 'PASS 6 오늘 업체 할 일';
+end $$;

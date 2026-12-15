@@ -232,6 +232,15 @@ export function demoContracts(): DemoContract[] {
         changes: [{ id: "xDemo1", by: "사장님", no: 1, status: "signed", signer: "예시대표", created: msAgo(250), signed: msAgo(248), expires: msAgo(-90), snap: { items: [{ t: "천장 텍스 추가 철거", amt: 300000 }], vm: "excl", supply: 300000, vat: 30000, total: 330000, pw: "bal", pwTxt: "잔금과 함께", note: "천장 철거 추가" } }],
         doneSigns: [{ status: "signed", created: msAgo(180), signed: msAgo(178), signer: "예시대표" }], papers: [{ kind: "service", status: "signed", signer: "예시팀장", created: msAgo(260), signed: msAgo(259) }],
         access: { status: "deleted", created: msAgo(270), filled: msAgo(265), deleted: msAgo(170), reason: "작업 끝" }, progress: { link: null, posts: 1 }, files: [{ kind: "철거 후 내부", name: "후1.jpg", size: 1, created: msAgo(180) }] } },
+    // 업체(예시 일감업체 가)가 맡긴 일: 견적서에서 업체를 골랐지만 계약서를 아직 업체와 안 이음 → '오늘'에 '일감 잇기'
+    { id: "CDemo0005", status: "signed", updated: msAgo(20), data: { no: "D-2612-005", title: "예시 인계동 상가 철거", date: ymd(-2), vat: "excl", discount: 0, quoteNo: "DD-261212-03",
+        client: { kind: "biz", name: "예시점주", bizname: "예시카페", bizno: "000-00-00002", phone: "010-0000-0010", addr: "예시 수원 팔달구 인계동" },
+        site: { addr: "예시 수원 팔달구 인계동 예시상가 1층", type: "상가", py: "20" },
+        work: { name: "상가 내부 철거", start: ymd(4), end: ymd(5) },
+        items: [{ name: "상가 내부 철거", qty: "20", unit: "평", price: 80000, waste: "포함" }],
+        pay: { dep: 30, mid: 0, bal: 70, balDays: 7 }, special: [], ...COND, staff: ["예시팀장"], sup: SUP, signedAt: msAgo(40), signer: "예시점주" },
+      extra: { requests: [{ status: "signed", created: msAgo(48), viewed: msAgo(45), signed: msAgo(40), signer: "예시점주" }], idvLog: [],
+        changes: [], doneSigns: [], papers: [], access: null, progress: { link: null, posts: 0 }, files: [] } },
     { id: "CDemo0004", status: "draft", updated: msAgo(1), data: { no: "D-2612-004", title: "예시 풍덕천동 아파트 철거", date: ymd(0), vat: "excl", discount: 0,
         client: { kind: "person", name: "예시 고객B", phone: "010-0000-0002", birth: "", addr: "" },
         site: { addr: "예시 용인 수지구 풍덕천동", type: "아파트", py: "33" },
@@ -258,5 +267,7 @@ export function demoQuotes(): { id: string; updated: number; data: QuoteData }[]
       vat: "incl", validDays: "7", include: "폐기물 처리", remarks: "" }, 880000, true),
     q("QDemo0003", 120, { no: "DD-261130-02", title: "예시 영통 상가 원상복구", date: ymd(-14), customer: "예시상회", customerType: "biz", custCeo: "예시대표", custRegno: "000-00-00001", site: "예시 수원 영통", siteType: "store",
       items: [{ id: "k1", name: "칸막이·천장 철거", qty: "15", unit: "평", price: "90000" }], vat: "excl", validDays: "14" }, 1350000, true),
+    q("QDemo0004", 50, { no: "DD-261212-03", title: "예시 인계동 상가 철거", date: ymd(-3), customer: "예시카페", customerType: "biz", site: "예시 수원 팔달구 인계동", siteType: "store", partner: { id: "pDemoJob01", name: "예시 일감업체 가" },
+      items: [{ id: "m1", name: "상가 내부 철거", qty: "20", unit: "평", price: "80000" }], vat: "excl", validDays: "14" }, 1600000, true),
   ];
 }

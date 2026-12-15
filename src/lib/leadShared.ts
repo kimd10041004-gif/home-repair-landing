@@ -78,6 +78,8 @@ export type LeadState = {
   nextAt?: string;
   /** 연락·진행 기록(오래된 것부터, 최근 60개). 누가 언제 무엇을 했는지 */
   log?: LeadLogItem[];
+  /** 나중에 고친 '어느 업체 일인지'(처음 신청 파일은 그대로). "none"이면 업체 일이 아님으로 고친 것 */
+  partnerSet?: { id: string; name: string } | "none";
   /** 이 상담으로 쓴 견적서·계약서(관리 화면 '계약·견적'). 번호·금액은 적을 때 값 */
   docs?: LeadDocs;
 };
@@ -111,7 +113,7 @@ export type LeadLogItem = {
   at: string; // ISO
   by: string; // org_people.id 또는 p-root
   byName?: string;
-  kind: LeadContactKind | "status" | "visit" | "next" | "doc";
+  kind: LeadContactKind | "status" | "visit" | "next" | "doc" | "partner";
   text?: string;
 };
 

@@ -3,6 +3,7 @@
 // 미리보기 전용 예시 화면. 진짜 관리자 화면 부품을 그대로 쓰되, 서버 대신 이 파일의 가짜 데이터로 답한다.
 // 아무것도 저장하지 않고, 실제 손님·업체 정보도 없다. 운영 사이트에서는 page.tsx가 404로 막는다.
 
+import type { TodayPtn } from "@/lib/todayShared";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import AdminNav from "../admin/AdminNav";
@@ -112,7 +113,7 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
       leads: leads.map((l) => ({ id: l.id, area: l.area, name: l.name, phone: seePii(ac, l) ? l.phone : "", status: l.status, source: l.source ?? "web", createdAt: l.createdAt, updatedAt: l.updatedAt, wantDate: l.wantDate, total: l.quote?.total ?? 0, type: l.quote?.type ?? "", siteId: l.siteId, ...(l.visitAt && l.status === "visit" ? { visitAt: l.visitAt } : {}), ...(l.nextAt && l.status !== "won" && l.status !== "lost" ? { nextAt: l.nextAt } : {}) })),
       sites: sites.map((s) => ({ ...(s.contractNo ? { contractNo: s.contractNo } : {}), id: s.id, title: s.title, customer: s.customer, status: s.status, startDate: s.startDate, endDate: s.endDate, completedAt: s.completedAt, crewName: s.crewName ?? "", done: (s.checklist ?? []).filter((c) => c.done).length, total: (s.checklist ?? []).length, plan: s.plan ?? [], ...("schedOnly" in s ? { schedOnly: true } : {}) })),
       jobs: [], // 예시 업체 일감은 '시험' 업체 것이라 실제 서버처럼 오늘 화면에는 안 넣는다
-      ptn: can.ptn && ac.root ? ptnTodos(d.ptn, []).map((t) => ({ id: t.id, tone: t.tone, title: t.title, detail: t.detail, href: ptnTodoHref(t) })) : [],
+      ptn: [...(canAt(ac, "ptn.edit", { ...home, branch: null }) ? demoDocTodo(d) : []), ...(can.ptn && ac.root ? ptnTodos(d.ptn, []).map((t) => ({ id: t.id, tone: t.tone, title: t.title, detail: t.detail, href: ptnTodoHref(t) })) : [])],
       errors: [], sales: can.sales ? due : [], approvals: ac.root || canAt(ac, "pay.approve", { ...home, branch: null }) ? 1 : 0, myRequests: demoAs().key === "manager" ? 1 : 0, // 예시 승인 요청은 실장(김예시)이 보낸 것
       me: { root: ac.root, name: ac.name, can, crew: myCrewName(ac), linked: !ac.root && Boolean(ac.appName), leader: !ac.root && can.sites && !can.addSite },
       appLink: ac.root ? demoUnlinked(d) : [],
@@ -157,7 +158,16 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
     // 한 건 보기(견적서·계약서를 상담에서 쓸 때 손님 정보 채우기에 씀) — 실제 서버와 같은 꼴
     if (l && !parts[2] && method === "GET") return seeLead(ac, l) ? json({ ...maskL(ac, l), canEdit: editLead(ac, l), canAssign: ac.root }) : json({ error: "신청을 찾을 수 없습니다." }, 404);
     if (l && !parts[2] && method === "PUT") {
-      const was = { status: l.status, visitAt: l.visitAt ?? "", nextAt: l.nextAt ?? "" };
+      const was = { status: l.status, visitAt: l.visitAt ?? "", nextAt: l.nextAt ?? "", partner: l.partner?.name ?? "" };
+      // 어느 업체 일인지 고치기(실제 서버와 같음: 견적서 쓰는 사람에게 보이는 업체만, "none"이면 업체 일 아님)
+      if (b.partnerSet !== undefined) {
+        if (b.partnerSet === "none" || b.partnerSet === "") l.partner = undefined;
+        else {
+          const pp = hasAny(ac, "quote.edit") ? d.ptn.data.find((x) => x.id === b.partnerSet && (DOC_KINDS.includes(x.kind) || d.qrules[x.id]) && x.status !== "stopped" && !x.test) : undefined;
+          if (!pp) return json({ error: "이 업체는 고를 수 없어요. 업체 목록에서 다시 골라 주세요." }, 400);
+          l.partner = { id: pp.id, name: pp.name };
+        }
+      }
       const ed = (b.edits && typeof b.edits === "object" ? b.edits : {}) as Record<string, unknown>;
     const edPick = Object.fromEntries(["name", "phone", "area", "memo"].filter((k) => typeof ed[k] === "string").map((k) => [k, String(ed[k])]));
     Object.assign(l, typeof b.status === "string" ? { status: b.status } : {}, typeof b.note === "string" ? { note: b.note } : {},
@@ -174,6 +184,7 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
       if (l.status !== was.status) add.push({ at, by, byName, kind: "status", text: `${LEAD_STATUS_LABEL[was.status]} → ${LEAD_STATUS_LABEL[l.status]}` });
       if ((l.visitAt ?? "") !== was.visitAt) add.push({ at, by, byName, kind: "visit", text: l.visitAt ? visitText(l.visitAt) : "약속 지움" });
       if (l.nextAt && l.nextAt !== was.nextAt) add.push({ at, by, byName, kind: "next", text: visitText(l.nextAt) });
+      if ((l.partner?.name ?? "") !== was.partner) add.push({ at, by, byName, kind: "partner", text: l.partner ? `${l.partner.name} 일로 바꿈` : "업체 일 아님으로 바꿈" });
       const doc = cleanDocInput(b.doc);
       if (doc) { l.docs = { ...(l.docs ?? {}), [doc.kind]: { id: doc.id, no: doc.no, ...(doc.total !== undefined ? { total: doc.total } : {}) } }; add.push({ at, by, byName, kind: "doc", text: docLogText(doc) }); }
       if (add.length) l.log = [...(l.log ?? []), ...add].slice(-60);
@@ -316,6 +327,33 @@ const cBase = (c: ContractData) => Math.round((c.items ?? []).reduce((a, it) => 
 const cJob = (c: DemoContract) => cBase(c.data) + c.extra.changes.filter((x) => x.status === "signed" || x.status === "agreed")
   .reduce((a, x) => a + (Number((x.snap as { supply?: number; total?: number } | undefined)?.[c.data.vat === "incl" ? "total" : "supply"]) || 0), 0);
 /** 업체 명부에 서명 끝난 계약서 일감을 더한다(실제 DB _ptn_list_do가 _ptn_jobs로 모으는 것과 같은 모양) */
+// '오늘' 업체 할 일(실제 DB oa_ptn_doc_todo와 같은 규칙): 견적서에서 업체를 골랐는데 계약서를 안 이은 것, 같은 달 일정에도 적혀 두 번 셀 수 있는 것
+function demoDocTodo(d: Db): TodayPtn[] {
+  const mOf = (c: DemoContract) => (c.data.work?.start || c.data.date || "").slice(0, 7);
+  const mText = (m: string) => (/^\d{4}-\d{2}$/.test(m) ? `${Number(m.slice(5))}월` : "");
+  const ok = (id?: string) => d.ptn.data.find((x) => x.id === id && DOC_KINDS.includes(x.kind) && x.status !== "stopped" && !x.test);
+  const out: TodayPtn[] = [];
+  for (const c of d.contracts) {
+    if (c.status !== "signed" || d.doclinks[c.id] || !c.data.quoteNo) continue;
+    const q = d.quotes.filter((x) => x.data.no === c.data.quoteNo).sort((a, z) => z.updated - a.updated)[0];
+    const p = ok(q?.data.quote?.partner?.id);
+    if (p) out.push({ id: `doclink-${c.id}`, tone: "normal", title: `${p.name} 일감 잇기`, detail: `${c.data.work?.name || c.data.title || c.data.no || "계약서"} · 견적서에서 이 업체를 골랐어요. 이으면 ${mText(mOf(c)) ? `${mText(mOf(c))} ` : ""}정산에 들어가요`, href: `/admin/docs/c/${c.id}` });
+  }
+  const seen = new Set<string>();
+  for (const [cid, l] of Object.entries(d.doclinks)) {
+    const c = d.contracts.find((x) => x.id === cid && x.status === "signed");
+    const p = c ? ok(l.partnerId) : undefined;
+    const m = c ? mOf(c) : "";
+    if (!p || !m || seen.has(`${p.id}-${m}`)) continue;
+    const ev = (p.months ?? []).find((x) => x.month === m)?.count ?? 0;
+    if (!ev) continue;
+    seen.add(`${p.id}-${m}`);
+    const n = Object.entries(d.doclinks).filter(([id2, l2]) => l2.partnerId === p.id && d.contracts.some((x) => x.id === id2 && x.status === "signed" && mOf(x) === m)).length;
+    out.push({ id: `docdup-${p.id}-${m}`, tone: "info", title: `${p.name} ${mText(m)} 일감 확인`, detail: `계약서 ${n}건과 일정 일감 ${ev}건이 함께 있어요. 같은 일이면 한쪽만 남겨 주세요`, href: `/admin/partners/${p.id}?do=statement&m=${m}` });
+  }
+  return out;
+}
+
 function withDocJobs(d: Db): PtnList {
   const data = d.ptn.data.map((p) => {
     const add = Object.entries(d.doclinks).filter(([, l]) => l.partnerId === p.id).map(([cid]) => d.contracts.find((x) => x.id === cid)).filter((c): c is DemoContract => Boolean(c && c.status === "signed"));

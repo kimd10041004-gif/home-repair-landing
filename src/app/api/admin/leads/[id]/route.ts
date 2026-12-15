@@ -50,6 +50,18 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
     void _n; void _p;
     input.edits = e;
   }
+  // 어느 업체 일인지: 화면은 업체 id나 "none"만 보내고, 이름은 이 사람이 쓸 수 있는 업체 목록에서 서버가 넣는다
+  if (input.partnerSet !== undefined) {
+    const want = input.partnerSet;
+    if (want === "none" || want === "") input.partnerSet = "none";
+    else {
+      if (typeof want !== "string" || !/^[A-Za-z0-9_-]{4,40}$/.test(want)) return NextResponse.json({ error: "업체를 다시 골라 주세요." }, { status: 400 });
+      const mine = await orgRpc("oa_doc_ptn_rules", { p_actor: actorArg(a) }).catch(() => null);
+      const hit = Array.isArray(mine?.items) ? (mine.items as { id: string; name: string }[]).find((x) => x.id === want) : undefined;
+      if (!hit) return NextResponse.json({ error: "이 업체는 고를 수 없어요. 업체 목록에서 다시 골라 주세요." }, { status: 400 });
+      input.partnerSet = { id: hit.id, name: String(hit.name).slice(0, 60) };
+    }
+  }
   const wantAssignee = typeof input.assignee === "string" ? input.assignee : undefined;
   if (wantAssignee !== undefined && wantAssignee !== (lead.assignee ?? "")) {
     if (!canAssignLead(a, lead)) return NextResponse.json({ error: "담당자를 바꿀 권한이 없어요." }, { status: 403 });

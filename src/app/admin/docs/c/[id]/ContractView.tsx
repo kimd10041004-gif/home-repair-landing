@@ -204,16 +204,17 @@ export default function ContractView({ id }: { id: string }) {
             {phone ? <ContactBar phone={phone} name={shownName ? `${shownName}${client.kind === "biz" ? "" : " 손님"}` : "손님"} /> : null}
             <NextCard tone={next.tone} text={next.text} action={
               <div className="grid gap-2">
+                {overStage && <button type="button" onClick={() => void openAppFor("'받은 돈 기록'을 눌러 주세요")} className={`${btn} w-full`}>계약서 앱에서 받은 돈 기록하기<Icon name="ext" size={16} /></button>}
                 {canEdit && miss.length > 0 && <a href={`${editHref}#sec-${miss[0].sec}`} className={`${btn} w-full`}>{miss[0].label} 채우기</a>}
                 {canEdit && r.status === "draft" && c.kind !== "plumb" && <button type="button" disabled={making} onClick={() => void makeRequest()} className={`${miss.length ? ghostOnWhite : btn} w-full`}>{making ? "링크 만드는 중…" : "서명 요청 링크 만들기"}</button>}
                 {!lim && r.status === "request" && c.reqLink && <button type="button" onClick={() => void shareReq(c.reqLink as string, reqMsg(c))} className={`${btn} w-full`}>카톡으로 서명 링크 보내기</button>}
-                {r.status === "signed" && r.site && <span className="flex gap-2"><a href={withAs(`${base}/sites/${r.site.id}`)} className={`${btn} min-w-0 flex-1`}>현장 일지 열기</a><SideButton href={`/admin/sites/${r.site.id}`} className="h-12" /></span>}
+                {r.status === "signed" && r.site && <span className="flex gap-2"><a href={withAs(`${base}/sites/${r.site.id}`)} className={`${overStage ? ghostOnWhite : btn} min-w-0 flex-1`}>현장 일지 열기</a><SideButton href={`/admin/sites/${r.site.id}`} className="h-12" /></span>}
                 {r.status === "signed" && !r.site && r.canMakeSite && <button type="button" disabled={making} onClick={() => void makeSite()} className={`${btn} w-full`}>{making ? "만드는 중…" : "현장 일지 만들기"}</button>}
                 {canEdit && r.status === "draft" && <a href={editHref} className={`${ghostOnWhite} w-full`}>계약서 고치기</a>}
                 {!lim && <button type="button" onClick={() => void openDoc("body")} className={`${ghostOnWhite} w-full`}><Icon name="doc" size={18} />계약서 본문 보기</button>}
                 {r.status === "signed" && !c.done && r.site?.status === "done" && !lim
                   ? <button type="button" onClick={() => void openAppFor("'완료 확인'에서 손님 서명을 받아 주세요")} className={`${ghostOnWhite} w-full`}>계약서 앱에서 완료 확인 서명받기<Icon name="ext" size={16} /></button>
-                  : ps && ps.out > 0 && (overStage || c.done)
+                  : ps && ps.out > 0 && c.done && !overStage
                     ? <button type="button" onClick={() => void openAppFor("'받은 돈 기록'을 눌러 주세요")} className={`${ghostOnWhite} w-full`}>계약서 앱에서 받은 돈 기록하기<Icon name="ext" size={16} /></button>
                     : <a href={CONTRACT_APP.home} target="_blank" rel="noopener noreferrer" className={`${ghostOnWhite} w-full`}>{r.status === "draft" ? "계약서 앱에서 열기(이 휴대폰으로 바로 서명받기)" : "계약서 앱에서 열기"}<Icon name="ext" size={16} /></a>}
               </div>} />
@@ -246,7 +247,7 @@ export default function ContractView({ id }: { id: string }) {
                 {k.pays.dep ? <Row title="계약금" sub={`${num(c.pay?.dep)}% · 계약할 때`} right={won(k.pays.dep)} rightSub={stageSub("dep")} /> : null}
                 {k.pays.mid ? <Row title="중도금" sub={`${num(c.pay?.mid)}%${c.pay?.midWhen ? ` · ${c.pay.midWhen}` : ""}`} right={won(k.pays.mid)} rightSub={stageSub("mid")} /> : null}
                 {k.pays.bal ? <Row title="잔금" sub={`${num(c.pay?.bal)}% · ${num(c.pay?.balDays) ? `완료 확인 후 ${num(c.pay?.balDays)}일 이내` : "완료 확인 당일"}`} right={won(k.pays.bal)} rightSub={stageSub("bal")} /> : null}
-                {coExt > 0 && <Row title="추가 공사" sub={`손님이 서명했거나 합의한 추가 공사${extDue ? ` · ${dayShort(extDue)} 받기로` : ""}`} right={won(coExt)} rightSub={stageSub("ext")} />}
+                {coExt > 0 && <Row title="추가 공사" sub={`손님 서명·합의${extDue ? ` · ${dayShort(extDue)} 받기로` : ""}`} right={won(coExt)} rightSub={stageSub("ext")} />}
                 {coExt > 0 && <Row title="추가 공사 포함 받을 돈" strong right={won(grand)} />}
                 {(c.payments ?? []).map((p, i) => (
                   <Row key={p.id ?? i} lead={<span aria-hidden className="mt-[8px] h-2 w-2 shrink-0 self-start rounded-full bg-[#1f9d55]" />}

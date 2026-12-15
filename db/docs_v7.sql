@@ -6,6 +6,7 @@
 -- 3) 견적 목록 한 줄에 이 견적으로 계약서를 만들었는지(contractAt, 견적서 도구 목록의 '계약서 만듦').
 -- 4) 공급자 정보(상호·대표자·사업자등록번호·연락처·사업장 주소·카카오톡·직인)를 읽고 고치기(견적서 도구 8번 칸).
 --    계약서와 같은 사장님 설정(owner.settings)에 저장한다. 고치기는 대표만(견적서 도구도 대표 계정만 저장됨).
+-- 5) 견적서 저장이 저장된 시각(updated)을 돌려준다: 관리 화면 자동 저장이 다음 저장 때 덮어쓰기 검사(p_ver)에 쓴다.
 
 create table if not exists public.doc_trash (
   kind text not null check (kind in ('c', 'q')),
@@ -84,7 +85,7 @@ begin
     on conflict (id) do update set data = excluded.data, updated_at = now();
   perform public._org_log(a, 'dada', case when isnew then 'quote.add' else 'quote.edit' end, 'quote', qid,
     jsonb_build_object('no', vno, 'total', d->'total', 'approvalCleared', (jsonb_typeof(oq->'approval') = 'object' and not kept)));
-  return jsonb_build_object('ok', true, 'id', qid, 'no', vno, 'total', d->'total', 'approvalCleared', (jsonb_typeof(oq->'approval') = 'object' and not kept));
+  return jsonb_build_object('ok', true, 'id', qid, 'no', vno, 'updated', public._ms(now()), 'total', d->'total', 'approvalCleared', (jsonb_typeof(oq->'approval') = 'object' and not kept));
 end $$;
 
 -- 견적서 지우기: 통째로 doc_trash에 남기고 지운다

@@ -50,3 +50,19 @@ begin
   assert (select settings->>'stamp' from public.owner where id = 1) = '', 'stamp cleared';
   raise notice 'PASS 공급자 정보 읽고 고치기';
 end $$;
+-- 자동 저장: 저장이 돌려준 updated로 다음 저장을 하면 막히지 않고, 그사이 다른 곳이 고치면 CHANGED
+do $$
+declare k text := repeat('k', 40); j jsonb; qid text; v bigint;
+begin
+  j := public.oa_doc_quote_save(k, null, null, '{"customer":"자동","site":"주소","items":[{"name":"철거","qty":"1","price":"100000"}]}'::jsonb);
+  qid := j->>'id'; v := (j->>'updated')::bigint;
+  assert v = (select public._ms(updated_at) from public.quotes where id = qid), 'updated matches row';
+  j := public.oa_doc_quote_save(k, null, qid, '{"customer":"자동2"}'::jsonb, v);
+  assert j->>'ok' = 'true', 'autosave chain ' || j::text;
+  v := (j->>'updated')::bigint;
+  update public.quotes set updated_at = updated_at + interval '1 second' where id = qid;  -- 그사이 견적서 도구가 저장
+  j := public.oa_doc_quote_save(k, null, qid, '{"customer":"자동3"}'::jsonb, v);
+  assert j->>'error' = 'CHANGED', 'changed ' || j::text;
+  assert (select data->>'customer' from public.quotes where id = qid) = '자동2', 'not overwritten';
+  raise notice 'PASS 자동 저장 이어 저장·덮어쓰기 막기';
+end $$;

@@ -70,7 +70,16 @@ export default function QuoteEditor({ id }: { id?: string }) {
   const [orig, setOrig] = useState<string>(first ? JSON.stringify(first) : "");
   const [approved, setApproved] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [ver, setVer] = useState<number | undefined>(undefined); // 열 때의 updated: 그사이 다른 곳에서 고쳤으면 저장을 막는다
+  // 열 때(또는 마지막으로 저장했을 때)의 updated: 그사이 다른 곳에서 고쳤으면 저장을 막는다(docs_v6). 자동 저장이 이어 쓰므로 ref로 둔다
+  const verRef = useRef<number | undefined>(undefined);
+  // 지금 이 화면이 저장하는 견적서 id(새 견적서는 처음 자동 저장 때 생긴다)
+  const idRef = useRef<string | undefined>(id);
+  const [curId, setCurId] = useState<string | undefined>(id);
+  // 자동 저장 상태(견적서 도구 위쪽 '서버에 저장됨 12:34'와 같음)
+  const [sync, setSync] = useState<{ k: "idle" | "wait" | "ok" | "err" | "stop"; at?: number }>({ k: "idle" });
+  const [retry, setRetry] = useState(0);
+  const inflight = useRef(false);
+  const changedAsked = useRef(false);
   const [approval, setApproval] = useState<QuoteBody["approval"]>(undefined); // 대표 서명(바뀌지 않았으면 그림에 넣음)
   // 공급자 정보(견적서 도구 8번 칸): 계약서와 같은 사장님 설정. 고치기는 대표만
   const [sup, setSup] = useState<{ raw: Record<string, string>; canEdit: boolean } | null>(null);
@@ -124,7 +133,7 @@ export default function QuoteEditor({ id }: { id?: string }) {
       .then(({ ok, body }) => {
         if (!ok || !body) { setErr(body?.error ?? "견적서를 불러오지 못했어요."); return; }
         const d = (body as QuoteDetail).data;
-        setVer(typeof (body as QuoteDetail).updated === "number" ? (body as QuoteDetail).updated : undefined);
+        verRef.current = typeof (body as QuoteDetail).updated === "number" ? (body as QuoteDetail).updated : undefined;
         const qq: QuoteBody = { ...(d.quote ?? {}) };
         delete qq.approval;
         if (!qq.items?.length) qq.items = [newItem()];
@@ -223,6 +232,58 @@ export default function QuoteEditor({ id }: { id?: string }) {
     }, 400);
     return () => { off = true; clearTimeout(t); };
   }, [q, bizForPic, approval, dirty]);
+
+  // 서버에 저장(자동 저장·저장 버튼 같이 씀). 그사이 다른 곳에서 고쳤으면 DB가 CHANGED로 막는다
+  type SaveRes = { id: string; no?: string; total?: number; updated?: number; approvalCleared?: boolean; linked?: boolean };
+  const persist = async (snap: QuoteBody): Promise<{ ok: true; j: SaveRes } | { ok: false; code?: string; error?: string }> => {
+    const body: QuoteBody = { ...snap, items: (snap.items ?? []).filter((it) => it.name?.trim() || num(it.price)), title: snap.title?.trim() ?? "", titleAuto: !snap.title?.trim() };
+    let r: Response;
+    try {
+      r = await fetch(`/api/admin/docs/q/${idRef.current ?? "new"}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ quote: body, ver: verRef.current }) });
+    } catch { return { ok: false, code: "NET" }; }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.id) return { ok: false, code: j.code, error: j.error };
+    if (typeof j.updated === "number") verRef.current = j.updated;
+    const isNew = !idRef.current;
+    let linked = false;
+    if (isNew) {
+      idRef.current = j.id; setCurId(j.id);
+      // 주소를 이 견적서 고치기 화면으로(새로 고쳐도 같은 견적서가 열리게)
+      try { window.history.replaceState(window.history.state, "", withAs(`${base}/docs/q/${j.id}/edit${lead ? `?lead=${lead}` : ""}`)); } catch { /* 없음 */ }
+      // 상담에서 쓴 견적서는 그 상담에 이어 둔다(상담 화면 '진행'에 견적서·금액이 보임)
+      if (lead) linked = await linkLeadDoc(lead, { kind: "quote", id: j.id, no: j.no ?? "", total: typeof j.total === "number" ? j.total : undefined });
+    }
+    // 서버가 정한 번호를 화면에도(그 밖의 내용은 그사이 더 고쳤으면 그대로 두고 다음 자동 저장이 보냄)
+    setOrig(JSON.stringify({ ...snap, no: snap.no || j.no }));
+    if (!snap.no && j.no) setQ((x) => (x && !x.no ? { ...x, no: j.no } : x));
+    try { localStorage.removeItem(draftKey); } catch { /* 없음 */ }
+    if (j.approvalCleared) { setApproved(false); setApproval(undefined); toast("내용이 바뀌어 대표 승인이 풀렸어요. 다시 승인하면 서명이 들어가요.", "neutral"); }
+    return { ok: true, j: { ...j, linked } };
+  };
+  // 자동 저장(견적서 도구처럼 고치고 1.5초 쉬면 저장). 예시 견적·빈 견적서·남은 내용을 아직 고르지 않았으면 저장하지 않는다
+  useEffect(() => {
+    if (!q || !dirty || q.sample || !meaningful(q) || draft || sync.k === "stop" || (meta && !meta.canEditQuote)) return;
+    const timer = setTimeout(async () => {
+      if (inflight.current) return;
+      inflight.current = true; setSync({ k: "wait" });
+      const r = await persist(q);
+      inflight.current = false;
+      if (r.ok) { setSync({ k: "ok", at: Date.now() }); if (r.j.linked) toast("상담에도 이 견적서를 이어 뒀어요.", "neutral"); return; }
+      if (r.code === "CHANGED") {
+        setSync({ k: "stop" });
+        if (!changedAsked.current) {
+          changedAsked.current = true;
+          if (await ask({ title: "다른 곳에서 먼저 고쳤어요", text: "이 화면을 연 뒤 계약서 앱이나 다른 사람이 이 견적서를 고쳤어요. 덮어쓰지 않으려고 자동 저장을 멈췄어요. 새로 불러오면 바뀐 내용이 보여요. 여기서 쓴 내용은 이 기기에 남아 있어 이어 쓸 수 있어요.", ok: "새로 불러오기" })) window.location.reload();
+        }
+        return;
+      }
+      setSync({ k: "err" });
+      setTimeout(() => setRetry((n) => n + 1), 5000); // 인터넷이 끊겼으면 5초 뒤 다시
+    }, 1500);
+    return () => clearTimeout(timer);
+    // persist는 매번 새로 만들어지지만 ref·최신 상태만 쓴다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, orig, dirty, draft, sync.k, retry, meta]);
 
   const t = useMemo(() => quoteSum(q ?? {}), [q]);
   const back = id ? { href: withAs(`/admin/docs/q/${id}${lead ? `?lead=${lead}` : ""}`), label: "견적서" } : lead ? { href: withAs(`/admin/leads/${lead}`), label: "상담" } : { href: withAs("/admin/docs?tab=q"), label: "계약·견적" };
@@ -365,10 +426,10 @@ export default function QuoteEditor({ id }: { id?: string }) {
   // 고객 글 붙여넣기 → 칸·항목 채우기(견적서 도구 afApply). 지금 견적서가 비었으면 여기에, 아니면 새 견적서로
   async function runAutofill(text: string, first10: boolean, force = false) {
     if (!text.trim()) { toast("고객 문의 내용을 붙여 넣어 주세요.", "danger"); return; }
-    const reuse = !id && (force || !meaningful(q) || !dirty);
+    const reuse = !curId && (force || !meaningful(q) || !dirty);
     if (!reuse) {
-      if (!(await ask({ title: "새 견적서로 채울까요?", text: id ? "지금 견적서는 그대로 두고, 붙여 넣은 글로 새 견적서를 만들어요." : "지금 적은 내용은 지우고 붙여 넣은 글로 채워요.", ok: "채우기" }))) return;
-      if (id) {
+      if (!(await ask({ title: "새 견적서로 채울까요?", text: curId ? "지금 견적서는 그대로 두고, 붙여 넣은 글로 새 견적서를 만들어요." : "지금 적은 내용은 지우고 붙여 넣은 글로 채워요.", ok: "채우기" }))) return;
+      if (curId) {
         if (dirty && !(await ask({ title: "저장하지 않은 내용이 있어요", text: "새 견적서로 넘어가면 이 화면에서 고친 내용은 저장되지 않아요.", ok: "넘어가기", danger: true }))) return;
         try { sessionStorage.setItem(AF_KEY, JSON.stringify({ text, first10 })); } catch { /* 없음 */ }
         router.push(withAs(`${base}/docs/q/new${lead ? `?lead=${lead}` : ""}`));
@@ -448,28 +509,28 @@ export default function QuoteEditor({ id }: { id?: string }) {
     if (problems.length) { toast(`${problems.join(", ")}을 적어 주세요.`, "danger"); return; }
     if (stages.length && pctSum !== 100 && !(await ask({ title: "대금 비율 합이 100%가 아니에요", text: `지금 ${pctSum}%예요. 그래도 저장할까요?`, ok: "그래도 저장" }))) return;
     if (approved && !(await ask({ title: "대표 승인이 풀릴 수 있어요", text: "내용이 바뀌면 대표 승인이 풀려요. 저장한 뒤 다시 승인해 주세요.", ok: "저장" }))) return;
-    const body: QuoteBody = {
-      ...q,
-      items: items.filter((it) => it.name?.trim() || num(it.price)),
-      title: q.title?.trim() ?? "",
-      titleAuto: !q.title?.trim(),
-    };
     setSaving(true);
     try {
-      const r = await fetch(`/api/admin/docs/q/${id ?? "new"}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ quote: body, ver }) });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) {
-        if (j.code === "CHANGED") {
-          if (await ask({ title: "다른 곳에서 먼저 고쳤어요", text: "이 화면을 연 뒤 계약서 앱이나 다른 사람이 이 견적서를 고쳤어요. 덮어쓰지 않으려고 저장하지 않았어요. 새로 불러오면 바뀐 내용이 보이고, 여기서 쓴 내용은 사라져요.", ok: "새로 불러오기" })) window.location.reload();
-          return;
+      // 자동 저장이 보내는 중이면 끝날 때까지 기다린다
+      for (let n = 0; inflight.current && n < 100; n++) await new Promise((r) => setTimeout(r, 100));
+      const wasNew = !idRef.current;
+      let j: SaveRes;
+      if (dirty || !idRef.current) {
+        inflight.current = true;
+        const r = await persist(q);
+        inflight.current = false;
+        if (!r.ok) {
+          if (r.code === "CHANGED") {
+            setSync({ k: "stop" });
+            if (await ask({ title: "다른 곳에서 먼저 고쳤어요", text: "이 화면을 연 뒤 계약서 앱이나 다른 사람이 이 견적서를 고쳤어요. 덮어쓰지 않으려고 저장하지 않았어요. 새로 불러오면 바뀐 내용이 보여요. 여기서 쓴 내용은 이 기기에 남아 있어 이어 쓸 수 있어요.", ok: "새로 불러오기" })) window.location.reload();
+            return;
+          }
+          toast(r.error ?? (r.code === "NET" ? "인터넷 연결을 확인해 주세요. 저장하지 못했어요." : "저장하지 못했어요."), "danger"); return;
         }
-        toast(j.error ?? "저장하지 못했어요.", "danger"); return;
-      }
-      setOrig(JSON.stringify(q));
-      try { localStorage.removeItem(draftKey); } catch { /* 없음 */ }
-      // 상담에서 쓴 견적서는 그 상담에 이어 둔다(상담 화면 '진행'에 견적서·금액이 보임)
-      const linked = lead ? await linkLeadDoc(lead, { kind: "quote", id: j.id, no: j.no ?? "", total: typeof j.total === "number" ? j.total : undefined }) : false;
-      toast(j.approvalCleared ? "저장했어요. 내용이 바뀌어 대표 승인이 풀렸어요." : id ? "저장했어요." : `견적서 ${j.no ?? ""}를 만들었어요.${linked ? " 상담에도 이어 뒀어요." : ""}`);
+        j = r.j;
+        setSync({ k: "ok", at: Date.now() });
+        toast(j.approvalCleared ? "저장했어요. 내용이 바뀌어 대표 승인이 풀렸어요." : !wasNew ? "저장했어요." : `견적서 ${j.no ?? ""}를 만들었어요.${j.linked ? " 상담에도 이어 뒀어요." : ""}`);
+      } else j = { id: idRef.current, no: q.no };
       if (next === "contract") { router.push(withAs(`${base}/docs/c/new?quote=${j.id}${lead ? `&lead=${lead}` : ""}`)); return; }
       if (next === "approve") {
         const x = await fetch(`/api/admin/docs/q/${j.id}/approve`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on: true }) });
@@ -744,7 +805,7 @@ export default function QuoteEditor({ id }: { id?: string }) {
           <section className="grid gap-2 rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(17,24,39,0.05)]">
             <div className="flex items-center justify-between">
               <h2 className="text-[15px] font-bold text-[#191f28]">견적서 그림</h2>
-              {dirty && <span className="text-[12px] text-[#a35c00]">저장 전 내용</span>}
+              {dirty && sync.k !== "wait" && <span className="text-[12px] text-[#a35c00]">저장 전 내용</span>}
             </div>
             {picErr ? <p className="text-[13px] text-[#d22030]">그림을 그리지 못했어요. 내용을 조금 고치면 다시 그려요.</p>
               : !pic ? <p className="text-[13px] text-[#8b95a1]">견적서를 그리는 중…</p>
@@ -755,15 +816,19 @@ export default function QuoteEditor({ id }: { id?: string }) {
               <button type="button" className={ghostOnWhite} disabled={!pic} onClick={savePic}>이미지 저장</button>
               <button type="button" className={ghostOnWhite} disabled={!pic} onClick={() => void copyPic()}>이미지 복사 (PC 카톡용)</button>
             </div>
-            {dirty && <p className="text-[12px] text-[#8b95a1]">아직 저장하지 않은 내용으로 그렸어요. 보낸 뒤에도 저장해 두세요.</p>}
-            {meta?.canEditContract && <button type="button" className={ghostOnWhite} disabled={saving || q.sample} onClick={() => void save("contract")}>{dirty || !id ? "저장하고 " : ""}이 견적으로 계약서 만들기</button>}
-            {meta?.canApprove && !approved && <button type="button" className={ghostOnWhite} disabled={saving || q.sample || !meta.hasSig} onClick={() => void save("approve")}>{dirty || !id ? "저장하고 " : ""}대표 승인 · 서명 넣기</button>}
+
+            {meta?.canEditContract && <button type="button" className={ghostOnWhite} disabled={saving || q.sample} onClick={() => void save("contract")}>{dirty || !curId ? "저장하고 " : ""}이 견적으로 계약서 만들기</button>}
+            {meta?.canApprove && !approved && <button type="button" className={ghostOnWhite} disabled={saving || q.sample || !meta.hasSig} onClick={() => void save("approve")}>{dirty || !curId ? "저장하고 " : ""}대표 승인 · 서명 넣기</button>}
             {meta?.canApprove && !meta.hasSig && !approved && <p className="text-[12px] text-[#a35c00]">사장님 서명이 아직 없어 승인할 수 없어요. 계약서 앱 설정에서 서명을 한 번 그려 두세요.</p>}
           </section>
         </Slot>
       </>} />
 
-      <SaveBar left={won(t.total)} sub={id && dirty ? "저장하지 않은 변경이 있어요" : `${t.label} · 항목 ${t.rows.length}개`} onSave={() => void save()} saving={saving} disabled={!dirty && Boolean(id)} label={id ? "저장" : "견적서 만들기"} />
+      <SaveBar left={won(t.total)}
+        sub={sync.k === "wait" ? "저장 중…" : sync.k === "err" ? "저장 실패 · 인터넷 연결을 확인해 주세요" : sync.k === "stop" ? "다른 곳에서 고쳐 자동 저장을 멈췄어요"
+          : dirty ? (q.sample ? "예시 견적은 저장하지 않아요" : draft ? "남은 내용을 이어 쓸지 골라 주세요" : meaningful(q) ? "곧 자동 저장돼요" : "손님·현장·항목을 적으면 자동 저장돼요")
+          : sync.k === "ok" && sync.at ? `자동 저장됨 ${new Date(sync.at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })} · ${t.label}` : `${t.label} · 항목 ${t.rows.length}개`}
+        onSave={() => void save()} saving={saving} label={curId ? "다 썼어요" : "견적서 만들기"} />
 
       <Sheet open={catOpen === "tpl"} title={`${SITE_TYPE[type] ?? "현장"} 철거 종류로 채우기`} onClose={() => setCatOpen(null)}>
         <div className="grid gap-2">

@@ -444,7 +444,7 @@ function docs(parts: string[], method: string, b: Record<string, unknown>): Resp
     const qc = quoteSum(nq), total = qc.total;
     const data: QuoteData = { ...(old?.data ?? { by: ac.id }), id, no, title: nq.title ?? "", customer: nq.customer ?? "", site: nq.site ?? "", siteType: nq.siteType ?? "", date: nq.date, total, vatLabel: qc.label, updatedAt: Date.now(), device: "admin", quote: nq };
     if (old) { old.data = data; old.updated = Date.now(); } else d.quotes.unshift({ id, updated: Date.now(), data });
-    return json({ ok: true, id, no, total, approvalCleared: Boolean(oa) && !kept });
+    return json({ ok: true, id, no, total, updated: (old ?? d.quotes[0]).updated, approvalCleared: Boolean(oa) && !kept });
   }
   if (parts[1] === "q" && parts[2] && parts[3] === "approve" && method === "POST") {
     if (!ac.root) return json({ error: "대표 승인은 사장님만 할 수 있어요." }, 403);

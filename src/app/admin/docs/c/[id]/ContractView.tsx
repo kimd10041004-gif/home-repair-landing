@@ -186,6 +186,7 @@ export default function ContractView({ id }: { id: string }) {
             {!lim && (
               <Group title="계약 금액" footer={k.stamp ? `계약금액이 1,000만원을 넘어 인지세 ${won(k.stamp)}(각자 절반)가 붙어요.` : undefined}>
                 <Row title="합계(계약금액)" strong right={won(k.total)} rightSub={VAT_LABEL[c.vat ?? "excl"]} />
+                {c.quoteNo ? <Row title="견적서에서 만듦" sub={c.quoteNo} href={(c as { quoteId?: string }).quoteId ? withAs(`/admin/docs/q/${(c as { quoteId?: string }).quoteId}${lead ? `?lead=${lead}` : ""}`) : undefined} right={(c as { quoteId?: string }).quoteId ? <Chip tone="accent">보기</Chip> : undefined} /> : null}
                 {c.discount ? <Row title="할인" right={`-${won(num(c.discount))}`} /> : null}
                 <Row title="공급가액" right={won(k.supply)} />
                 <Row title="부가세" right={c.vat === "none" ? "미적용" : won(k.vat)} />

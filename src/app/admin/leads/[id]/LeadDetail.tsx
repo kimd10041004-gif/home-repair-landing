@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LEAD_CONTACT_LABEL, LEAD_SOURCE_LABEL, LEAD_STAGE_LABEL, LEAD_STATUS_LABEL, leadSubStatus, leadSource, nextDue, noAnswerStreak, seoulNowMinute, visitText, type Lead, type LeadContactKind, type LeadLogItem, type LeadStatus } from "@/lib/leadShared";
 import { manwon } from "@/lib/pricing";
-import { contractStage, msText, won, type ContractSum, type DocList, type DocMeta } from "@/lib/docsShared";
+import { contractStage, msText, won, type ContractDetail, type ContractSum, type DocList, type DocMeta } from "@/lib/docsShared";
 import { ago, STATUS_CHIP } from "../LeadsInbox";
 import { Chip, ContactBar, DetailLayout, Group, Slot, Icon, MoreMenu, NextCard, Notice, Page, PageHead, Row, Sheet, btn, btnBlock, ghost, ghostOnWhite, input, label, ask, useNotice, NoticeLine, shortDate } from "../../ds";
 
@@ -33,6 +33,18 @@ function seoulDayAfter(k: number): string {
 }
 
 /** 다음 연락 빠른 고르기(오늘 저녁은 저녁 6시 전에만) */
+/** '보낸 견적'(직접 적은 금액)이 이어 둔 견적서와 다를 때 한 줄. 부가세를 더한 금액이면 그렇다고만 */
+function quoteGap(sent?: number, doc?: number): string | undefined {
+  if (!sent || !doc || sent === doc) return undefined;
+  if (Math.abs(sent - doc * 1.1) <= 20000) return "견적서 금액에 부가세를 더한 금액이에요";
+  return `견적서 금액(${won(doc)})과 달라요. 손님께 보낸 금액이 맞는지 확인해 주세요`;
+}
+
+/** 이어 둔 계약서 상태 칩 */
+const C_CHIP: Record<"draft" | "sent" | "signed" | "done" | "void", [string, "neutral" | "warn" | "success" | "danger" | "accent"]> = {
+  draft: ["작성 중", "neutral"], sent: ["서명 기다림", "warn"], signed: ["서명 끝", "success"], done: ["공사 완료", "success"], void: ["취소됨", "danger"],
+};
+
 function nextPresets(): { label: string; at: string }[] {
   const now = seoulNowMinute();
   const out: { label: string; at: string }[] = [];
@@ -100,6 +112,21 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
   useEffect(() => {
     fetch("/api/admin/docs/meta", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((m) => setDm(m?.ok ? m : null)).catch(() => undefined);
   }, []);
+  // 이어 둔 계약서가 지금 어디까지 왔는지(작성 중 → 서명 기다림 → 서명 끝). 계약서를 볼 수 없는 사람은 모름(null)
+  const linkedC = lead.docs?.contract?.id;
+  const [cState, setCState] = useState<null | "draft" | "sent" | "signed" | "done" | "void">(null);
+  useEffect(() => {
+    if (!linkedC) return;
+    let alive = true;
+    fetch(`/api/admin/docs/c/${linkedC}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null))
+      .then((d: ContractDetail | null) => {
+        if (!alive || !d?.ok) return;
+        const reqOpen = (d.requests ?? []).some((x) => x.status !== "void" && !x.signed);
+        setCState(d.status === "void" ? "void" : d.status === "signed" ? (d.data?.done ? "done" : "signed") : reqOpen ? "sent" : "draft");
+      })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, [linkedC]);
   useEffect(() => {
     if (sheet !== "contract" || signed) return;
     fetch("/api/admin/docs", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null))
@@ -230,6 +257,7 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
     : lead.status === "new" ? { label: digits || lead.piiHidden ? "연락했어요" : `${LEAD_SOURCE_LABEL[leadSource(lead)]} 채팅으로 연락했어요`, run: () => openContact() }
     : lead.status === "contacted" ? { label: "방문 날짜 잡기", run: () => setSheet("visit") }
     : lead.status === "visit" ? (!docs.quote && canQuote ? { label: "견적서 쓰기", run: () => go(quoteNew) } : { label: "견적 보냈어요", run: openQuoteSheet })
+    : lead.status !== "won" && lead.status !== "lost" && contractHref && (cState === "draft" || cState === "sent") ? { label: "계약서 열기", run: () => go(contractHref) }
     : lead.status === "quoted" ? { label: "계약 연결하기", run: () => setSheet("contract") }
     : lead.status === "won" ? (lead.siteId ? { label: "현장 일지 열기", run: () => go(`/admin/sites/${lead.siteId}`) } : { label: "현장 일지 만들기", run: () => void convert() })
     : { label: "다시 진행하기", run: () => void save({ status: "contacted" }, "'연락함'으로 바꿨어요.") };
@@ -267,10 +295,13 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
       {(() => {
         // 견적 보낸 지 3일이 지났으면: 다시 연락이 먼저(전화가 큰 버튼), 계약 연결은 옆에
         const quotedDays = lead.status === "quoted" ? Math.floor((openedAt - Date.parse(lead.updatedAt)) / 86400000) : 0;
-        const nudge = lead.status === "quoted" && quotedDays >= 3;
+        const nudge = lead.status === "quoted" && quotedDays >= 3 && !(cState && cState !== "void");
         const text = dueNext ? `${visitText(lead.nextAt)}에 다시 연락하기로 했어요.${missed ? ` 지금까지 ${missed}번 안 받았어요.` : ""} 연락하고 결과를 남겨 주세요.`
           : lead.nextAt && (lead.status === "new" || lead.status === "contacted") ? `${missed ? `${missed}번 안 받았어요. ` : ""}${visitText(lead.nextAt)}에 다시 연락해요. 그때 '오늘' 화면에 떠요.`
           : lead.status === "new" && !digits && !lead.piiHidden ? `${LEAD_SOURCE_LABEL[src]} 채팅으로 먼저 연락하고 '연락했어요'를 눌러 주세요.`
+          : lead.status !== "won" && lead.status !== "lost" && docs.contract && cState === "draft" ? `계약서 ${docs.contract.no}를 쓰고 있어요. 내용을 확인하고 서명 요청을 보내면 손님이 카톡으로 서명해요.`
+          : lead.status !== "won" && lead.status !== "lost" && docs.contract && cState === "sent" ? `계약서 ${docs.contract.no} 서명 링크를 보냈어요. 손님 서명을 기다리는 중이에요.`
+          : lead.status !== "won" && lead.status !== "lost" && docs.contract && (cState === "signed" || cState === "done") ? `계약서 ${docs.contract.no} 서명이 끝났어요. '계약 연결하기'로 계약 단계로 바꾸고 현장 일지를 만들어요.`
           : nudge ? `견적 보낸 지 ${quotedDays}일 지났어요. ${digits && !lead.piiHidden ? "위 전화로" : "채팅으로"} 한 번 더 연락하고, 계약하면 연결해 주세요.`
           : lead.status === "visit" && docs.quote ? `견적서 ${docs.quote.no}${docs.quote.total ? `(${won(docs.quote.total)})` : ""}를 썼어요. 손님께 보냈으면 '견적 보냈어요'를 눌러 주세요.`
           : lead.status === "visit" && lead.visitAt ? `${visitText(lead.visitAt)} 방문이에요. 다녀온 뒤 견적서를 써서 보내고 '견적 보냈어요'를 눌러 주세요.` : NEXT[lead.status];
@@ -286,7 +317,9 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
           : null;
         // 보기만 하는 사람(내가 넣었지만 남이 맡은 상담)에게는 할 일 대신 진행 상황만
         if (!canEdit) return <NextCard tone="none" title="진행 상황" text={`맡은 직원이 진행하고 있어요. 지금 '${stageText(lead.status)}' 단계예요.`} />;
-        return <NextCard tone={dueNext || (lead.status === "new" && !waiting) || nudge ? "urgent" : waiting ? "wait" : "none"} title={dueNext ? "다시 연락할 시간" : undefined} text={text} action={second ? <div className="grid gap-2">{action}{second}</div> : action} />;
+        const cWait = lead.status !== "won" && cState === "sent";
+        const cReady = lead.status !== "won" && lead.status !== "lost" && (cState === "signed" || cState === "done");
+        return <NextCard tone={dueNext || (lead.status === "new" && !waiting) || nudge || cReady ? "urgent" : waiting || cWait ? "wait" : "none"} title={dueNext ? "다시 연락할 시간" : undefined} text={text} action={second ? <div className="grid gap-2">{action}{second}</div> : action} />;
       })()}
 
           </Slot>
@@ -346,8 +379,8 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
           : docs.quote ? <Row title="견적서" sub={`${docs.quote.no}${docs.quote.total ? ` · ${won(docs.quote.total)}` : ""}`} href={quoteHref} right={<span className="flex items-center gap-2"><SideButton href={quoteHref} /><Chip tone="accent">보기</Chip></span>} />
           : canQuote && lead.status !== "won" && lead.status !== "lost" ? <Row title="견적서" sub="손님 정보를 채워 바로 써요" href={quoteNew} right={<span className="flex items-center gap-2"><SideButton href={quoteNew} label="옆에 쓰기" /><Chip>쓰기</Chip></span>} /> : null}
         {docs.contract && !canEdit ? <Row title="계약서" sub={docs.contract.no} right={<Chip tone="success">계약</Chip>} />
-          : docs.contract ? <Row title="계약서" sub={docs.contract.no} href={contractHref} right={<Chip tone="accent">보기</Chip>} /> : null}
-        {lead.quoteAmount ? <Row title="보낸 견적" onClick={canEdit ? openQuoteSheet : undefined} right={<span className="text-[15px] font-medium text-[#191f28]">{lead.quoteAmount.toLocaleString("ko-KR")}원</span>} /> : null}
+          : docs.contract ? <Row title="계약서" sub={docs.contract.no} href={contractHref} right={cState ? <Chip tone={C_CHIP[cState][1]}>{C_CHIP[cState][0]}</Chip> : <Chip tone="accent">보기</Chip>} /> : null}
+        {lead.quoteAmount ? <Row title="보낸 견적" sub={quoteGap(lead.quoteAmount, docs.quote?.total)} onClick={canEdit ? openQuoteSheet : undefined} right={<span className="text-[15px] font-medium text-[#191f28]">{lead.quoteAmount.toLocaleString("ko-KR")}원</span>} /> : null}
         <Row title="담당" onClick={canAssign && people && people.length > 0 ? () => setSheet("assign") : undefined}
           right={<span className={`text-[15px] font-medium ${lead.assignee ? "text-[#191f28]" : "text-[#8b95a1]"}`}>{lead.assignee ? who(lead.assignee) : "담당 없음"}</span>} />
         {lead.siteId
@@ -481,7 +514,7 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
               ))}
             </ul>
           ) : (
-            <Notice>{!seeC ? "계약서는 실장·사장님이 써서 서명을 받아요. 손님이 계약하겠다고 하면 실장·사장님께 알려 주세요. 서명이 끝나면 그분이 이 상담과 계약서를 이어요." : `아직 서명 끝난 계약서가 없어요.${dm?.canEditContract ? " 계약서를 써서 계약서 앱에서 서명 요청을 보내 주세요." : ""}`}</Notice>
+            <Notice>{!seeC ? "계약서는 실장·사장님이 써서 서명을 받아요. 손님이 계약하겠다고 하면 실장·사장님께 알려 주세요. 서명이 끝나면 그분이 이 상담과 계약서를 이어요." : `아직 서명 끝난 계약서가 없어요.${dm?.canEditContract ? " 계약서를 쓰고 계약서 화면에서 서명 요청을 보내 주세요." : ""}`}</Notice>
           );
         })()}
         {dm?.canEditContract && !docs.contract && (

@@ -75,7 +75,7 @@ export default function DocsList() {
         </>}>
           {tab === "c" ? (
             contracts.length ? (
-              <Group footer="계약서는 여기서 쓰고 고쳐요(작성 중일 때). 서명 요청·변경 계약·완료 확인은 계약서 앱에서 해요.">
+              <Group footer="계약서 쓰기·고치기, 서명 요청 링크, 추가 공사(변경 계약)는 여기서 해요. 공사 완료 확인 서명과 손님 휴대폰으로 바로 서명받기는 계약서 앱에서 해요.">
                 {contracts.map((c) => <ContractRow key={c.id} c={c} />)}
               </Group>
             ) : <Empty title={query ? "찾는 계약서가 없어요" : "해당하는 계약서가 없어요"} text={query ? "다른 말로 찾아보세요" : undefined} />

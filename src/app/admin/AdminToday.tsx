@@ -150,7 +150,7 @@ export default function AdminToday() {
   if (can.quote) shortcuts.push({ label: "새 견적서", sub: "상담 화면에서 쓰면 손님 정보가 채워지고 그 상담에 이어져요", href: "/admin/docs/q/new" });
   if (data.docs) shortcuts.push({ label: "계약·견적", sub: "작성 중 계약서, 서명 진행, 본인인증 기록", href: "/admin/docs" });
   if (can.addSite) shortcuts.push({ label: "새 현장 만들기", sub: "현장 목록에서 새로 만들어요", href: "/admin/sites?new=1" });
-  if (can.contractApp) shortcuts.push({ label: "계약서 앱", sub: me.root ? "서명 요청·변경 계약·완료 확인·인건비" : "서명 요청·변경 계약·완료 확인. 이 아이디·비밀번호로 들어가요", href: CONTRACT_APP.home, ext: true });
+  if (can.contractApp) shortcuts.push({ label: "계약서 앱", sub: me.root ? "완료 확인 서명·손님 휴대폰으로 바로 서명받기·인건비" : "완료 확인 서명·손님 휴대폰으로 바로 서명받기. 이 아이디·비밀번호로 들어가요", href: CONTRACT_APP.home, ext: true });
   if (!me.root) shortcuts.push({ label: "내 계정", sub: "비밀번호·알림", href: "/admin/account" });
 
   const hero = (

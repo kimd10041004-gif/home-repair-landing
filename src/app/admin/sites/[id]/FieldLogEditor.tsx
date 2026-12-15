@@ -268,7 +268,7 @@ export default function FieldLogEditor({ initial, initialMsg, canEdit = true, ca
             : <b className="font-semibold text-[#d22030]">팀장 미정</b>}{log.status !== "done" && log.endDate ? ` · 완료 예정 ${md(log.endDate)}` : ""}</p>
           {todayPlan.length > 0 && log.status !== "done" && <p className="mt-3 rounded-xl bg-[#f3f6f1] px-3.5 py-2.5 text-[15px] text-[#23392f]"><b className="mr-2 font-bold">오늘 할 일</b>{" "}{todayPlan.map((p) => p.text).join(" · ")}</p>}
         </div>
-        <div className={`grid gap-2 ${leaderView ? "" : "grid-cols-2"}`}>
+        <div className={`grid gap-2 ${leaderView ? "" : "min-[380px]:grid-cols-2"}`}>
           <button type="button" onClick={shareCustomer} className={ghost}><Icon name="user" size={18} />고객님께 링크</button>
           {!leaderView && <button type="button" onClick={shareCrew} className={ghost}><Icon name="sites" size={18} />팀장에게 링크</button>}
         </div>

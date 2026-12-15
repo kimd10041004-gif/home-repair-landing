@@ -156,7 +156,7 @@ function JobsTab({ jobs: all, open }: { jobs: Job[]; open: (s: SheetState) => vo
   const done = jobs.filter(ended);
   const going = jobs.filter((j) => !ended(j) && (j.lead || ["quoted", "contracted", "working"].includes(j.status)));
   const row = (j: Job, tone: Tone) => (
-    <Row key={j.id} tone={tone} title={j.data.title} sub={`${j.org_name}${j.org_is_test ? " (연습용)" : ""} · ${j.lead ? `상담 ${LEAD_STAGE_LABEL[j.lead.status]}${j.lead.assigned ? "" : " · 담당 미정"}` : JOB_STATUS_TEXT[j.status]}${j.contract?.no ? ` · ${j.contract.no}` : ""}`}
+    <Row key={j.id} tone={tone} title={j.data.title} sub={`${j.org_name}${j.org_is_test ? " (연습용)" : ""} · ${j.lead ? `상담으로 넘어감 · ${LEAD_STAGE_LABEL[j.lead.status]}${j.lead.assigned ? "" : " · 담당 미정"}` : JOB_STATUS_TEXT[j.status]}${j.contract?.no ? ` · ${j.contract.no}` : ""}`}
       right={j.quote_total != null ? wonText(j.quote_total) : undefined} onClick={() => open({ kind: "job", job: j })} />
   );
   const testBox = testN > 0 && <label className="flex min-h-11 items-center gap-2 px-1 text-[14px] text-[#4e5968] wide:col-span-2"><input type="checkbox" className="h-5 w-5 accent-[#23392f]" checked={showTest} onChange={(e) => setShowTest(e.target.checked)} /> 연습용 업체도 보기 ({testN}건)</label>;
@@ -250,7 +250,7 @@ export default function PartnersAdmin({ base = "/admin" }: { base?: string }) {
   const close = () => setSheet(null);
   const reload = () => void load();
   const todoCount = useMemo(() => (list ? ptnTodos(list, jobs).length : 0), [list, jobs]);
-  const reqCount = jobs.filter((j) => j.status === "requested" && !j.org_is_test).length;
+  const reqCount = jobs.filter((j) => j.status === "requested" && !j.org_is_test && !j.lead).length;
   const real = list?.data.filter((p) => !p.test) ?? [];
   // 시트가 열린 뒤 목록을 다시 불러오면 최신 업체 정보로 바꿔 보여 준다
   const live = (p: PtnPartner) => list?.data.find((x) => x.id === p.id) ?? p;
@@ -262,7 +262,7 @@ export default function PartnersAdmin({ base = "/admin" }: { base?: string }) {
 
   let sheetTitle = "";
   let sheetBody: React.ReactNode = null;
-  if (sheet?.kind === "job") { sheetTitle = sheet.job.status === "requested" ? "견적 요청" : "업체 현장"; sheetBody = <JobForm key={sheet.job.id} j={sheet.job} base={base} onLinked={reload} onSaved={() => { close(); reload(); }} />; }
+  if (sheet?.kind === "job") { sheetTitle = sheet.job.status === "requested" && !sheet.job.lead ? "견적 요청" : "업체 현장"; sheetBody = <JobForm key={sheet.job.id} j={sheet.job} base={base} onLinked={reload} onSaved={() => { close(); reload(); }} />; }
   else if (sheet?.kind === "found" && list) { const f = list.found.find((x) => x.co === sheet.co); sheetTitle = "등록 안 된 업체 이름"; sheetBody = f ? <FoundForm {...f} partners={real} onSaved={() => { close(); reload(); }} /> : <p>이미 정리됐어요.</p>; }
   else if (sheet?.kind === "approve") {
     const p = live(sheet.p); sheetTitle = "가입 신청 승인";

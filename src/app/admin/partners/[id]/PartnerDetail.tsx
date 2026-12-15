@@ -134,7 +134,7 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
 
   let title = ""; let body: React.ReactNode = null;
   if (sheet?.k === "month") { title = `${monthLabel(sheet.month)} 정산`; body = <MonthSheetBody p={p} month={sheet.month} onDone={reload} base={base} />; }
-  else if (sheet?.k === "job") { title = sheet.job.status === "requested" ? "견적 요청" : "업체 현장"; body = <JobForm key={sheet.job.id} j={sheet.job} base={base} onLinked={reload} onSaved={() => { close(); reload(); }} />; }
+  else if (sheet?.k === "job") { title = sheet.job.status === "requested" && !sheet.job.lead ? "견적 요청" : "업체 현장"; body = <JobForm key={sheet.job.id} j={sheet.job} base={base} onLinked={reload} onSaved={() => { close(); reload(); }} />; }
   else if (sheet?.k === "join") {
     title = "가입 (약관·정산 조건 서명)";
     body = (
@@ -203,7 +203,7 @@ export default function PartnerDetail({ id, base = "/admin" }: { id: string; bas
         <Group id="jobs" title={`현장 요청${myJobs.length ? ` ${myJobs.length}` : ""}`}>
           {myJobs.length ? myJobs.slice(0, 6).map((j) => (
             <Row key={j.id} tone={j.status === "requested" && !j.lead ? "urgent" : j.status === "done" ? "done" : j.status === "canceled" || j.lead?.status === "lost" ? "none" : "wait"} title={j.data.title}
-              sub={`${j.lead ? `상담 ${LEAD_STAGE_LABEL[j.lead.status]}${j.lead.assigned ? "" : " · 담당 미정"}` : JOB_STATUS_TEXT[j.status]} · ${date(j.created_at)} 요청`} right={j.quote_total != null ? wonText(j.quote_total) : undefined} onClick={() => setSheet({ k: "job", job: j })} />
+              sub={`${j.lead ? `상담으로 넘어감 · ${LEAD_STAGE_LABEL[j.lead.status]}${j.lead.assigned ? "" : " · 담당 미정"}` : JOB_STATUS_TEXT[j.status]} · ${date(j.created_at)} 요청`} right={j.quote_total != null ? wonText(j.quote_total) : undefined} onClick={() => setSheet({ k: "job", job: j })} />
           )) : <Row title="업체 계정으로 맡긴 현장이 아직 없어요" />}
         </Group>
       )}

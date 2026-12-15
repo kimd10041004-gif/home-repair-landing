@@ -34,10 +34,12 @@ function legacyContractText(j: PartnerJob): string | null {
 function Steps({ stage }: { stage: PartnerStage }) {
   if (stage === "canceled") return null;
   const done = stepsDone(stage);
+  // 계약 완료(공사 전)는 계약 칸까지 끝, 공사 칸은 아직 시작 전이라 강조하지 않는다
+  const now = stage === "signed" ? -1 : done;
   return (
     <ol className="pj-steps" aria-label={`진행: ${PARTNER_STAGE_TEXT[stage]}`}>
       {PARTNER_STEPS.map((label, i) => (
-        <li key={label} className={i < done ? "done" : i === done ? "now" : ""} aria-current={i === done ? "step" : undefined}>{label}</li>
+        <li key={label} className={i < done ? "done" : i === now ? "now" : ""} aria-current={i === now ? "step" : undefined}>{label}</li>
       ))}
     </ol>
   );

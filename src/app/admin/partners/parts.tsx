@@ -177,7 +177,7 @@ export function JobForm({ j, onSaved, onLinked, base = "/admin" }: { j: Job; onS
   return (
     <div className="grid gap-4">
       <div className="grid gap-1 rounded-xl bg-[#f9fafb] p-3 text-[15px]">
-        <p className="text-[13px] text-[#6b7684]">{j.org_name}{j.org_is_test ? " · 시험 업체" : ""} · {date(j.created_at)} 요청 · {JOB_STATUS_TEXT[j.status]}</p>
+        <p className="text-[13px] text-[#6b7684]">{j.org_name}{j.org_is_test ? " · 시험 업체" : ""} · {date(j.created_at)} 요청 · {leadId ? "상담으로 넘어감" : JOB_STATUS_TEXT[j.status]}</p>
         <p className="font-semibold">{d.title}</p>
         <p className="text-[#4e5968]">{[d.addr, d.type ? TYPE_TEXT[d.type] ?? d.type : "", d.py ? `${d.py}평` : "", d.wish ? `희망 ${d.wish}` : ""].filter(Boolean).join(" · ")}</p>
         {d.client && <p className="text-[#4e5968]">업체 고객 {d.client}</p>}

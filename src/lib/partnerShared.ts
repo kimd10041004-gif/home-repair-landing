@@ -87,6 +87,8 @@ export type PartnerProgress = {
   contract?: { no?: string; state: PartnerContractState; start?: string; end?: string };
   /** 현장 일지(손님용 진행 공유 화면) */
   siteId?: string;
+  /** 업체가 이 일에 남긴 메모(최근 것부터 5개). 다다 담당자에게 알림이 간다 */
+  notes?: { at: string; text: string; by?: string }[];
 };
 
 /** 다다가 이미 계약을 진행 중이면 업체 화면에서 취소할 수 없다 */
@@ -146,6 +148,9 @@ export const PARTNER_ERROR_TEXT: Record<string, string> = {
   BAD_INPUT: "입력한 내용을 다시 확인해 주세요.",
   TOO_MANY: "하루에 넣을 수 있는 현장 수를 넘었어요. 다다철거로 연락해 주세요.",
   NOT_FOUND: "현장을 찾을 수 없어요.",
+  NO_LEAD: "아직 다다 상담으로 넘어가기 전이라 메모를 남길 수 없어요. 대표 번호로 전화 주세요.",
+  TOO_MANY_NOTES: "이 현장에는 메모를 더 남길 수 없어요. 담당자에게 전화 주세요.",
+  BAD_PHONE: "연락받을 번호를 다시 확인해 주세요.",
   STARTED: "다다가 이미 계약을 진행 중이라 화면에서 취소할 수 없어요. 담당자나 대표 번호로 연락해 주세요.",
   LOCKED_STATUS: "이미 진행 중인 현장이라 바꿀 수 없어요. 다다철거로 연락해 주세요.",
   WEAK_PASS: "비밀번호는 8자 이상으로 정해 주세요.",

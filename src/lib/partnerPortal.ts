@@ -13,6 +13,7 @@ import { partnerAdminRpc } from "./partnerApi";
 import { TYPE_TEXT, type JobData, type PartnerContractState, type PartnerJob, type PartnerProgress, type PartnerStage } from "./partnerShared";
 import { visitText } from "./leadShared";
 import { notifyWho } from "./notify";
+import { notifyOwner, notifyPeople } from "./push";
 import { DEFAULT_BRANCH, DEFAULT_COMPANY } from "./orgShared";
 
 type PortalInfo = { person?: { name: string; root?: boolean; phone?: string }; contract?: { no?: string; status?: string; signedAt?: number; start?: string; end?: string; done?: boolean } };
@@ -70,6 +71,8 @@ export function buildProgress(l: Lead, info: PortalInfo | undefined, site: Field
   }
   if (c && stage !== "canceled") p.contract = c;
   if (l.siteId && site && stage !== "canceled") p.siteId = l.siteId;
+  const notes = partnerNotes(l);
+  if (notes.length) p.notes = notes.slice(-5).reverse();
   return p;
 }
 
@@ -96,6 +99,23 @@ export async function withProgress(orgId: string, jobs: PartnerJob[]): Promise<P
   }
 }
 
+const NOTE_PREFIX = "업체 메모 · ";
+/** 상담 기록에서 업체가 남긴 메모만(업체 화면에서 남긴 것, 오래된 것부터) */
+export function partnerNotes(l: Lead): { at: string; text: string; by?: string }[] {
+  return (l.log ?? [])
+    .filter((x) => x.by === "partner" && x.kind === "partner" && x.text?.startsWith(NOTE_PREFIX))
+    .map((x) => ({ at: x.at, text: (x.text ?? "").slice(NOTE_PREFIX.length), ...(x.byName ? { by: x.byName.replace(/\s*\(.*\)$/, "") } : {}) }));
+}
+
+/** 업체가 업체 화면에서 메모를 남긴다: 상담 기록에 남기고 담당자(없으면 상담 볼 수 있는 사람)에게 알림 */
+export async function addPartnerNote(l: Lead, text: string, who: { name: string; org: string }): Promise<void> {
+  await updateLeadState(l.id, { partnerNote: text, _by: "partner", _byName: `${who.name.slice(0, 20)} (${who.org.slice(0, 30)})` });
+  const msg = { title: `${who.org} 업체 메모`, body: text.slice(0, 80), url: `/admin/leads/${l.id}`, tag: `lead-${l.id}-note` };
+  if (l.assignee === "p-root") await notifyOwner(msg);
+  else if (l.assignee) await notifyPeople([l.assignee], msg);
+  else await notifyWho("inq.view", { company: DEFAULT_COMPANY, branch: DEFAULT_BRANCH, team: null, owner: null }, msg);
+}
+
 /** 업체 요청 → 상담 메모(첫 줄은 상담 목록에 보이는 요약) */
 function jobMemo(d: JobData, orgName: string): string {
   const kind = [d.type ? TYPE_TEXT[d.type] ?? d.type : "", d.py ? `${d.py}평` : "", d.elevator === true ? "엘리베이터 있음" : d.elevator === false ? "엘리베이터 없음" : ""].filter(Boolean).join(" · ");
@@ -108,7 +128,7 @@ function jobMemo(d: JobData, orgName: string): string {
 }
 
 /** 업체 요청 현장을 상담으로 넣는다(손님 동의 신청이 아니므로 consentAt은 비움). 넣은 상담 id */
-export async function leadFromJob(job: { id: string; data: JobData }, org: { id: string; name: string }): Promise<LeadSubmission> {
+export async function leadFromJob(job: { id: string; data: JobData }, org: { id: string; name: string }, contact?: { name: string; phone: string }): Promise<LeadSubmission> {
   const d = job.data;
   const lead: LeadSubmission = {
     id: newLeadId(),
@@ -124,6 +144,7 @@ export async function leadFromJob(job: { id: string; data: JobData }, org: { id:
     source: "partner",
     partner: { id: org.id, name: org.name.slice(0, 60) },
     partnerJob: job.id,
+    ...(contact ? { partnerContact: { name: contact.name.slice(0, 20), phone: contact.phone } } : {}),
   };
   await saveSubmission(lead);
   return lead;

@@ -1,6 +1,7 @@
 import { after, NextRequest, NextResponse } from "next/server";
 import { PARTNER_COOKIE, partnerRpc } from "@/lib/partnerApi";
 import { calcQuote, type QuoteInput } from "@/lib/pricing";
+import { normalizePhone } from "@/lib/leads";
 import { leadFromJob, notifyNewJob } from "@/lib/partnerPortal";
 import type { PartnerJob, PartnerMe } from "@/lib/partnerShared";
 
@@ -42,6 +43,10 @@ export async function POST(req: NextRequest) {
     if (r.ready) est = { gross: r.gross, discount: r.discount, supply: r.supply, vat: r.vat, total: r.total };
   }
 
+  // 연락받을 번호(선택): 다다 담당자가 전화할 업체 쪽 번호. 상담에만 적고 업체 현장 자료(DB)에는 넣지 않는다
+  const rawPhone = str(b.phone, 20);
+  const phone = rawPhone ? normalizePhone(rawPhone) : "";
+  if (phone === null) return NextResponse.json({ error: "BAD_PHONE" }, { status: 400 });
   const job = {
     id: str(b.id, 40) || undefined,
     title: str(b.title, 60),
@@ -66,7 +71,7 @@ export async function POST(req: NextRequest) {
       const me = h.me as PartnerMe | undefined;
       const saved = (Array.isArray(h.jobs) ? (h.jobs as PartnerJob[]) : []).find((x) => x.id === r.data);
       if (me && saved && !me.is_test) {
-        const l = await leadFromJob(saved, { id: me.org_id, name: me.org_name });
+        const l = await leadFromJob(saved, { id: me.org_id, name: me.org_name }, phone ? { name: me.name, phone } : undefined);
         lead = true;
         after(() => notifyNewJob(l, me.org_name));
       }

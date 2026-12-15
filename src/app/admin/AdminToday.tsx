@@ -29,13 +29,13 @@ function fetchToday(): Promise<{ ok: boolean; data: unknown }> {
 
 const TODO_TONE: Record<string, Tone> = { urgent: "urgent", normal: "wait", info: "none" };
 /** 큰 카드 버튼 이름: '열기' 대신 할 일 그대로 */
-const OPEN_LABEL: Record<string, string> = { lead: "상담 열기", next: "상담 열기", quoted: "상담 열기", stale: "상담 열기", late: "완료 처리하기", crew: "팀장 정하기", job: "견적 요청 보기", ptn: "업체에서 보기", idv: "계약서 열기", sign: "계약서 열기", wait: "계약서 열기", mksite: "계약서 열기" };
+const OPEN_LABEL: Record<string, string> = { pnote: "메모 보기", lead: "상담 열기", next: "상담 열기", quoted: "상담 열기", stale: "상담 열기", late: "완료 처리하기", crew: "팀장 정하기", job: "견적 요청 보기", ptn: "업체에서 보기", idv: "계약서 열기", sign: "계약서 열기", wait: "계약서 열기", mksite: "계약서 열기" };
 const openLabel = (id: string) => OPEN_LABEL[id.split("-")[0]] ?? "열기";
 
 /** 묶음 오른쪽 '전체 보기 ›' (모든 묶음이 같은 모양) */
 // 할 일 종류(할 일 id 앞부분으로 나눔). 할 일이 많을 때 종류별로 골라 본다
 type Area = "all" | "lead" | "site" | "doc" | "ptn";
-const AREA_OF: Record<string, Exclude<Area, "all">> = { lead: "lead", next: "lead", quoted: "lead", stale: "lead", late: "site", crew: "site", idv: "doc", sign: "doc", wait: "doc", mksite: "doc", job: "ptn", ptn: "ptn" };
+const AREA_OF: Record<string, Exclude<Area, "all">> = { pnote: "lead", lead: "lead", next: "lead", quoted: "lead", stale: "lead", late: "site", crew: "site", idv: "doc", sign: "doc", wait: "doc", mksite: "doc", job: "ptn", ptn: "ptn" };
 const AREA_LABEL: Record<Exclude<Area, "all">, string> = { lead: "상담", site: "현장", doc: "계약서", ptn: "업체" };
 const areaOf = (id: string) => AREA_OF[id.split("-")[0]] ?? "lead";
 

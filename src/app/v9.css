@@ -687,6 +687,15 @@ body:has(.v9-calcbar) .v9-bottom{display:none}
 .v9 .pj-who-line{margin:0 0 8px;font-size:14px;color:var(--muted)}
 .v9 .pj-who-line b{color:var(--ink)}
 .v9 .pj-next dd b{color:var(--accent)}
+.v9 .pj-notes{margin-top:10px;display:grid;gap:8px}
+.v9 .pj-notes ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.v9 .pj-notes li{display:grid;gap:2px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);font-size:14px}
+.v9 .pj-notes li small{color:var(--muted);font-size:12px}
+.v9 .pj-note-open{justify-self:start;min-height:40px;padding:0 4px;background:none;border:0;color:var(--accent);font-size:14px;font-weight:700}
+.v9 .pj-note-form{display:grid;gap:8px}
+.v9 .pj-note-form textarea{width:100%;min-height:84px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--ink);font:inherit}
+.v9 .pj-note-form .pj-acts{justify-content:flex-end}
+.v9 .pj-note-help{color:var(--muted);font-size:12px}
 .v9 .pj-more{margin-top:8px;font-size:14px}
 .v9 .pj-more summary{cursor:pointer;color:var(--muted);min-height:32px;display:flex;align-items:center}
 .v9 .pj-more .pj-dl{margin-top:4px}

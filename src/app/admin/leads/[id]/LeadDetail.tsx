@@ -339,6 +339,7 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
         {(lead.visitAt || lead.status === "visit") && <Row title="방문 약속" onClick={canEdit ? () => setSheet("visit") : undefined}
           right={<span className={`text-[15px] font-medium ${lead.visitAt ? "text-[#191f28]" : "text-[#8b95a1]"}`}>{lead.visitAt ? visitText(lead.visitAt) : "날짜 안 정함"}</span>} />}
         {lead.fromSales && <Row title="영업처" sub="이곳에서 받은 일감이에요" right={<span className="text-[15px] font-medium text-[#191f28]">{lead.fromSales.name}</span>} />}
+        {lead.partnerContact && <Row title="업체 담당" sub={`${lead.partnerContact.name} · ${lead.partnerContact.phone}`} right={<a className="inline-flex h-9 items-center rounded-lg bg-[#23392f] px-3 text-[14px] font-semibold text-white" href={`tel:${lead.partnerContact.phone.replace(/[^0-9]/g, "")}`}>전화</a>} />}
         {lead.partner ? <Row title="업체" sub={lead.partnerJob ? "업체 화면에서 맡긴 일이에요. 담당자 이름·휴대폰, 진행 단계, 방문·공사 날짜가 업체 화면에 보여요" : "견적서·계약서·월 정산까지 이 업체 일로 이어져요"} onClick={canPartner && ptns.length > 0 ? () => setSheet("partner") : undefined} right={<span className="text-[15px] font-medium text-[#191f28]">{lead.partner.name}</span>} />
           : canPartner && ptns.length > 0 && lead.status !== "lost" ? <Row title="업체" sub="업체에서 받은 일이면 골라 두세요. 견적서·월 정산까지 이어져요" onClick={() => setSheet("partner")} right={<Chip>없음</Chip>} /> : null}
         {docs.quote && !canEdit ? <Row title="견적서" sub={`${docs.quote.no}${docs.quote.total ? ` · ${won(docs.quote.total)}` : ""}`} right={<Chip>보냄</Chip>} />

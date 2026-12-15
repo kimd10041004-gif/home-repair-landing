@@ -3,7 +3,7 @@
 // 미리보기 전용 예시 화면. 진짜 관리자 화면 부품을 그대로 쓰되, 서버 대신 이 파일의 가짜 데이터로 답한다.
 // 아무것도 저장하지 않고, 실제 손님·업체 정보도 없다. 운영 사이트에서는 page.tsx가 404로 막는다.
 
-import type { TodayPtn } from "@/lib/todayShared";
+import { lastPartnerNote, type TodayPtn } from "@/lib/todayShared";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import AdminNav from "../admin/AdminNav";
@@ -111,7 +111,7 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
     const sites = !can.sites ? (can.sched ? d.sites.map((x) => ({ ...x, schedOnly: true })) : []) : (wide("site.view") ? d.sites : d.sites.slice(0, 2));
     return json({
       today: today(),
-      leads: leads.map((l) => ({ id: l.id, area: l.area, name: l.name, phone: seePii(ac, l) ? l.phone : "", status: l.status, source: l.source ?? "web", createdAt: l.createdAt, updatedAt: l.updatedAt, wantDate: l.wantDate, total: l.quote?.total ?? 0, type: l.quote?.type ?? "", siteId: l.siteId, ...(l.fromSales?.name ? { fromSales: l.fromSales.name } : {}), ...(l.assignee ? { assignee: l.assignee } : {}), ...(l.visitAt && l.status === "visit" ? { visitAt: l.visitAt } : {}), ...(l.nextAt && l.status !== "won" && l.status !== "lost" ? { nextAt: l.nextAt } : {}) })),
+      leads: leads.map((l) => ({ id: l.id, area: l.area, name: l.name, phone: seePii(ac, l) ? l.phone : "", status: l.status, source: l.source ?? "web", createdAt: l.createdAt, updatedAt: l.updatedAt, wantDate: l.wantDate, total: l.quote?.total ?? 0, type: l.quote?.type ?? "", siteId: l.siteId, ...(l.fromSales?.name ? { fromSales: l.fromSales.name } : {}), ...(l.assignee ? { assignee: l.assignee } : {}), ...(lastPartnerNote(l.log) ? { partnerNote: lastPartnerNote(l.log) } : {}), ...(l.partnerContact?.phone ? { partnerPhone: l.partnerContact.phone } : {}), ...(l.visitAt && l.status === "visit" ? { visitAt: l.visitAt } : {}), ...(l.nextAt && l.status !== "won" && l.status !== "lost" ? { nextAt: l.nextAt } : {}) })),
       sites: sites.map((s) => ({ ...(s.contractNo ? { contractNo: s.contractNo } : {}), id: s.id, title: s.title, customer: s.customer, status: s.status, startDate: s.startDate, endDate: s.endDate, completedAt: s.completedAt, crewName: s.crewName ?? "", done: (s.checklist ?? []).filter((c) => c.done).length, total: (s.checklist ?? []).length, plan: s.plan ?? [], ...("schedOnly" in s ? { schedOnly: true } : {}) })),
       jobs: [], // 예시 업체 일감은 '시험' 업체 것이라 실제 서버처럼 오늘 화면에는 안 넣는다
       ptn: [...(canAt(ac, "ptn.edit", { ...home, branch: null }) ? demoDocTodo(d) : []), ...(can.ptn && ac.root ? ptnTodos(d.ptn, []).map((t) => ({ id: t.id, tone: t.tone, title: t.title, detail: t.detail, href: ptnTodoHref(t) })) : [])],

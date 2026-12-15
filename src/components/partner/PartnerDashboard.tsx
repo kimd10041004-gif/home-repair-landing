@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { calcQuote, manwon, type QuoteInput } from "@/lib/pricing";
 import {
@@ -74,7 +74,51 @@ function Who({ j, stage, contact }: { j: PartnerJob; stage: PartnerStage; contac
   return null;
 }
 
-function JobCard({ j, onCancel, busy, contact }: { j: PartnerJob; onCancel?: (id: string) => void; busy: boolean; contact?: PartnerContact }) {
+const noteTime = (iso: string) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" });
+};
+
+/** 다다 담당자에게 메모 남기기(추가 요청·일정 변경 등). 상담 기록에 남고 담당자에게 알림이 간다 */
+function NoteBox({ j, onNote }: { j: PartnerJob; onNote: (id: string, text: string) => Promise<string | null> }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const notes = j.progress?.notes ?? [];
+  async function send() {
+    if (text.trim().length < 2) return setErr("두 글자 이상 적어 주세요.");
+    setBusy(true); setErr("");
+    const e = await onNote(j.id, text.trim());
+    setBusy(false);
+    if (e) return setErr(e);
+    setText(""); setOpen(false);
+  }
+  return (
+    <div className="pj-notes">
+      {notes.length > 0 && (
+        <ul aria-label="보낸 메모">
+          {notes.map((n) => <li key={n.at}><small>{noteTime(n.at)}{n.by ? ` · ${n.by}` : ""}</small><span>{n.text}</span></li>)}
+        </ul>
+      )}
+      {open ? (
+        <div className="pj-note-form">
+          <textarea rows={3} maxLength={300} value={text} onChange={(e) => setText(e.target.value)} placeholder="예: 착수일을 23일로 미뤄 주세요 / 욕실 타일도 같이 철거해 주세요" aria-label="다다에 남길 메모" autoFocus />
+          {err && <p className="perr" role="alert">{err}</p>}
+          <div className="pj-acts">
+            <button type="button" className="pj-btn ghost" onClick={() => { setOpen(false); setErr(""); }}>닫기</button>
+            <button type="button" className="pj-btn" disabled={busy} onClick={() => void send()}>{busy ? "보내는 중…" : "담당자에게 보내기"}</button>
+          </div>
+          <small className="pj-note-help">담당자에게 알림이 가고 다다 상담 기록에 남아요. 급한 일은 전화가 더 빨라요.</small>
+        </div>
+      ) : (
+        <button type="button" className="pj-note-open" onClick={() => setOpen(true)}>+ 다다에 메모 남기기</button>
+      )}
+    </div>
+  );
+}
+
+function JobCard({ j, onCancel, onNote, busy, contact }: { j: PartnerJob; onCancel?: (id: string) => void; onNote?: (id: string, text: string) => Promise<string | null>; busy: boolean; contact?: PartnerContact }) {
   const d = j.data;
   const pg = j.progress;
   const stage = stageOfJob(j);
@@ -101,6 +145,7 @@ function JobCard({ j, onCancel, busy, contact }: { j: PartnerJob; onCancel?: (id
         {work && <div><dt>공사 날짜</dt><dd>{work}</dd></div>}
         {j.owner_note && <div><dt>다다 메모</dt><dd>{j.owner_note}</dd></div>}
       </dl>
+      {onNote && j.progress && stage !== "canceled" && stage !== "done" && <NoteBox j={j} onNote={onNote} />}
       <details className="pj-more">
         <summary>맡긴 내용 보기</summary>
         <dl className="pj-dl">
@@ -124,11 +169,14 @@ function JobCard({ j, onCancel, busy, contact }: { j: PartnerJob; onCancel?: (id
   );
 }
 
-type FormState = { title: string; addr: string; kind: "store" | "home"; type: string; py: string; elevator: boolean; wish: string; client: string; memo: string };
-const EMPTY: FormState = { title: "", addr: "", kind: "home", type: "apartment", py: "", elevator: true, wish: "", client: "", memo: "" };
+type FormState = { title: string; addr: string; kind: "store" | "home"; type: string; py: string; elevator: boolean; wish: string; client: string; memo: string; phone: string };
+const EMPTY: FormState = { title: "", addr: "", kind: "home", type: "apartment", py: "", elevator: true, wish: "", client: "", memo: "", phone: "" };
+/** 연락받을 번호는 이 기기에 기억해 다음 요청에 미리 채운다(서버에는 요청할 때만 보냄) */
+const PHONE_KEY = "dada.partner.phone";
+const savedPhone = () => { try { return localStorage.getItem(PHONE_KEY) ?? ""; } catch { return ""; } };
 
 function NewJob({ onDone, onClose, demo }: { onDone: () => void; onClose: () => void; demo: boolean }) {
-  const [f, setF] = useState<FormState>(EMPTY);
+  const [f, setF] = useState<FormState>(() => ({ ...EMPTY, phone: typeof window === "undefined" ? "" : savedPhone() }));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setF((p) => ({ ...p, [k]: v }));
@@ -166,7 +214,8 @@ function NewJob({ onDone, onClose, demo }: { onDone: () => void; onClose: () => 
       });
       const b = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(errorText(b.error));
-      setF(EMPTY);
+      try { if (f.phone.trim()) localStorage.setItem(PHONE_KEY, f.phone.trim()); } catch { /* 저장 못 해도 요청은 됨 */ }
+      setF({ ...EMPTY, phone: f.phone });
       onDone();
     } catch (e2) {
       setErr(e2 instanceof Error ? e2.message : errorText(undefined));
@@ -195,6 +244,7 @@ function NewJob({ onDone, onClose, demo }: { onDone: () => void; onClose: () => 
       {needsPy && <label>평수<input inputMode="decimal" value={f.py} onChange={(e) => set("py", e.target.value.replace(/[^0-9.]/g, "").slice(0, 6))} placeholder="공급면적 기준 평" /></label>}
       <label className="pchk"><input type="checkbox" checked={f.elevator} onChange={(e) => set("elevator", e.target.checked)} /> 엘리베이터 있음(공용부 보양 포함)</label>
       <label>희망 착수일<input type="date" value={f.wish} onChange={(e) => set("wish", e.target.value)} /></label>
+      <label>연락받을 휴대폰 <small>(다다 담당자가 전화할 번호)</small><input type="tel" inputMode="tel" autoComplete="tel" value={f.phone} maxLength={20} onChange={(e) => set("phone", e.target.value.replace(/[^0-9-]/g, ""))} placeholder="010-0000-0000" /></label>
       <label>업체 고객 이름 <small>(선택)</small><input value={f.client} maxLength={30} onChange={(e) => set("client", e.target.value)} placeholder="현장 일지에 보일 이름" /></label>
       <label>메모 <small>(욕실·확장·간판 등 추가 항목)</small><textarea rows={3} maxLength={1000} value={f.memo} onChange={(e) => set("memo", e.target.value)} /></label>
       {est ? (
@@ -224,6 +274,27 @@ export default function PartnerDashboard({ home, demo = false, onReload }: { hom
   const count = (k: (typeof TABS)[number]) => jobs.filter((j) => tabOf(j) === k.key).length;
   const list = jobs.filter((j) => tabOf(j) === tab);
   const waiting = jobs.filter((j) => stageOfJob(j) === "received").length;
+
+  async function note(id: string, text: string): Promise<string | null> {
+    if (demo) return "예시 화면이라 보내지 않아요. 업체 계정에서는 담당자에게 바로 알림이 가요.";
+    const res = await fetch(`/api/partner/jobs/${id}/note`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+    const b = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) return errorText(b.error);
+    setMsg("메모를 보냈어요. 담당자에게 알림이 갔어요.");
+    onReload?.();
+    return null;
+  }
+
+  // 다른 앱을 보다 돌아오면(문자·전화 뒤) 진행을 다시 불러온다
+  useEffect(() => {
+    if (demo || !onReload) return;
+    let last = Date.now();
+    const onVis = () => {
+      if (document.visibilityState === "visible" && Date.now() - last > 30_000) { last = Date.now(); onReload(); }
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, [demo, onReload]);
 
   async function cancel(id: string) {
     if (demo) return setMsg("예시 화면이라 바뀌지 않아요.");
@@ -272,7 +343,7 @@ export default function PartnerDashboard({ home, demo = false, onReload }: { hom
       {waiting > 0 && tab === "open" && <p className="papp-hint">담당자를 정하는 중인 현장이 {waiting}건 있어요. 담당자가 정해지면 이 화면에 이름이 떠요.</p>}
 
       {list.length ? (
-        <ul className="pj-list">{list.map((j) => <JobCard key={j.id} j={j} busy={busy} onCancel={cancel} contact={contact} />)}</ul>
+        <ul className="pj-list">{list.map((j) => <JobCard key={j.id} j={j} busy={busy} onCancel={cancel} onNote={note} contact={contact} />)}</ul>
       ) : (
         <p className="pj-empty">{tab === "open" ? "견적 중인 현장이 없어요. 새 현장을 맡겨 보세요." : tab === "work" ? "공사 중인 현장이 없어요." : "끝난 현장이 아직 없어요."}</p>
       )}

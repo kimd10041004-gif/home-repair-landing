@@ -62,6 +62,8 @@ export type LeadSubmission = {
   partner?: { id: string; name: string };
   /** 업체가 홈페이지 업체 화면으로 맡긴 현장(partner_jobs.id). 업체 화면에 이 상담의 담당자·진행 단계가 보인다 */
   partnerJob?: string;
+  /** 업체 화면에서 요청을 넣은 업체 담당자(이름·연락받을 번호). 손님 연락처가 아니다 */
+  partnerContact?: { name: string; phone: string };
 };
 
 export type LeadState = {

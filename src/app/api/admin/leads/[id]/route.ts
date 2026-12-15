@@ -37,8 +37,9 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
   if (!canEditLead(a, lead)) return NextResponse.json({ error: "이 상담을 고칠 권한이 없어요." }, { status: 403 });
   // 회사·지점 옮기기는 아직 사장님만(2단계 이후 지점 사이 넘기기)
   // _by·_byName(기록에 남는 사람)은 서버가 넣는다. 화면이 보낸 값은 버린다
-  const { company: _c, branch: _b, _by: _x, _byName: _y, ...rest } = body;
-  void _x; void _y;
+  // partnerNote(업체 메모)는 업체 화면 API만 남긴다. 직원 화면에서 보낸 값은 버린다
+  const { company: _c, branch: _b, _by: _x, _byName: _y, partnerNote: _pn, ...rest } = body;
+  void _x; void _y; void _pn;
   const input: Record<string, unknown> = a.root ? { ...rest, ...(body.company !== undefined ? { company: body.company } : {}), ...(body.branch !== undefined ? { branch: body.branch } : {}) } : rest;
   input._by = a.id;
   input._byName = a.root ? "사장님" : a.name;

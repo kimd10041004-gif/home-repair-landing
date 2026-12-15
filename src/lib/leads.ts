@@ -183,6 +183,9 @@ export async function updateLeadState(id: string, input: unknown): Promise<Lead 
   const byName = typeof r._byName === "string" && r._byName ? r._byName.slice(0, 40) : undefined;
   const at = state.updatedAt;
   const add: LeadLogItem[] = [];
+  // 업체가 업체 화면에서 남긴 메모(업체 화면 요청과 이어진 상담만, API가 먼저 확인)
+  const pn = str(r.partnerNote, 300);
+  if (pn) add.push({ at, by, byName, kind: "partner", text: `업체 메모 · ${pn}` });
   const c = (r.contact && typeof r.contact === "object" ? r.contact : null) as Record<string, unknown> | null;
   if (c && LEAD_CONTACT_KINDS.includes(c.kind as LeadContactKind)) add.push({ at, by, byName, kind: c.kind as LeadContactKind, ...(str(c.text, 200) ? { text: str(c.text, 200) } : {}) });
   if (state.status !== prev.status) add.push({ at, by, byName, kind: "status", text: `${LEAD_STATUS_LABEL[prev.status]} → ${LEAD_STATUS_LABEL[state.status]}` });

@@ -10,7 +10,7 @@ import { listLeads } from "@/lib/leads";
 import { listFieldLogs } from "@/lib/fieldLog";
 import { partnerAdminRpc } from "@/lib/partnerApi";
 import { ptnTodoHref, ptnTodos, type PtnList } from "@/lib/ptnShared";
-import type { TodayData, TodayDoc, TodayJob, TodayPtn } from "@/lib/todayShared";
+import { lastPartnerNote, type TodayData, type TodayDoc, type TodayJob, type TodayPtn } from "@/lib/todayShared";
 
 // 관리자 홈 '오늘' 화면에 필요한 것을 한 번에 모은다. 인증은 middleware.ts가 처리한다.
 // 한 곳이 실패해도 나머지는 보여 준다(실패한 곳은 errors에 이름을 남긴다).
@@ -123,6 +123,8 @@ export async function GET(req: NextRequest) {
       siteId: l.siteId,
       ...(l.fromSales?.name ? { fromSales: l.fromSales.name } : {}),
       ...(l.assignee ? { assignee: l.assignee } : {}),
+      ...(lastPartnerNote(l.log) ? { partnerNote: lastPartnerNote(l.log) } : {}),
+      ...(l.partnerContact?.phone ? { partnerPhone: l.partnerContact.phone } : {}),
       ...(l.visitAt && l.status === "visit" ? { visitAt: l.visitAt } : {}),
       ...(l.nextAt && l.status !== "won" && l.status !== "lost" ? { nextAt: l.nextAt } : {}),
     })),

@@ -81,14 +81,15 @@ export async function POST(req: NextRequest) {
     return staffLogin(login, password, ip);
   }
 
-  // 사장님 비밀번호는 계약서 앱과 하나다: DB(owner)가 확인하고 잠금도 같이 센다.
-  // DB에 닿지 않을 때(또는 아직 3단계를 안 깔았을 때)만 환경변수 비밀번호로 확인한다(비상용).
-  const db = await orgRpc("oa_owner_login", { p_pass: password, p_ip: ip });
-  if (db.ok !== true) {
-    if (db.error === "LOCKED") return NextResponse.json({ error: "비밀번호를 10번 틀려서 15분 동안 잠겼어요. 잠시 뒤 다시 해 주세요." }, { status: 423 });
-    if (db.error === "BAD_PASS") return NextResponse.json({ error: BAD }, { status: 401 });
-    const ok = await verifyPassword(password, adminPasswordHash);
-    if (!ok) return NextResponse.json({ error: BAD }, { status: 401 });
+  // 사장님은 두 비밀번호 다 된다: 관리 화면에 정해 둔 비밀번호(환경변수)를 먼저 보고, 아니면 계약서 앱 비밀번호(DB owner)를 본다.
+  // 관리 화면 비밀번호를 먼저 보는 까닭: 반영한 날부터 사장님이 쓰던 비밀번호가 막히지 않게, 그리고
+  // 관리 화면 로그인이 계약서 앱 비밀번호 틀린 횟수(잠금)에 쌓이지 않게.
+  if (!(await verifyPassword(password, adminPasswordHash))) {
+    const db = await orgRpc("oa_owner_login", { p_pass: password, p_ip: ip });
+    if (db.ok !== true) {
+      if (db.error === "LOCKED") return NextResponse.json({ error: "비밀번호를 10번 틀려서 15분 동안 잠겼어요. 잠시 뒤 다시 해 주세요." }, { status: 423 });
+      return NextResponse.json({ error: BAD }, { status: 401 });
+    }
   }
 
   const token = await createSessionToken(username);

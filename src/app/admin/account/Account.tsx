@@ -44,8 +44,8 @@ export default function Account({ base = "/admin" }: { base?: string }) {
           <Group footer="사장님 계정은 모든 회사·모든 권한이에요.">
             <Row title="사장님" sub="대표 계정" tone="done" />
           </Group>
-          <Group footer="홈페이지 관리와 계약서 앱이 같은 사장님 비밀번호를 써요. 바꾸면 계약서 앱에서는 새 비밀번호로 다시 로그인해요.">
-            <Row title="비밀번호 바꾸기" sub="홈페이지 관리·계약서 앱 함께" onClick={() => setPw(true)} />
+          <Group footer="여기서 바꾸는 건 계약서 앱 사장님 비밀번호예요. 바꾸면 계약서 앱에서는 새 비밀번호로 다시 로그인해요. 관리 화면은 처음 정한 관리 화면 비밀번호로도 계속 들어와요.">
+            <Row title="비밀번호 바꾸기" sub="계약서 앱 사장님 비밀번호" onClick={() => setPw(true)} />
           </Group>
         </>
       )}

@@ -10,11 +10,19 @@ import { listLeads } from "@/lib/leads";
 import { listFieldLogs } from "@/lib/fieldLog";
 import { partnerAdminRpc } from "@/lib/partnerApi";
 import { ptnTodoHref, ptnTodos, type PtnList } from "@/lib/ptnShared";
+import { payOfSum, ymdKst, type ContractSum } from "@/lib/docsShared";
 import { lastPartnerNote, type TodayData, type TodayDoc, type TodayJob, type TodayPtn } from "@/lib/todayShared";
 
 // 관리자 홈 '오늘' 화면에 필요한 것을 한 번에 모은다. 인증은 middleware.ts가 처리한다.
 // 한 곳이 실패해도 나머지는 보여 준다(실패한 곳은 errors에 이름을 남긴다).
 // 직원은 권한이 닿는 것만: 상담(inq.view 범위), 현장(site.view 범위), 업체 일(ptn.view).
+// 받을 날 지난 돈(계약서 앱 목록의 '연체'와 같은 계산)
+function oweOf(c: ContractSum): TodayDoc["owe"] {
+  const ps = payOfSum(c, ymdKst(Date.now()));
+  const st = ps?.stages.find((x) => x.over);
+  return ps && st && ps.over > 0 ? { over: ps.over, label: st.label, due: st.due, out: ps.out } : undefined;
+}
+
 export async function GET(req: NextRequest) {
   const a = await actorOf(req);
   if (!a) return NextResponse.json({ error: "다시 로그인해 주세요." }, { status: 401 });
@@ -97,6 +105,7 @@ export async function GET(req: NextRequest) {
     updated: typeof c.updated === "number" ? c.updated : undefined, signedAt: typeof c.signedAt === "number" ? c.signedAt : undefined,
     start: typeof c.start === "string" ? c.start : undefined, done: Boolean(c.done),
     req: c.req && typeof c.req === "object" ? (c.req as TodayDoc["req"]) : null, idvAlert: typeof c.idvAlert === "number" ? c.idvAlert : undefined,
+    owe: oweOf(c as ContractSum),
   }));
   const rosterFree = ((roster.roster as { linked: unknown }[]) ?? []).filter((r) => !r.linked).length;
   const appLink = roster.ok && rosterFree ? ((roster.unlinked as { id: string; name: string }[]) ?? []) : [];

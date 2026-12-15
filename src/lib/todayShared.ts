@@ -58,7 +58,8 @@ export type TodaySite = {
 };
 /** 오늘 화면에 쓰는 계약서 요약(관리 화면 '계약·견적'). 사장님·실장만 받는다 */
 export type TodayDoc = { id: string; no: string; title: string; client: string; status: string; updated?: number; signedAt?: number; start?: string; done?: boolean;
-  req?: { status: string; created?: number | null; viewed?: number | null } | null; idvAlert?: number };
+  req?: { status: string; created?: number | null; viewed?: number | null } | null; idvAlert?: number;
+  /** 받을 날 지난 돈(서버가 docsShared.payState로 계산. 금액을 볼 수 있는 사람에게만) */ owe?: { over: number; label: string; due: string; out: number } };
 export type TodayJob = { id: string; org: string; status: string; title: string; addr: string; createdAt: string };
 /** 업체 쪽 할 일 (가입 승인, 정산서, 이의 등). 업체 상세 화면 주소를 들고 온다. */
 export type TodayPtn = { id: string; tone: "urgent" | "normal" | "info"; title: string; detail: string; href: string };
@@ -163,6 +164,7 @@ export function todos(d: TodayData, now = Date.now()): Todo[] {
     const soon = c.start ? daysSince(`${c.start}T00:00:00+09:00`, now) >= -7 : Boolean(c.signedAt && now - c.signedAt < 14 * DAY);
     const ds = c.status === "signed" && !c.done && c.no ? doneSite.get(c.no) : undefined;
     if (ds) out.push({ id: `donesign-${c.id}`, tone: "normal", title: `${t(c)} 완료 확인 서명 받기`, detail: [`현장 일지 공사 완료${ds.completedAt ? ` ${ds.completedAt.slice(5).replace("-", "/")}` : ""}`, "계약서 앱에서 손님 서명·잔금"].join(" · "), href });
+    if (c.owe && c.owe.over > 0) out.push({ id: `owe-${c.id}`, tone: "urgent", title: `${t(c)} 받을 돈 확인`, detail: [`${c.owe.label} 받을 날 ${c.owe.due.slice(5).replace("-", "/")} 지남`, `남은 돈 ${c.owe.out.toLocaleString("ko-KR")}원`, "받았으면 계약서 앱에 기록"].join(" · "), href });
     if (c.status === "signed" && !c.done && c.no && !withSite.has(c.no) && soon && d.me?.can.addSite !== false) {
       out.push({ id: `mksite-${c.id}`, tone: "normal", title: `${t(c)} 현장 일지 만들기`, detail: ["서명 끝남", c.start ? `공사 ${c.start.slice(5).replace("-", "/")} 시작` : ""].filter(Boolean).join(" · "), href });
     }

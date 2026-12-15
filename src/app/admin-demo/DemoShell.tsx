@@ -23,7 +23,7 @@ import PartnerDetail from "../admin/partners/[id]/PartnerDetail";
 import { cleanDocInput, docLogText, LEAD_CONTACT_KINDS, LEAD_SOURCES, LEAD_STATUS_LABEL, visitText, type Lead, type LeadContactKind, type LeadLogItem, type LeadSource } from "@/lib/leadShared";
 import type { FieldLog } from "@/lib/fieldLog";
 import { defaultChecklist, demoApprovals, demoContracts, demoKinds, demoLeads, demoOrg, demoOrgLog, demoPartners, demoQuotes, demoSales, demoSalesLog, demoSites, type DemoContract } from "./fixtures";
-import { contractCalc, quoteSum, type ContractData, type ContractSum, type DocMeta, type QuoteBody, type QuoteData } from "@/lib/docsShared";
+import { contractCalc, payOfSum, quoteSum, ymdKst, type ContractData, type ContractSum, type DocMeta, type QuoteBody, type QuoteData } from "@/lib/docsShared";
 import DocsList from "../admin/docs/DocsList";
 import QuoteEditor from "../admin/docs/q/QuoteEditor";
 import ContractEditor from "../admin/docs/c/ContractEditor";
@@ -120,7 +120,8 @@ async function handle(u: URL, method: string, body: unknown): Promise<Response> 
       appLink: ac.root ? demoUnlinked(d) : [],
       // 계약서 할 일(사장님·실장): 실제 서버처럼 계약서 목록 요약
       ...(ac.root || appRoleOf(ac) === "manager" ? { docs: d.contracts.filter((c) => c.status !== "void").map((c) => ({ id: c.id, no: c.data.no ?? "", title: c.data.title ?? "", client: c.data.client?.bizname || c.data.client?.name || "", status: c.status, updated: c.updated, signedAt: c.data.signedAt, start: c.data.work?.start, done: Boolean(c.data.done),
-        req: c.extra.requests.find((r) => r.status !== "void") ?? null, idvAlert: c.extra.idvLog.filter((x) => !x.seen && ["name_mismatch", "birth_mismatch", "used"].includes(x.result)).length || undefined })) } : {}),
+        req: c.extra.requests.find((r) => r.status !== "void") ?? null, idvAlert: c.extra.idvLog.filter((x) => !x.seen && ["name_mismatch", "birth_mismatch", "used"].includes(x.result)).length || undefined,
+        owe: ((ps) => { const st = ps?.stages.find((x) => x.over); return ps && st ? { over: ps.over, label: st.label, due: st.due, out: ps.out } : undefined; })(payOfSum({ id: c.id, status: c.status, sum: contractCalc(c.data).total, date: c.data.date, end: c.data.work?.end, kind: c.data.kind, ...demoMoney(c, false) }, ymdKst(Date.now()))) })) } : {}),
     });
   }
   if (parts[0] === "me" && method === "GET") {
@@ -308,6 +309,17 @@ function docWho(ac: Actor): { role: "owner" | "manager" | "leader"; pii: boolean
   const role = app ?? (hasAny(ac, "contract.view") || hasAny(ac, "contract.edit") ? "leader" : null);
   return role ? { role, pii: hasAny(ac, "cust.pii"), crew: myCrewName(ac) } : null;
 }
+// 목록 한 줄의 받은 돈 재료(실제 DB docs_v5 _doc_csum과 같은 모양, 팀장은 없음)
+function demoMoney(c: { data: ContractData; extra: { changes: { status: string; snap?: Record<string, unknown> }[] } }, leader: boolean): Partial<ContractSum> {
+  if (leader) return {};
+  const ok = c.extra.changes.filter((x) => x.status === "signed" || x.status === "agreed");
+  const ext = ok.reduce((a, x) => a + (Number(x.snap?.total) || 0), 0);
+  const p = c.data.pay;
+  return { pmode: c.data.pmode, pay: p ? { dep: p.dep, mid: p.mid, bal: p.bal, balDays: p.balDays } : undefined,
+    got: (c.data.payments ?? []).reduce((a, x) => a + (Number(x.amount) || 0), 0), ext: ext || undefined,
+    extDue: ok.map((x) => String(x.snap?.due ?? "")).filter(Boolean).sort()[0] };
+}
+
 function cFor(w: NonNullable<ReturnType<typeof docWho>>, d: ContractData): ContractData {
   let x: ContractData = { ...d };
   if (w.role === "manager") { const { costs: _c, crewWage: _w, ...r } = x; void _c; void _w; x = r; }
@@ -566,7 +578,7 @@ function docs(parts: string[], method: string, b: Record<string, unknown>): Resp
       return { id: c.id, no: x.no, title: x.title, status: c.status, date: x.date, client: x.client?.bizname || x.client?.name, clientKind: x.client?.kind, addr: x.site?.addr, start: x.work?.start, end: x.work?.end, workName: x.work?.name,
         sum: w.role === "leader" ? undefined : contractCalc(x).total, vat: x.vat, signedAt: x.signedAt, updated: c.updated, staff: x.staff,
         req, idvAlert: w.role === "leader" ? undefined : c.extra.idvLog.filter((l) => !l.seen && ["name_mismatch", "birth_mismatch", "used"].includes(l.result)).length || undefined,
-        changes: c.extra.changes.length || undefined, doneSign: c.extra.doneSigns[0]?.status, done: Boolean(x.done) };
+        changes: c.extra.changes.length || undefined, doneSign: c.extra.doneSigns[0]?.status, done: Boolean(x.done), kind: x.kind, ...demoMoney(c, w.role === "leader") };
     });
     return json({ ok: true, role: w?.role ?? null, canContract: Boolean(w), canQuote: canQ || qOwnView, quoteOwn: qOwnView, contracts,
       quotes: d.quotes.filter(seeQ).map((q) => ({ id: q.id, no: q.data.no, title: q.data.title, customer: q.data.customer, site: q.data.site, siteType: q.data.siteType, total: q.data.total, vatLabel: q.data.vatLabel, date: q.data.date, updated: q.updated, approved: Boolean(q.data.quote?.approval), sample: q.data.quote?.sample })) });

@@ -225,7 +225,7 @@ export function demoContracts(): DemoContract[] {
         site: { addr: "예시 수원 영통 예시상가 2층", type: "상가", py: "15" },
         work: { name: "원룸 원상복구 철거", start: ymd(-8), end: ymd(-7) },
         items: [{ name: "칸막이·천장 철거", qty: "15", unit: "평", price: 90000, waste: "포함" }],
-        pay: { dep: 30, mid: 0, bal: 70, balDays: 7 }, payments: [{ id: "q1", kind: "dep", date: ymd(-12), amount: 430000, method: "계좌이체", payer: "예시상회" }, { id: "q2", kind: "bal", date: ymd(-6), amount: 1003000, method: "계좌이체", payer: "예시상회" }],
+        pay: { dep: 30, mid: 0, bal: 70, balDays: 3 }, payments: [{ id: "q1", kind: "dep", date: ymd(-12), amount: 430000, method: "계좌이체", payer: "예시상회" }, { id: "q2", kind: "bal", date: ymd(-6), amount: 1003000, method: "계좌이체", payer: "예시상회" }],
         special: [], ...COND, staff: ["예시팀장"], sup: SUP, signedAt: msAgo(290), signer: "예시대표",
         done: { date: ymd(-7), signer: "예시대표", via: "현장 서명", memo: "마감 확인" } },
       extra: { requests: [{ status: "signed", created: msAgo(300), viewed: msAgo(295), signed: msAgo(290), signer: "예시대표" }], idvLog: [],

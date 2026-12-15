@@ -9,6 +9,8 @@ export type ContractSum = {
   client?: string; clientKind?: string; addr?: string; start?: string; end?: string; workName?: string;
   sum?: number; vat?: string; signedAt?: number; created?: number; updated?: number; staff?: string[];
   req?: DocReq; idvAlert?: number; changes?: number; doneSign?: string; done?: boolean;
+  /** docs_v5: 받은 돈 재료(팀장에게는 없음) */
+  pmode?: string; pay?: { dep?: string | number; mid?: string | number; bal?: string | number; balDays?: string | number }; got?: number; ext?: number; extDue?: string;
 };
 
 export type QuoteSum = {
@@ -353,3 +355,50 @@ export function contractMissing(c: Partial<ContractData>): { label: string; sec:
   if (k.pct !== 100) m.push({ label: "지급 비율 100%", sec: "pay" });
   return m;
 }
+
+// ── 받은 돈·남은 돈(계약서 앱 core.js payState + op.js 추가 공사 판과 같은 규칙) ─────────────
+// 받은 돈을 계약금 → 중도금 → 잔금 → 추가 공사 순서로 채운다. 기한이 지나도 남아 있으면 연체.
+// 기한: 계약금 = 계약일, 중도금 = 공사 끝나는 날, 잔금 = 공사 끝나는 날 + 잔금 기한(일), 추가 공사 = 확인서의 가장 이른 받는 날(없으면 잔금 기한)
+export type PayStage = { key: "dep" | "mid" | "bal" | "ext"; label: string; amt: number; paid: number; rem: number; due: string; over: boolean };
+export type PayState = { total: number; got: number; out: number; extra: number; over: number; stages: PayStage[]; next?: PayStage };
+export type PayInput = { total: number; pay?: { dep?: string | number; mid?: string | number; bal?: string | number; balDays?: string | number }; got: number; date?: string; end?: string; ext?: number; extDue?: string };
+
+export function addDaysYmd(s: string, n: number): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return "";
+  const d = new Date(`${s}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+export function payState(x: PayInput, today: string): PayState {
+  const p = x.pay ?? {};
+  const keys = (["dep", "mid", "bal"] as const).filter((k) => num(p[k]) > 0);
+  const amts: Record<PayStage["key"], number> = { dep: 0, mid: 0, bal: 0, ext: Math.max(0, num(x.ext)) };
+  let acc = 0;
+  keys.forEach((k, i) => { if (i === keys.length - 1) amts[k] = x.total - acc; else { amts[k] = Math.round((x.total * num(p[k])) / 100); acc += amts[k]; } });
+  const end = x.end && /^\d{4}-\d{2}-\d{2}$/.test(x.end) ? x.end : "";
+  const bd = end ? addDaysYmd(end, num(p.balDays)) : "";
+  const due: Record<PayStage["key"], string> = { dep: x.date ?? "", mid: end, bal: bd, ext: x.extDue || bd };
+  let left = Math.max(0, x.got);
+  const stages = (["dep", "mid", "bal", "ext"] as const).filter((k) => amts[k] > 0).map((k) => {
+    const amt = amts[k], paid = Math.min(amt, left);
+    left -= paid;
+    const rem = amt - paid;
+    return { key: k, label: k === "ext" ? "추가 공사" : PAY_KIND[k], amt, paid, rem, due: due[k], over: rem > 0 && Boolean(due[k]) && due[k] < today };
+  });
+  const total = x.total + amts.ext;
+  return { total, got: x.got, out: Math.max(0, total - x.got), extra: Math.max(0, x.got - total), over: stages.filter((s) => s.over).reduce((a, s) => a + s.rem, 0), stages, next: stages.find((s) => s.rem > 0) };
+}
+/** 목록 한 줄의 받은 돈 상태. 계약서 앱 목록처럼 서명 끝난 계약서만(설비 업체 계약 제외), 금액을 볼 수 있는 사람에게만 */
+export function payOfSum(c: ContractSum, today: string): PayState | null {
+  if (c.status !== "signed" || typeof c.sum !== "number" || !c.sum || typeof c.got !== "number") return null;
+  if (c.kind === "plumb" && c.pmode !== "sub") return null;
+  return payState({ total: c.sum, pay: c.pay, got: c.got, date: c.date, end: c.end, ext: c.ext, extDue: c.extDue }, today);
+}
+/** 계약서 앱 목록 paytag와 같은 말: '미수 ○원 · 잔금 12/20까지' / '연체 ○원 · 잔금 12/10 지남' / '완납' */
+export function payTag(ps: PayState): { text: string; tone: "done" | "due" | "over" } {
+  if (!ps.out) return { text: "다 받음", tone: "done" };
+  const n = ps.next;
+  return { text: `${ps.over ? "기한 지남" : "받을 돈"} ${won(ps.out)}${n ? ` · ${n.label}${n.due ? ` ${dayShort(n.due)}${n.over ? " 지남" : "까지"}` : ""}` : ""}`, tone: ps.over ? "over" : "due" };
+}
+/** 오늘 날짜(한국 시간) YYYY-MM-DD */
+export const ymdKst = (ms: number) => new Date(ms + 9 * 3600000).toISOString().slice(0, 10);

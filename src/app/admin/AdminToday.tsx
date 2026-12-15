@@ -29,13 +29,13 @@ function fetchToday(): Promise<{ ok: boolean; data: unknown }> {
 
 const TODO_TONE: Record<string, Tone> = { urgent: "urgent", normal: "wait", info: "none" };
 /** 큰 카드 버튼 이름: '열기' 대신 할 일 그대로 */
-const OPEN_LABEL: Record<string, string> = { pnote: "메모 보기", lead: "상담 열기", next: "상담 열기", quoted: "상담 열기", stale: "상담 열기", late: "완료 처리하기", crew: "팀장 정하기", job: "견적 요청 보기", ptn: "업체에서 보기", idv: "계약서 열기", sign: "계약서 열기", wait: "계약서 열기", mksite: "계약서 열기", donesign: "계약서 열기" };
+const OPEN_LABEL: Record<string, string> = { pnote: "메모 보기", lead: "상담 열기", next: "상담 열기", quoted: "상담 열기", stale: "상담 열기", late: "완료 처리하기", crew: "팀장 정하기", job: "견적 요청 보기", ptn: "업체에서 보기", idv: "계약서 열기", sign: "계약서 열기", wait: "계약서 열기", mksite: "계약서 열기", donesign: "계약서 열기", owe: "계약서 열기" };
 const openLabel = (id: string) => OPEN_LABEL[id.split("-")[0]] ?? "열기";
 
 /** 묶음 오른쪽 '전체 보기 ›' (모든 묶음이 같은 모양) */
 // 할 일 종류(할 일 id 앞부분으로 나눔). 할 일이 많을 때 종류별로 골라 본다
 type Area = "all" | "lead" | "site" | "doc" | "ptn";
-const AREA_OF: Record<string, Exclude<Area, "all">> = { pnote: "lead", lead: "lead", next: "lead", quoted: "lead", stale: "lead", late: "site", crew: "site", idv: "doc", sign: "doc", wait: "doc", mksite: "doc", donesign: "doc", job: "ptn", ptn: "ptn" };
+const AREA_OF: Record<string, Exclude<Area, "all">> = { pnote: "lead", lead: "lead", next: "lead", quoted: "lead", stale: "lead", late: "site", crew: "site", idv: "doc", sign: "doc", wait: "doc", mksite: "doc", donesign: "doc", owe: "doc", job: "ptn", ptn: "ptn" };
 const AREA_LABEL: Record<Exclude<Area, "all">, string> = { lead: "상담", site: "현장", doc: "계약서", ptn: "업체" };
 const areaOf = (id: string) => AREA_OF[id.split("-")[0]] ?? "lead";
 
@@ -148,9 +148,9 @@ export default function AdminToday() {
   if (can.addLead) shortcuts.push({ label: "새 상담 넣기", sub: "전화·당근·셀인해로 받은 문의", href: "/admin/leads?new=1" });
   if (can.addSales) shortcuts.push({ label: "새 연락처 넣기", sub: "영업 목록에 새로 넣어요", href: "/admin/sales?new=1" });
   if (can.quote) shortcuts.push({ label: "새 견적서", sub: "상담 화면에서 쓰면 손님 정보가 채워지고 그 상담에 이어져요", href: "/admin/docs/q/new" });
-  if (data.docs) shortcuts.push({ label: "계약·견적", sub: "작성 중 계약서, 서명 진행, 본인인증 기록", href: "/admin/docs" });
+  if (data.docs) shortcuts.push({ label: "계약·견적", sub: "작성 중 계약서, 서명 진행, 받을 돈, 본인인증 기록", href: "/admin/docs" });
   if (can.addSite) shortcuts.push({ label: "새 현장 만들기", sub: "현장 목록에서 새로 만들어요", href: "/admin/sites?new=1" });
-  if (can.contractApp) shortcuts.push({ label: "계약서 앱", sub: me.root ? "완료 확인 서명·손님 휴대폰으로 바로 서명받기·인건비" : "완료 확인 서명·손님 휴대폰으로 바로 서명받기. 이 아이디·비밀번호로 들어가요", href: CONTRACT_APP.home, ext: true });
+  if (can.contractApp) shortcuts.push({ label: "계약서 앱", sub: me.root ? "완료 확인 서명·받은 돈 기록·손님 휴대폰으로 바로 서명받기·인건비" : "완료 확인 서명·받은 돈 기록·손님 휴대폰으로 바로 서명받기. 이 아이디·비밀번호로 들어가요", href: CONTRACT_APP.home, ext: true });
   if (!me.root) shortcuts.push({ label: "내 계정", sub: "비밀번호·알림", href: "/admin/account" });
 
   const hero = (

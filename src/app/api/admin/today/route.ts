@@ -116,6 +116,7 @@ export async function GET(req: NextRequest) {
       type: l.quote?.type ?? "",
       siteId: l.siteId,
       ...(l.fromSales?.name ? { fromSales: l.fromSales.name } : {}),
+      ...(l.assignee ? { assignee: l.assignee } : {}),
       ...(l.visitAt && l.status === "visit" ? { visitAt: l.visitAt } : {}),
       ...(l.nextAt && l.status !== "won" && l.status !== "lost" ? { nextAt: l.nextAt } : {}),
     })),
@@ -139,6 +140,7 @@ export async function GET(req: NextRequest) {
     ...(seeDocs ? { docs } : {}),
     errors,
     me: {
+      id: a.id,
       root: a.root,
       name: a.name,
       crew: myCrewName(a),

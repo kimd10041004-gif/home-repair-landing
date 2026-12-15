@@ -50,6 +50,9 @@ export default function AdminToday() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [area, setArea] = useState<Area>("all");
+  // 직원이 맡은 상담 묶음 펼치기·담당 이름
+  const [staffOpen, setStaffOpen] = useState(false);
+  const [names, setNames] = useState<Record<string, string>>({});
 
   const apply = useCallback((r: { ok: boolean; data: unknown }) => {
     if (r.ok) {
@@ -59,6 +62,12 @@ export default function AdminToday() {
   }, []);
   const load = useCallback(() => { setBusy(true); return fetchToday().then(apply).finally(() => setBusy(false)); }, [apply]);
 
+  // 담당 직원 이름(직원이 맡은 상담을 '박예시 담당'으로 보여 줄 때). 못 읽어도 '직원'으로
+  useEffect(() => {
+    fetch("/api/admin/staff/people", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null))
+      .then((d: { people?: { id: string; name: string }[] } | null) => setNames(Object.fromEntries((d?.people ?? []).map((p) => [p.id, p.name]))))
+      .catch(() => undefined);
+  }, []);
   useEffect(() => {
     fetchToday().then(apply);
     const onShow = () => {
@@ -76,7 +85,18 @@ export default function AdminToday() {
       </Page>
     );
 
-  const list = todos(data);
+  const all = todos(data);
+  // 다른 직원이 맡은 상담 일(새 문의·다시 연락·견적 답·멈춤)은 내 할 일에서 빼서 '직원이 맡은 상담'으로 따로 묶는다.
+  // 담당이 없는 상담은 내 일(담당을 정하거나 직접 연락)
+  const leadOf = new Map(data.leads.map((l) => [l.id, l]));
+  const otherOf = (t: { id: string }) => {
+    if (areaOf(t.id) !== "lead" || !data.me?.id) return undefined;
+    const l = leadOf.get(t.id.slice(t.id.indexOf("-") + 1));
+    return l?.assignee && l.assignee !== data.me.id ? l.assignee : undefined;
+  };
+  const list = all.filter((t) => !otherOf(t));
+  const staffList = all.filter((t) => otherOf(t));
+  const staffNames = [...new Set(staffList.map((t) => otherOf(t)!))].map((id) => names[id] ?? (id === "p-root" ? "사장님" : "직원"));
   const st = stages(data);
   const me = data.me ?? { root: true, name: "사장님", can: ALL_CAN };
   const can = me.can;
@@ -232,6 +252,20 @@ export default function AdminToday() {
             ))}
           </Group>
         ))}
+
+      {/* 4-1. 직원이 맡은 상담: 내 할 일은 아니고, 늦은 게 있는지만 보기 */}
+      {staffList.length > 0 && (
+        <Group title="직원이 맡은 상담" aside={<SeeAll href="/admin/leads" />}>
+          <Row tone={staffList.some((t) => t.tone === "urgent") ? "urgent" : "wait"} onClick={() => setStaffOpen((x) => !x)}
+            title={`${staffNames.slice(0, 3).join(", ")}${staffNames.length > 3 ? ` 외 ${staffNames.length - 3}명` : ""} · ${staffList.length}건`}
+            sub={staffList.some((t) => t.tone === "urgent") ? `늦거나 급한 것 ${staffList.filter((t) => t.tone === "urgent").length}건 · 담당자가 처리해요` : "담당자가 처리해요"}
+            right={<span className="text-[14px] font-medium text-[#4e5968]">{staffOpen ? "접기" : "펼치기"}</span>} />
+          {staffOpen && staffList.map((t) => {
+            const who = otherOf(t)!;
+            return <Row key={t.id} tone={TODO_TONE[t.tone]} title={t.title} sub={t.detail} href={t.href} right={<Chip tone="neutral">{names[who] ?? "직원"} 담당</Chip>} />;
+          })}
+        </Group>
+      )}
 
       {/* 5. 영업 연락 */}
       {can.sales && (

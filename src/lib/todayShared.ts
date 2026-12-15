@@ -18,6 +18,8 @@ export type TodayLead = {
   total: number;
   type: string;
   siteId: string;
+  /** 담당 직원 id(사장님·실장 화면에서 '직원이 맡은 상담'을 따로 묶을 때) */
+  assignee?: string;
   /** 영업 연락처에서 넘어온 상담이면 그 연락처 이름(영업 담당 '내 영업 상담') */
   fromSales?: string;
   /** 방문 약속(YYYY-MM-DDTHH:mm) */
@@ -49,7 +51,7 @@ export type TodayJob = { id: string; org: string; status: string; title: string;
 /** 업체 쪽 할 일 (가입 승인, 정산서, 이의 등). 업체 상세 화면 주소를 들고 온다. */
 export type TodayPtn = { id: string; tone: "urgent" | "normal" | "info"; title: string; detail: string; href: string };
 /** 로그인한 사람이 할 수 있는 일(오늘 화면에서 무엇을 보여 줄지) */
-export type TodayMe = { root: boolean; name: string; can: { leads: boolean; addLead: boolean; sites: boolean; addSite: boolean; sched: boolean; ptn: boolean; sales: boolean; addSales: boolean; contractApp: boolean; quote: boolean };
+export type TodayMe = { id?: string; root: boolean; name: string; can: { leads: boolean; addLead: boolean; sites: boolean; addSite: boolean; sched: boolean; ptn: boolean; sales: boolean; addSales: boolean; contractApp: boolean; quote: boolean };
   /** 계약서 앱 일정에 적히는 내 이름(팀장 이름 연결 또는 직원 이름). 사장님은 없음 */ crew?: string | null;
   /** 팀장 이름이 직원 계정에 묶였는지 */ linked?: boolean;
   /** 맡은 현장 위주로 보는 사람(현장은 보지만 새 현장은 못 만듦) */ leader?: boolean };

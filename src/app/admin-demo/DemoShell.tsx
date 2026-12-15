@@ -590,6 +590,34 @@ function docs(parts: string[], method: string, b: Record<string, unknown>): Resp
     if (pt) { d.doclinks[id] = { partnerId: pt.id, quoteId: qq!.id, by: ac.root ? "사장님" : ac.name, at: new Date().toISOString() }; return json({ ok: true, id, no: data.no, voided: 0, partnerLinked: { id: pt.id, name: pt.name } }); }
     return json({ ok: true, id, no: data.no, voided: 0 });
   }
+  // 현장 진입 정보·고객 진행 상황(실제 DB oa_doc_acc·oa_doc_prog, docs_v9). 예시라 링크는 가짜 주소
+  if (parts[1] === "c" && parts[2] && (parts[3] === "acc" || parts[3] === "prog")) {
+    const c = d.contracts.find((x) => x.id === parts[2]);
+    if (!w || !c || !mine(c)) return json({ error: "계약서를 찾을 수 없어요." }, 404);
+    const ex = c.extra as typeof c.extra & { demoAcc?: Record<string, unknown> | null; demoProg?: { link: { url: string; views: number } | null; posts: { id: string; day: string; body: string; photos: number; by: string }[] } };
+    if (parts[3] === "acc") {
+      if (ex.demoAcc === undefined) ex.demoAcc = c.extra.access ? { ...c.extra.access, views: [] } : null;
+      if (method === "GET") return json({ ok: true, data: ex.demoAcc });
+      if (b.op === "new") { ex.demoAcc = { status: "pending", created: Date.now(), purge: Date.now() + 5 * 864e5, views: [], link: "https://example.invalid/a/?t=demo" }; return json({ ok: true, link: "https://example.invalid/a/?t=demo" }); }
+      if (b.op === "view") { if (ex.demoAcc?.status !== "filled") return json({ error: "손님이 아직 입력하지 않았어요." }, 409); (ex.demoAcc.views as unknown[]).push({ by: "사장님", at: Date.now() }); return json({ ok: true, data: { gate: "예시 1234#", door: "예시 0000", memo: "예시 메모" } }); }
+      if (b.op === "delete") { if (ex.demoAcc) ex.demoAcc = { ...ex.demoAcc, status: "deleted", deleted: Date.now(), reason: "manual" }; return json({ ok: true }); }
+      return json({ error: "입력한 내용을 확인해 주세요." }, 400);
+    }
+    if (!ex.demoProg) ex.demoProg = { link: c.extra.progress.link ? { url: "https://example.invalid/p/?t=demo", views: c.extra.progress.link.views } : null, posts: c.extra.progress.posts ? [{ id: "pDemo1", day: ymdNow, body: "예시 소식: 오늘 주방 철거를 마쳤어요.", photos: 2, by: "예시팀장 팀장" }] : [] };
+    const pg = ex.demoProg;
+    if (method === "GET") return json({ ok: true, data: pg });
+    const a = (b.arg ?? {}) as Record<string, unknown>;
+    if (c.status !== "signed") return json({ error: "서명이 끝난 계약만 보낼 수 있어요." }, 409);
+    if (b.op === "link") { pg.link = pg.link ?? { url: "https://example.invalid/p/?t=demo", views: 0 }; return json({ ok: true, url: pg.link.url }); }
+    if (b.op === "revoke") { pg.link = null; return json({ ok: true }); }
+    if (b.op === "post") {
+      const old = pg.posts.find((x) => x.id === a.id);
+      if (old) { old.day = String(a.day); old.body = String(a.body ?? ""); return json({ ok: true, id: old.id }); }
+      const id = `pDemo${Date.now().toString(36)}`; pg.posts.unshift({ id, day: String(a.day), body: String(a.body ?? ""), photos: 0, by: "대표" }); return json({ ok: true, id });
+    }
+    if (b.op === "delete") { pg.posts = pg.posts.filter((x) => x.id !== a.id); return json({ ok: true }); }
+    return json({ error: "입력한 내용을 확인해 주세요." }, 400);
+  }
   // 받은 돈·비용·인건비·완료확인서(실제 DB oa_doc_contract_act와 같은 규칙, docs_v8)
   if (parts[1] === "c" && parts[2] && parts[3] === "act" && method === "POST") {
     const c = d.contracts.find((x) => x.id === parts[2]);

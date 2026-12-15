@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CONTRACT_APP } from "../../../adminLinks";
 import {
-  ACCESS_STATUS, CHECK_ITEMS, CHECK_LABEL, CLIENT_KIND, CONSENT_LABEL, CONTRACT_STATUS, IDV_RESULT, PAPER_KIND, PAY_KIND, REQ_STATUS, VAT_LABEL, WASTE,
+  CHECK_ITEMS, CHECK_LABEL, CLIENT_KIND, CONSENT_LABEL, CONTRACT_STATUS, IDV_RESULT, PAPER_KIND, PAY_KIND, REQ_STATUS, VAT_LABEL, WASTE,
   consentKeys, contractCalc, contractMissing, dayShort, msText, num, payState, reqText, won, ymdKst, type ContractDetail, type ContractData, type DocMeta,
 } from "@/lib/docsShared";
 import { useBase, useLeadParam, withAs } from "../../form";
@@ -15,6 +15,7 @@ import { SideButton } from "../../../SidePane";
 import ChangeOrders from "./ChangeOrders";
 import PartnerJob from "./PartnerJob";
 import { DoneCard, PayCard, ProfitCard, type PayOpen } from "./ContractMoney";
+import { AccessCard, ProgressCard } from "./ContractSite";
 import { contractBlocks, type BodyBlock } from "@/lib/contractBody";
 import { ask, ErrorState, Chip, ContactBar, DetailLayout, Empty, Group, Icon, MoreMenu, NextCard, Notice, Page, PageHead, Row, Sheet, Skeleton, Slot, btn, btnBlock, ghostOnWhite, smallGhost, useNotice, NoticeLine, type ChipTone } from "../../../ds";
 
@@ -329,6 +330,9 @@ export default function ContractView({ id }: { id: string }) {
             <ChangeOrders cid={id} list={r.changes} canEdit={Boolean(meta?.canEditContract)} status={r.status} origTotal={contractCalc(c).total} contractVat={c.vat}
               workStart={c.work?.start} workEnd={c.work?.end} title={c.title || c.site?.addr || "현장"} onChanged={() => setTick((n) => n + 1)} lim={lim} />
 
+            {c.kind !== "plumb" && <ProgressCard cid={id} c={c} status={r.status} />}
+            {c.kind !== "plumb" && <AccessCard cid={id} c={c} status={r.status} onChanged={() => setTick((n) => n + 1)} />}
+
             {!lim && <PartnerJob cid={id} />}
 
             {!lim && (r.idvLog.length > 0 || c.idv) && (
@@ -355,11 +359,9 @@ export default function ContractView({ id }: { id: string }) {
               {!phone && !client.name && !c.fill?.name ? <li className="px-4 py-3 text-[14px] text-[#8b95a1]">손님 정보가 가려져 있어요.</li> : null}
             </Group>
 
-            {(r.papers.length > 0 || r.access || r.progress.link || r.progress.posts > 0 || r.files.length > 0) && (
+            {(r.papers.length > 0 || r.files.length > 0) && (
               <Group title="딸린 것">
                 {r.papers.map((p, i) => <Row key={`p-${i}`} title={PAPER_KIND[p.kind] ?? p.kind} chip={{ text: REQ_STATUS[p.status] ?? p.status, tone: p.status === "signed" ? "success" : "warn" }} sub={[p.signer, p.signed ? `서명 ${msText(p.signed)}` : p.created ? `보냄 ${msText(p.created)}` : ""].filter(Boolean).join(" · ") || undefined} />)}
-                {r.access && <Row title="현장 진입 정보" chip={{ text: ACCESS_STATUS[r.access.status] ?? r.access.status, tone: r.access.status === "filled" ? "success" : "neutral" }} sub={[r.access.filled ? `입력 ${msText(r.access.filled)}` : "", r.access.purge && !r.access.deleted ? `${msText(r.access.purge)} 자동 삭제` : "", r.access.reason].filter(Boolean).join(" · ") || undefined} />}
-                {(r.progress.link || r.progress.posts > 0) && <Row title="손님 진행 공유" sub={[r.progress.link ? `링크 열람 ${r.progress.link.views}번` : "링크 없음", `소식 ${r.progress.posts}개`].join(" · ")} />}
                 {r.files.length > 0 && <Row title="첨부 사진·서류" sub={Object.entries(r.files.reduce<Record<string, number>>((m, f) => ({ ...m, [f.kind]: (m[f.kind] ?? 0) + 1 }), {})).map(([k, n]) => `${k} ${n}`).join(" · ")} />}
               </Group>
             )}

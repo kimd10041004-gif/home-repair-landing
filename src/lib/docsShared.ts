@@ -234,30 +234,93 @@ export const quoteAutoTitle = (q: QuoteBody & { tpl?: string }) => {
   return base + (a ? ` (${type === "store" && q.bizKind ? `${q.bizKind}, ` : ""}${a.toLocaleString("ko-KR", { maximumFractionDigits: 1 })}평)` : "");
 };
 
-/** 견적서 → 새 계약서(op.js fromQuote와 같게). 서버가 newContract 기본값(조건·공급자)을 채운다 */
-export function contractFromQuote(qid: string, d: QuoteData): ContractData & { quoteId: string; quoteNo: string } {
+/** 비율 합(소수 둘째 자리까지). 33.3+33.3+33.4처럼 소수 비율을 더하면 컴퓨터 계산으로 99.99999…가 되는 일을 막는다(quote.js stageAmounts·DB numeric과 같은 결과) */
+export const pctTotal = (xs: unknown[]) => Math.round(xs.reduce<number>((a, x) => a + num(x as string), 0) * 100) / 100;
+
+/** 견적서 대금 단계 → 계약서 대금(계약금·중도금·잔금). 합이 100%가 아니거나 0·음수 단계가 있으면 undefined(계약서 기본 비율 그대로).
+ *  - 1단계: 이름이 계약금·선금·착수면 계약금 100%, 아니면 잔금 100%(원본 op.js는 늘 잔금)
+ *  - 4단계 이상: 원본은 버렸다. 첫 단계=계약금, 마지막=잔금, 사이 단계는 중도금으로 더하고 시점에 단계별로 적는다 */
+export function payFromStages(stages: { name?: string; pct?: string; when?: string }[] | undefined): { pay: { dep: number; mid: number; bal: number; midWhen?: string }; plan?: string } | undefined {
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const st = (stages ?? []).map((x) => ({ name: (x.name ?? "").trim(), when: (x.when ?? "").trim(), p: r2(num(x.pct)) })).filter((x) => x.p !== 0);
+  if (!st.length || st.some((x) => !(x.p > 0)) || pctTotal(st.map((x) => x.p)) !== 100) return undefined;
+  if (st.length === 1) return { pay: /계약|선금|착수/.test(st[0].name) ? { dep: 100, mid: 0, bal: 0 } : { dep: 0, mid: 0, bal: 100 } };
+  const dep = st[0].p, mids = st.slice(1, -1);
+  // 잔금은 100에서 뺀 값(소수 둘째 자리): 화면·DB 어디서 더해도 정확히 100
+  const mid = r2(pctTotal(mids.map((x) => x.p)));
+  const bal = mids.length ? r2(100 - dep - mid) : r2(100 - dep);
+  if (!mids.length) return { pay: { dep, mid: 0, bal } };
+  if (mids.length === 1) return { pay: { dep, mid, bal, midWhen: mids[0].when } };
+  const each = (x: { name: string; when: string; p: number }, i: number) => `${x.name || `중도금${i + 1}`} ${x.p}%${x.when ? ` ${x.when}` : ""}`;
+  const short = mids.map((x, i) => `${x.name || `중도금${i + 1}`} ${x.p}%`).join("·");
+  return { pay: { dep, mid, bal, midWhen: short.length <= 40 ? short : `${mids.length}회 나눠 받음(특약 참고)` },
+    plan: `대금 지급: ${st.map((x, i) => (i === 0 ? `${x.name || "계약금"} ${x.p}%${x.when ? ` ${x.when}` : ""}` : i === st.length - 1 ? `${x.name || "잔금"} ${x.p}%${x.when ? ` ${x.when}` : ""}` : each(x, i - 1))).join(", ")}` };
+}
+
+/** 견적서 → 새 계약서(op.js fromQuote와 같게, 아래 세 곳은 고침). 서버가 newContract 기본값(조건·공급자)을 채운다
+ *  - 대금 비율: payFromStages(소수 비율 합 오차, 4단계 이상)
+ *  - 수량이 소수라 '수량 × 단가'가 원 단위로 안 떨어지는 줄: 견적서는 줄마다 반올림하고 계약서는 안 해서 합계·부가세·대금이 견적서와 달라졌다.
+ *    그 줄만 '1식 × 견적 금액'으로 옮기고 원래 수량·단가는 설명에 남긴다(계약서 합계 = 견적서 합계) */
+const own = (m: Record<string, string>, k?: string) => (k && Object.prototype.hasOwnProperty.call(m, k) ? m[k] : "");
+export function contractFromQuote(qid: string, d: QuoteData): ContractData & { quoteId: string; quoteNo: string; plan?: string } {
   const q = d.quote ?? {};
   const c = quoteSum(q);
   const biz = q.customerType === "biz";
   const py = num(q.area);
-  const st = (q.stages ?? []).filter((x) => num(x.pct));
-  const pctSum = st.reduce((a, x) => a + num(x.pct), 0);
-  const pay = pctSum !== 100 ? undefined
-    : st.length === 1 ? { dep: 0, mid: 0, bal: 100 }
-    : st.length === 2 ? { dep: num(st[0].pct), mid: 0, bal: num(st[1].pct) }
-    : st.length === 3 ? { dep: num(st[0].pct), mid: num(st[1].pct), bal: num(st[2].pct), midWhen: st[1].when || "" } : undefined;
+  const pp = payFromStages(q.stages);
+  const fmtQ = (n: number) => n.toLocaleString("ko-KR", { maximumFractionDigits: 4 });
   return {
     quoteId: qid, quoteNo: q.no || d.no || "",
     client: biz ? { kind: "biz", bizname: q.customer || "", name: q.custCeo || "", bizno: q.custRegno || "", phone: q.phone || "" } : { kind: "person", name: q.customer || "", phone: q.phone || "" },
-    site: { addr: q.site || "", type: ({ apt: "아파트", oneroom: "원룸", officetel: "오피스텔", store: "상가" } as Record<string, string>)[q.siteType ?? ""] || "기타",
-      ...(py ? { py: String(py), m2: String(Math.round(py * 3.3058 * 10) / 10) } : {}) },
+    site: { addr: q.site || "", type: own(SITE_TYPE, q.siteType) || "기타",
+      ...(py > 0 ? { py: String(py), m2: String(Math.round(py * 3.3058 * 10) / 10) } : {}) },
     // 견적서 제목 끝의 '견적'은 계약서 공사명에 맞지 않아 뺀다(예: '○○ 아파트 철거 견적' → '○○ 아파트 철거')
     work: { name: (q.title || "").replace(/\s*견적(서)?\s*$/, "").trim() },
-    items: c.rows.map((r) => ({ name: r.name || "", desc: r.spec || "", unit: r.unit || "식", qty: String(r.qty || ""), price: r.price, waste: /폐기물 포함/.test(r.spec || "") ? "포함" : /폐기물 별도/.test(r.spec || "") ? "별도" : "" })),
+    items: c.rows.map((r) => {
+      const waste = /폐기물 포함/.test(r.spec || "") ? "포함" : /폐기물 별도/.test(r.spec || "") ? "별도" : "";
+      const qty = String(r.qty || "");
+      if (num(qty) * r.price === r.amt) return { name: r.name || "", desc: r.spec || "", unit: r.unit || "식", qty, price: r.price, waste };
+      const was = `${fmtQ(r.qty)}${r.unit || ""} × ${won(r.price)}`;
+      return { name: r.name || "", desc: r.spec ? `${was} · ${r.spec}` : was, unit: "식", qty: "1", price: r.amt, waste };
+    }),
     discount: c.disc,
-    vat: ({ excl: "excl", add: "excl", incl: "incl", none: "none" } as Record<string, string>)[q.vat ?? ""] || "excl",
-    ...(pay ? { pay } : {}),
+    vat: own({ excl: "excl", add: "excl", incl: "incl", none: "none" }, q.vat) || "excl",
+    ...(pp ? { pay: pp.pay } : {}),
+    ...(pp?.plan ? { plan: pp.plan } : {}),
   };
+}
+
+/** 상담(홈페이지 문의)에서 계약서로 넘길 내용: 손님 이름·전화(연락처를 볼 수 있을 때만)·지역·평수·유형 */
+export type LeadForDoc = { name?: string; phone?: string; area?: string; piiHidden?: boolean; quote?: { kind?: string; type?: string; pyeong?: number } | null };
+export function siteTypeOfLead(l: LeadForDoc): string {
+  const t = l.quote?.type ?? "";
+  if (l.quote?.kind === "store") return "상가";
+  return /아파트/.test(t) ? "아파트" : /빌라|다세대/.test(t) ? "빌라·다세대" : /오피스텔/.test(t) ? "오피스텔" : /원룸/.test(t) ? "원룸" : /상가|매장|사무실|음식/.test(t) ? "상가" : "";
+}
+
+type Prefill = ContractData & { quoteId?: string; quoteNo?: string };
+/** 새 계약서 처음 값 만들기: 계약서 앱 기본값(blank) ← 견적서 내용 ← 비어 있는 칸만 상담 내용.
+ *  견적서에 쓴 값은 상담 값으로 덮지 않는다. 연락처를 볼 수 없는 사람(piiHidden)에게는 전화를 채우지 않는다 */
+export function contractPrefill<T extends Prefill>(blank: T, fq?: (ContractData & { quoteId: string; quoteNo: string; plan?: string }) | null, lead?: LeadForDoc | null): T {
+  const out: T = { ...blank, client: { ...blank.client }, site: { ...blank.site }, work: { ...blank.work }, pay: { ...blank.pay }, special: [...(blank.special ?? [])] };
+  if (fq) {
+    const { plan, ...rest } = fq;
+    Object.assign(out, rest, { client: { ...out.client, ...fq.client }, site: { ...out.site, ...fq.site }, work: { ...out.work, ...fq.work }, pay: fq.pay ? { ...out.pay, ...fq.pay } : out.pay, special: out.special });
+    if (plan) { const sp = out.special ?? []; const i = sp.findIndex((x) => !x?.trim()); if (i >= 0) sp[i] = plan; else sp.push(plan); out.special = sp; }
+  }
+  if (lead) {
+    const cl = out.client ?? {}, si = out.site ?? {};
+    // 사업자 손님은 상담 이름이 대표자인지 알 수 없어 이름을 넣지 않는다
+    if (cl.kind !== "biz" && !cl.name?.trim() && lead.name?.trim()) cl.name = lead.name.trim();
+    if (!cl.phone?.trim() && !lead.piiHidden && lead.phone?.trim()) cl.phone = lead.phone.trim();
+    if (!si.addr?.trim() && lead.area?.trim()) si.addr = lead.area.trim();
+    const lp = Number(lead.quote?.pyeong) || 0;
+    if (!(num(si.py) > 0) && lp > 0) { si.py = String(lp); si.m2 = String(Math.round(lp * 3.3058 * 10) / 10); }
+    const lt = siteTypeOfLead(lead);
+    if (!fq && lt) si.type = lt;
+    out.client = cl; out.site = si;
+  }
+  return out;
 }
 
 /** 계약 금액(core.js calc와 같은 식): 항목 수량×단가 합 − 할인, 부가세 방식, 계약금·중도금·잔금(마지막 단계가 나머지), 인지세 */
@@ -272,7 +335,8 @@ export function contractCalc(c: ContractData) {
   const pays = { dep: 0, mid: 0, bal: 0 };
   let acc = 0;
   keys.forEach((k, i) => { if (i === keys.length - 1) pays[k] = total - acc; else { pays[k] = Math.round((total * num(p[k])) / 100); acc += pays[k]; } });
-  const pct = num(p.dep) + num(p.mid) + num(p.bal);
+  // 비율 합은 소수 둘째 자리까지(DB 서명 요청 검사와 같은 값). 금액 계산은 원본 그대로
+  const pct = pctTotal([p.dep, p.mid, p.bal]);
   const stamp = total > 1e7 ? (total <= 3e7 ? 20000 : total <= 5e7 ? 40000 : total <= 1e8 ? 70000 : total <= 1e9 ? 150000 : 350000) : 0;
   return { base, supply, vat, total, pays, pct, stamp };
 }

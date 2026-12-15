@@ -7,7 +7,7 @@
 // - 공급자(다다철거 정보)는 서명 요청 때 사장님 설정에서 채운다(계약서 앱과 같음).
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CHECK_ITEMS, CLIENT_KIND, CONTRACT_SITE_TYPES, CONTRACT_VAT, ITEM_WASTE, PAY_PRESETS, QUOTE_UNITS, VAT_LABEL, WASTE, contractCalc, contractFromQuote, contractMissing, num, payPresetLabel, won, type ContractData, type ContractDetail, type ContractItem, type DocMeta, type QuoteDetail } from "@/lib/docsShared";
+import { CHECK_ITEMS, CLIENT_KIND, CONTRACT_SITE_TYPES, CONTRACT_VAT, ITEM_WASTE, PAY_PRESETS, QUOTE_UNITS, VAT_LABEL, WASTE, contractCalc, contractFromQuote, contractMissing, contractPrefill, num, payPresetLabel, pctTotal, won, type ContractData, type ContractDetail, type ContractItem, type DocMeta, type LeadForDoc, type QuoteDetail } from "@/lib/docsShared";
 import { ask, DetailLayout, ghostOnWhite, Slot, Icon, Notice, Page, PageHead, Sheet, Skeleton, smallGhost, toast } from "../../ds";
 import { Area, Card, Field, jumpTo, Num, Pick, SaveBar, Text, Toggle, useBase, useLeaveGuard, withAs, Won, linkLeadDoc } from "../form";
 
@@ -35,6 +35,8 @@ export default function ContractEditor({ id }: { id?: string }) {
   const [saving, setSaving] = useState(false);
   const [presets, setPresets] = useState(false);
   const [kind, setKind] = useState("demo");
+  // 업체 일 상담에서 견적서 없이 바로 계약서를 쓰면 업체 정산에 안 이어져서 알려 줌
+  const [leadPartner, setLeadPartner] = useState("");
 
   // 계약서 화면의 'OO 채우기'로 왔으면(#sec-…) 그 칸으로 바로
   const ready = c !== null;
@@ -70,26 +72,31 @@ export default function ContractEditor({ id }: { id?: string }) {
               start({ ...blank, ...pick(r.data) }, r.data);
             })
             .catch(() => setErr("계약서를 불러오지 못했어요. 인터넷 연결을 확인해 주세요."));
-        } else if (fromQuote) {
-          fetch(`/api/admin/docs/q/${fromQuote}`, { cache: "no-store" })
-            .then(async (x) => ({ ok: x.ok, body: await x.json().catch(() => null) }))
-            .then(({ ok, body }) => {
-              if (!ok || !body) { setErr(body?.error ?? "견적서를 불러오지 못했어요."); return; }
-              const fq = contractFromQuote(fromQuote, (body as QuoteDetail).data);
-              start({ ...blank, ...pick(fq), client: { ...blank.client, ...fq.client }, site: { ...blank.site, ...fq.site }, work: { ...blank.work, ...fq.work }, pay: fq.pay ? { ...blank.pay, ...fq.pay } : blank.pay }, null);
-              toast(`견적서 ${fq.quoteNo} 내용으로 채웠어요. 공사 기간·고객 정보를 확인하세요.`, "neutral");
-            })
-            .catch(() => setErr("견적서를 불러오지 못했어요."));
-        } else start(blank, null);
+        } else {
+          // 새 계약서: 견적서 내용 → 비어 있는 칸만 상담 내용(손님 이름·전화·지역·평수·유형). 상담을 못 읽어도 견적서만으로 시작
+          const leadP: Promise<(LeadForDoc & { partner?: { id?: string; name?: string } | null }) | null> = lead
+            ? fetch(`/api/admin/leads/${lead}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null) : Promise.resolve(null);
+          const quoteP: Promise<{ ok: boolean; body: unknown } | null> = fromQuote
+            ? fetch(`/api/admin/docs/q/${fromQuote}`, { cache: "no-store" }).then(async (x) => ({ ok: x.ok, body: await x.json().catch(() => null) })).catch(() => ({ ok: false, body: null })) : Promise.resolve(null);
+          Promise.all([leadP, quoteP]).then(([l, qr]) => {
+            if (qr && (!qr.ok || !qr.body)) { setErr((qr.body as { error?: string } | null)?.error ?? "견적서를 불러오지 못했어요."); return; }
+            const fq = qr && fromQuote ? contractFromQuote(fromQuote, (qr.body as QuoteDetail).data) : null;
+            const lf: LeadForDoc | null = l ? { name: l.name, phone: l.phone, area: l.area, piiHidden: l.piiHidden, quote: l.quote } : null;
+            start(pick(contractPrefill(blank, fq, lf)), null);
+            if (l?.partner?.name && !fq) setLeadPartner(String(l.partner.name));
+            if (fq) toast(`견적서 ${fq.quoteNo} 내용으로 채웠어요${lf ? "(빈 칸은 상담 내용)" : ""}. 공사 기간·고객 정보를 확인하세요.`, "neutral");
+            else if (lf) toast("상담 내용으로 손님·현장을 채웠어요. 항목·금액을 넣어 주세요.", "neutral");
+          });
+        }
       });
-  }, [id, fromQuote]);
+  }, [id, fromQuote, lead]);
 
   const dirty = c !== null && JSON.stringify(c) !== orig;
   useLeaveGuard(dirty && Boolean(id));
   const k = useMemo(() => contractCalc((c ?? {}) as ContractData), [c]);
   const amount = k.total;
   const back = id ? { href: withAs(`/admin/docs/c/${id}${lq ? `?${lq}` : ""}`), label: "계약서" } : fromQuote ? { href: withAs(`/admin/docs/q/${fromQuote}${lq ? `?${lq}` : ""}`), label: "견적서" } : lead ? { href: withAs(`/admin/leads/${lead}`), label: "상담" } : { href: withAs("/admin/docs"), label: "계약·견적" };
-  const head = <PageHead section="contract" back={back} title={id ? "계약서 고치기" : "새 계약서"} sub={fromQuote ? "견적서 내용으로 채웠어요. 확인하고 고쳐 주세요." : undefined} />;
+  const head = <PageHead section="contract" back={back} title={id ? "계약서 고치기" : "새 계약서"} sub={fromQuote ? "견적서 내용으로 채웠어요. 확인하고 고쳐 주세요." : lead && !id ? "상담 내용으로 손님·현장을 채웠어요. 확인하고 고쳐 주세요." : undefined} />;
 
   if (err) return <Page>{head}<Notice tone="danger">{err}</Notice></Page>;
   if (!c) return <Page>{head}<Skeleton rows={6} /></Page>;
@@ -103,7 +110,7 @@ export default function ContractEditor({ id }: { id?: string }) {
   const client = c.client ?? {};
   const biz = client.kind === "biz";
   const pay = c.pay ?? {};
-  const pctSum = num(pay.dep) + num(pay.mid) + num(pay.bal);
+  const pctSum = pctTotal([pay.dep, pay.mid, pay.bal]);
   const pii = meta ? meta.pii : true;
   const crew = meta?.crew ?? [];
   const staff = c.staff ?? [];
@@ -142,6 +149,7 @@ export default function ContractEditor({ id }: { id?: string }) {
   return (
     <Page wide>
       {head}
+      {leadPartner && <Notice tone="warn">{leadPartner} 일로 들어온 상담이에요. 견적서 없이 쓴 계약서는 업체 월 정산에 자동으로 안 들어가요. 정산에 넣으려면 <a href={withAs(`/admin/docs/q/new?lead=${lead}`)} className="font-semibold underline underline-offset-2">견적서를 먼저 써</a> 주세요.</Notice>}
       {hasReq && <Notice tone="warn">손님께 서명 링크를 보낸 계약서예요. 고쳐서 저장하면 그 링크는 취소되고, 서명 요청을 다시 보내야 해요(계약서 앱 &lsquo;요청 취소하고 고치기&rsquo;와 같아요).</Notice>}
       {miss.length > 0 && (
             <Notice>

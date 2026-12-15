@@ -339,7 +339,7 @@ export default function LeadDetail({ initial, canEdit = true, canAssign = true, 
           right={<span className={`text-[15px] font-medium ${lead.assignee ? "text-[#191f28]" : "text-[#8b95a1]"}`}>{lead.assignee ? who(lead.assignee) : "담당 없음"}</span>} />
         {lead.siteId
           ? <Row title="현장 일지" sub="이 상담으로 만든 현장" href={canEdit ? `/admin/sites/${lead.siteId}` : undefined} right={<Chip tone="accent">있음</Chip>} />
-          : <Row title="계약·현장 일지" sub="서명 끝난 계약서 고르기 또는 바로 만들기" onClick={canEdit ? () => setSheet("contract") : undefined} right={<Chip>아직</Chip>} />}
+          : <Row title="계약·현장 일지" sub={canEdit ? "서명 끝난 계약서 고르기 또는 바로 만들기" : "맡은 직원이 계약을 이어요"} onClick={canEdit ? () => setSheet("contract") : undefined} right={<Chip>아직</Chip>} />}
       </Group>
 
           </Slot>

@@ -96,9 +96,9 @@ export async function GET(req: NextRequest) {
   const appLink = roster.ok && rosterFree ? ((roster.unlinked as { id: string; name: string }[]) ?? []) : [];
   const addSite = canAt(a, "site.edit", { ...home });
   if (seeSales && !sales.ok) errors.push("sales");
-  const salesDue: TodaySales[] = ((sales.items as (TodaySales & { dnc: boolean })[]) ?? [])
+  const salesDue: TodaySales[] = ((sales.items as (TodaySales & { dnc: boolean; piiHidden?: boolean })[]) ?? [])
     .filter((x) => !x.dnc && x.next_at && x.next_at <= today && !["won", "refused", "paused"].includes(x.status))
-    .map((x) => ({ id: x.id, name: x.name, next_at: x.next_at, status: x.status, kind: x.kind }));
+    .map((x) => ({ id: x.id, name: x.name, next_at: x.next_at, status: x.status, kind: x.kind, phone: x.piiHidden ? "" : x.phone ?? "", region: x.region ?? "", touches: Number(x.touches) || 0 }));
   const items = (appr.items as { canDecide: boolean; mine: boolean; status: string }[]) ?? [];
   const data: TodayData = {
     today,
@@ -115,6 +115,7 @@ export async function GET(req: NextRequest) {
       total: l.quote?.total ?? 0,
       type: l.quote?.type ?? "",
       siteId: l.siteId,
+      ...(l.fromSales?.name ? { fromSales: l.fromSales.name } : {}),
       ...(l.visitAt && l.status === "visit" ? { visitAt: l.visitAt } : {}),
       ...(l.nextAt && l.status !== "won" && l.status !== "lost" ? { nextAt: l.nextAt } : {}),
     })),

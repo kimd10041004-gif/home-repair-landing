@@ -4,8 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { josa, particle } from "@/lib/josa";
 import { siteTextOn, stages, todos, type TodayData } from "@/lib/todayShared";
-import { crewHas } from "@/lib/orgShared";
-import { visitText } from "@/lib/leadShared";
+import { SALES_KIND_LABEL, crewHas, type SalesKind } from "@/lib/orgShared";
+import { LEAD_STATUS_LABEL, visitText } from "@/lib/leadShared";
 import { CONTRACT_APP } from "./adminLinks";
 import { Chip, Empty, Group, Icon, MiniChips, Notice, Page, PageHead, Row, Skeleton, callBtn, crewText, type Tone } from "./ds";
 
@@ -111,6 +111,15 @@ export default function AdminToday() {
   const shownRest = pick === "all" ? rest : rest.filter((t) => areaOf(t.id) === pick);
   const dueShown = heroSales ? due.filter((x) => x.id !== heroSales.id) : due;
   const showFlow = can.leads && can.sites;
+  // 영업 연락처 한 줄 설명: 어떤 곳 · 지역 · 연락 몇 번
+  const salesSub = (x: (typeof due)[number]) => [SALES_KIND_LABEL[x.kind as SalesKind], x.region, x.touches ? `연락 ${x.touches}번` : x.touches === 0 ? "아직 연락 전" : ""].filter(Boolean).join(" · ");
+  const salesCall = (x: (typeof due)[number]) => (x.phone ? <a href={`tel:${x.phone.replace(/[^0-9+]/g, "")}`} className={callBtn}><Icon name="phone" size={16} />전화</a> : undefined);
+  // 영업 담당: 내 영업 연락처에서 넘어온 상담이 어떻게 되고 있는지(이번 달 들어온 것·계약)
+  const mySalesLeads = salesFirst ? data.leads.filter((l) => l.fromSales) : [];
+  const monthKey = data.today.slice(0, 7);
+  const salesMonthIn = mySalesLeads.filter((l) => l.createdAt.slice(0, 7) === monthKey).length;
+  const salesMonthWon = mySalesLeads.filter((l) => l.status === "won" && l.updatedAt.slice(0, 7) === monthKey).length;
+  const salesOpen = mySalesLeads.filter((l) => l.status !== "won" && l.status !== "lost").sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
   // 바로 하기: 역할에 맞는 큰 버튼 하나 + 나머지는 줄 목록
   const shortcuts: { label: string; sub?: string; href: string; ext?: boolean }[] = [];
@@ -130,9 +139,12 @@ export default function AdminToday() {
           <Link href={`/admin/sales/${heroSales.id}`} className="grid gap-2">
             <span><Chip tone="danger">먼저 하세요</Chip></span>
             <span className="block text-[20px] font-bold leading-snug tracking-[-0.01em] text-[#191f28]">{heroSales.name} 연락</span>
-            <span className="block text-[15px] text-[#6b7684]">연락할 날이 {daysLate(heroSales.next_at)}일 지났어요</span>
+            <span className="block text-[15px] text-[#6b7684]">연락할 날이 {daysLate(heroSales.next_at)}일 지났어요{salesSub(heroSales) ? ` · ${salesSub(heroSales)}` : ""}</span>
           </Link>
-          <Link href={`/admin/sales/${heroSales.id}`} className="inline-flex h-12 items-center justify-center rounded-xl bg-[#23392f] text-[15px] font-semibold text-white wide:justify-self-start wide:px-8">연락하고 기록 남기기</Link>
+          <div className={heroSales.phone ? "grid grid-cols-2 gap-2 wide:flex" : "grid wide:flex"}>
+            {heroSales.phone && <a href={`tel:${heroSales.phone.replace(/[^0-9+]/g, "")}`} className="inline-flex h-12 items-center justify-center gap-1.5 rounded-xl bg-[#f2f4f6] px-6 text-[15px] font-semibold text-[#191f28]"><Icon name="phone" size={18} />전화</a>}
+            <Link href={`/admin/sales/${heroSales.id}`} className="inline-flex h-12 items-center justify-center rounded-xl bg-[#23392f] px-6 text-[15px] font-semibold text-white">연락하고 기록 남기기</Link>
+          </div>
         </div>
       )}
       {heroSite && (
@@ -229,16 +241,26 @@ export default function AdminToday() {
             <Group title="오늘 연락할 곳" aside={<SeeAll href="/admin/sales" />}>
               {dueShown.slice(0, 8).map((x) => {
                 const late = daysLate(x.next_at);
-                return <Row key={x.id} tone={late > 0 ? "urgent" : "wait"} title={x.name} href={`/admin/sales/${x.id}`}
-                  right={<Chip tone={late > 0 ? "danger" : "neutral"}>{late > 0 ? `${late}일 지남` : "오늘"}</Chip>} />;
+                return <Row key={x.id} tone={late > 0 ? "urgent" : "wait"} title={x.name} sub={salesSub(x) || undefined} href={`/admin/sales/${x.id}`}
+                  right={<Chip tone={late > 0 ? "danger" : "neutral"}>{late > 0 ? `${late}일 지남` : "오늘"}</Chip>} action={salesCall(x)} />;
               })}
               {dueShown.length > 8 && <Row title={<span className="text-[#4e5968]">{dueShown.length - 8}곳 더 보기</span>} href="/admin/sales" />}
             </Group>
           )
       )}
 
-      {/* 6. 오늘·내일 현장 */}
-      {(can.sites || can.sched || can.leads) && (
+      {/* 5-1. 영업 담당: 내 영업으로 들어온 상담 */}
+      {salesFirst && can.leads && (
+        <Group title="내 영업으로 들어온 상담" aside={<SeeAll href="/admin/leads" />}>
+          <Row title={`이번 달 ${salesMonthIn}건 들어옴 · 계약 ${salesMonthWon}건`} sub={mySalesLeads.length ? `진행 중 ${salesOpen.length}건` : "영업 연락처 화면에서 '상담으로 넘기기'를 하면 여기 모여요"} />
+          {salesOpen.slice(0, 5).map((l) => (
+            <Row key={l.id} title={l.area || "지역 미정"} sub={[l.fromSales, l.name].filter(Boolean).join(" · ")} href={`/admin/leads/${l.id}`} right={<Chip tone={l.status === "quoted" ? "info" : "neutral"}>{LEAD_STATUS_LABEL[l.status]}</Chip>} />
+          ))}
+        </Group>
+      )}
+
+      {/* 6. 오늘·내일 현장(영업 담당은 잡힌 게 있을 때만) */}
+      {(can.sites || can.sched || can.leads) && !(salesFirst && todaySites.length === 0 && tomorrowSites.length === 0 && visitsOn(data.today).length === 0 && visitsOn(tomorrow).length === 0) && (
         todaySites.length === 0 && tomorrowSites.length === 0 && visitsOn(data.today).length === 0 && visitsOn(tomorrow).length === 0
           ? <Group title="오늘·내일 현장" aside={can.sched ? <SeeAll href="/admin/schedule">2주 일정</SeeAll> : undefined}><Row title="잡힌 현장이 없어요" sub="오늘과 내일 모두 비어 있어요" /></Group>
           : [

@@ -18,6 +18,8 @@ export type TodayLead = {
   total: number;
   type: string;
   siteId: string;
+  /** 영업 연락처에서 넘어온 상담이면 그 연락처 이름(영업 담당 '내 영업 상담') */
+  fromSales?: string;
   /** 방문 약속(YYYY-MM-DDTHH:mm) */
   visitAt?: string;
   /** 다음 연락 약속(YYYY-MM-DDTHH:mm, 진행 중인 상담만) */
@@ -52,7 +54,8 @@ export type TodayMe = { root: boolean; name: string; can: { leads: boolean; addL
   /** 팀장 이름이 직원 계정에 묶였는지 */ linked?: boolean;
   /** 맡은 현장 위주로 보는 사람(현장은 보지만 새 현장은 못 만듦) */ leader?: boolean };
 /** 오늘(또는 지난) 연락할 영업처 */
-export type TodaySales = { id: string; name: string; next_at: string; status: string; kind: string };
+export type TodaySales = { id: string; name: string; next_at: string; status: string; kind: string;
+  /** 오늘 화면에서 바로 전화(연락처를 볼 수 있을 때만)·어떤 곳인지 */ phone?: string; region?: string; touches?: number };
 export type TodayData = { today: string; leads: TodayLead[]; sites: TodaySite[]; jobs: TodayJob[]; ptn?: TodayPtn[]; errors: string[]; me?: TodayMe; sales?: TodaySales[]; approvals?: number; myRequests?: number;
   /** 계약서(사장님·실장): 서명 요청 보내기·서명 기다림·현장 일지 만들기·본인인증 확인 */ docs?: TodayDoc[];
   /** 팀장 이름 연결이 안 된 현장 직원(사장님·직원 관리자에게만) */ appLink?: { id: string; name: string }[] };

@@ -34,6 +34,22 @@ const ADMIN_CSP = [
   "form-action 'self'",
 ].join("; ");
 
+// 결제 화면만(2026-12-15): 포트원 V2 결제창 스크립트와 PG사(KG이니시스·카카오페이) 결제창 iframe·페이지 이동을 허용한다.
+// 결제창은 PG사 화면을 띄우거나 그쪽으로 이동하므로 frame-src·form-action을 https 전체로 연다(이 두 경로에만 적용).
+const PG_SCRIPTS = "https://cdn.portone.io https://*.portone.io https://*.inicis.com https://*.kakaopay.com https://*.kakao.com";
+const PAY_CSP = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline' ${PG_SCRIPTS}`,
+  "style-src 'self' 'unsafe-inline' https:",
+  "img-src 'self' blob: data: https:",
+  "font-src 'self' data: https:",
+  "connect-src 'self' https://*.portone.io",
+  "frame-src https:",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self' https:",
+].join("; ");
+
 const nextConfig: NextConfig = {
   images: {
     // 관리자가 업로드한 사진(Vercel Blob 공개 URL)을 next/image로 최적화해 표시하기 위함.
@@ -70,6 +86,10 @@ const nextConfig: NextConfig = {
           { key: "Content-Security-Policy", value: ADMIN_CSP },
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
         ],
+      })),
+      ...["/pay/checkout", "/pay/done"].map((source) => ({
+        source,
+        headers: [{ key: "Content-Security-Policy", value: PAY_CSP }],
       })),
     ];
   },

@@ -12,6 +12,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/estimate",
     "/about",
     "/partners",
+    "/pay",
     "/privacy",
   ];
 

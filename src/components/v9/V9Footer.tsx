@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { SITE, getVisibleBusinessFields } from "@/lib/constants";
+import { SITE, SERVICE_PERIOD, getVisibleBusinessFields } from "@/lib/constants";
 import Mark from "./Mark";
 
 export default function V9Footer() {
@@ -14,12 +14,13 @@ export default function V9Footer() {
         <div style={{ margin: "28px 0 20px" }}><Link className="logo" href="/" aria-label={`${SITE.name} 홈`}><Mark /><span><b>{SITE.name}</b><small>DADA DEMOLITION</small></span></Link></div>
         <div className="fmap">
           <div><b>금액</b><Link href="/calculator">철거비 계산</Link><a href="/demolition-support">폐업 지원금</a><Link href="/calculator#prices">전체 단가표</Link></div>
-          <div><b>진행</b><Link href="/#contract">전자 계약</Link><Link href="/site/sample">현장 일지</Link><Link href="/estimate">상담하기</Link></div>
+          <div><b>진행</b><Link href="/#contract">전자 계약</Link><Link href="/site/sample">현장 일지</Link><Link href="/estimate">상담하기</Link><Link href="/pay">공사대금 결제</Link></div>
           <div><b>다다철거</b><Link href="/#cases">시공 사례</Link><Link href="/about">회사 소개</Link><Link href="/partners">업체 전용</Link><Link href="/privacy">개인정보처리방침</Link></div>
           <div><b>상담</b><a href={SITE.kakaoUrl} target="_blank" rel="noopener noreferrer">카카오톡 ↗</a><a href={`tel:${SITE.phone}`}>{SITE.phone}</a></div>
         </div>
         <p><b style={{ color: "var(--ink)" }}>{SITE.name}</b>{biz.map((f) => ` · ${f.label} ${f.value}`).join("")}</p>
         <p>서비스 지역: {SITE.serviceArea}</p>
+        <p>서비스 제공 기간: {SERVICE_PERIOD}</p>
         <details>
           <summary>예전 반듯집수리 서비스 자료</summary>
           <p>기존 집수리의 가격·패키지·정책입니다. 철거 가격이나 철거 계약 조건으로 적용되지 않습니다.</p>

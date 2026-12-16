@@ -5,6 +5,7 @@ import { needActor } from "@/lib/orgServer";
 
 type Ctx = { params: Promise<{ kind: string; id: string }> };
 const ERR: Record<string, [string, number]> = {
+  NOT_READY: ["이 칸은 곧 열려요. 그동안은 계약서 앱에서 써 주세요.", 503],
   FORBIDDEN: ["진입 정보는 사장님·실장·담당 팀장만 다뤄요.", 403],
   NOT_FOUND: ["계약서를 찾을 수 없어요.", 404],
   NOT_SIGNED: ["서명 요청을 보냈거나 서명이 끝난 계약서에서 보내요.", 409],

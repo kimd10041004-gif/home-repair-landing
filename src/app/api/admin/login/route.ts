@@ -20,7 +20,7 @@ function setCookie(res: NextResponse, token: string) {
 async function staffLogin(login: string, password: string, ip: string): Promise<NextResponse> {
   const r = await orgRpc("oa_login", { p_login: login, p_pass: password, p_ip: ip });
   if (r.error === "LOCKED") return NextResponse.json({ error: "비밀번호를 5번 틀려서 15분 동안 잠겼어요. 잠시 뒤 다시 해 주세요." }, { status: 423 });
-  if (r.error === "UNAVAILABLE" || r.error === "NOT_CONFIGURED" || r.error === "FORBIDDEN") {
+  if (r.error === "UNAVAILABLE" || r.error === "NOT_READY" || r.error === "NOT_CONFIGURED" || r.error === "FORBIDDEN") {
     return NextResponse.json({ error: "지금은 직원 로그인을 할 수 없어요. 잠시 뒤 다시 해 주세요." }, { status: 503 });
   }
   if (!r.ok || typeof r.id !== "string") return NextResponse.json({ error: BAD }, { status: 401 });

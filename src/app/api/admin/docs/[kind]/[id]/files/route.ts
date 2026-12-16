@@ -5,6 +5,7 @@ import { needActor } from "@/lib/orgServer";
 
 type Ctx = { params: Promise<{ kind: string; id: string }> };
 const ERR: Record<string, [string, number]> = {
+  NOT_READY: ["이 칸은 곧 열려요. 그동안은 계약서 앱에서 써 주세요.", 503],
   FORBIDDEN: ["서류·사진은 사장님·실장만 다뤄요.", 403],
   NOT_FOUND: ["찾을 수 없어요.", 404],
   BAD_INPUT: ["사진(JPG·PNG)이나 PDF, 10MB까지만 올릴 수 있어요.", 400],

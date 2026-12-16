@@ -44,10 +44,21 @@ export function Field({ k, hint, children, wide }: { k: string; hint?: string; c
   );
 }
 
-export function Text({ value, onChange, placeholder, type = "text", inputMode, max = 200, invalid }: {
+export function Text({ value, onChange, placeholder, type = "text", inputMode, max = 200, invalid, list }: {
   value?: string; onChange: (v: string) => void; placeholder?: string; type?: string; inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"]; max?: number; invalid?: boolean;
+  /** 고르기 목록(datalist id) */ list?: string;
 }) {
-  return <input className={input} type={type} inputMode={inputMode} value={value ?? ""} maxLength={max} placeholder={placeholder} aria-invalid={invalid || undefined} onChange={(e) => onChange(e.target.value)} />;
+  return <input className={input} type={type} inputMode={inputMode} value={value ?? ""} maxLength={max} placeholder={placeholder} aria-invalid={invalid || undefined} list={list} onChange={(e) => onChange(e.target.value)} />;
+}
+/** 정해진 선택지 + '표시 안 함'(빈 값). 지금 값이 목록에 없으면 그 값도 보여 준다(견적서 도구 select와 같음) */
+export function Choice({ value, onChange, options, label: lb, blank = "표시 안 함" }: { value?: string; onChange: (v: string) => void; options: string[]; label: string; blank?: string }) {
+  const v = value ?? "";
+  return (
+    <select aria-label={lb} className="mt-1.5 block h-12 w-full rounded-xl border border-[#e5e8eb] bg-white px-3 text-base" value={v} onChange={(e) => onChange(e.target.value)}>
+      {[...options, ...(v && !options.includes(v) ? [v] : [])].map((o) => <option key={o} value={o}>{o}</option>)}
+      <option value="">{blank}</option>
+    </select>
+  );
 }
 
 export function Area({ value, onChange, placeholder, rows = 3 }: { value?: string; onChange: (v: string) => void; placeholder?: string; rows?: number }) {

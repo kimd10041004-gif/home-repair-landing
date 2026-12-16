@@ -26,3 +26,24 @@ export function hashOf(c: Record<string, unknown>): string {
   const hex = createHash("sha256").update(stable(terms(c)), "utf8").digest("hex");
   return (hex.slice(0, 12).toUpperCase().match(/.{4}/g) as string[]).join("-");
 }
+
+// 완료확인서 확인코드: 계약서 앱 core.js의 doneTerms·doneHash와 글자 하나까지 같게(완료확인서 서명 화면 /d/가 다시 맞춰 본다).
+//   확인일·확인한 항목·보수할 곳(내용·보수비·예정일)·메모·확인자와 계약 번호만. 서명·보수 완료 표시·입금 기록은 빠진다.
+const numOf = (v: unknown) => { const n = Number(String(v ?? "").replace(/[^0-9.\-]/g, "")); return Number.isFinite(n) ? n : 0; };
+export function doneTerms(c: Record<string, unknown>): Record<string, unknown> {
+  const d = (c.done && typeof c.done === "object" ? c.done : {}) as Record<string, unknown>;
+  const ck = (d.ck && typeof d.ck === "object" ? d.ck : {}) as Record<string, unknown>;
+  const fix = Array.isArray(d.fix) ? (d.fix as Record<string, unknown>[]) : [];
+  return {
+    no: c.no || "",
+    date: d.date || "",
+    ck: Object.keys(ck).filter((k) => ck[k]).sort(),
+    fix: fix.filter((x) => String(x?.t || "").trim()).map((x) => [String(x.t).trim(), numOf(x.amt), x.due || ""]),
+    memo: String(d.memo || "").trim(),
+    who: String(d.who || "").trim(),
+  };
+}
+export function doneHash(c: Record<string, unknown>): string {
+  const hex = createHash("sha256").update(stable(doneTerms(c)), "utf8").digest("hex");
+  return (hex.slice(0, 12).toUpperCase().match(/.{4}/g) as string[]).join("-");
+}

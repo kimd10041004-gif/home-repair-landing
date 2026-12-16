@@ -35,6 +35,11 @@ export async function orgRpc(fn: `oa_${string}`, args: Record<string, unknown>, 
     });
     if (!res.ok) {
       console.error(`[orgRpc] ${fn} http ${res.status}`);
+      // DB에 아직 없는 함수(반영 순서상 화면이 먼저 나간 경우): 화면에서 '곧 열려요'로 보이게
+      if (res.status === 404) {
+        const e = (await res.json().catch(() => null)) as { code?: string } | null;
+        if (e?.code === "PGRST202") return { error: "NOT_READY" };
+      }
       return { error: "UNAVAILABLE" };
     }
     const body = (await res.json().catch(() => null)) as OrgResult | null;

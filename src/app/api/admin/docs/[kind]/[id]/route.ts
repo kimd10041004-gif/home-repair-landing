@@ -5,6 +5,7 @@ import { needActor } from "@/lib/orgServer";
 import { listFieldLogs } from "@/lib/fieldLog";
 import { canSeeSite } from "@/lib/siteAccess";
 import { canAt, DEFAULT_BRANCH, DEFAULT_COMPANY } from "@/lib/orgShared";
+import { doneHash } from "@/lib/contractHash";
 
 type Ctx = { params: Promise<{ kind: string; id: string }> };
 
@@ -17,14 +18,33 @@ export async function GET(req: NextRequest, { params }: Ctx) {
   if (a instanceof NextResponse) return a;
   const { kind, id } = await params;
   if (badKind(kind, id)) return notFound();
-  const r = await orgRpc(kind === "c" ? "oa_doc_contract" : "oa_doc_quote", { p_actor: actorArg(a), p_id: id });
+  let r = await orgRpc(kind === "c" ? "oa_doc_contract" : "oa_doc_quote", { p_actor: actorArg(a), p_id: id });
   if (r.error === "NOT_FOUND") return notFound();
   if (r.error) return NextResponse.json({ error: "계약서 앱 자료를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요." }, { status: 503 });
   if (kind === "c") {
+    // 완료확인서: 링크로 들어온 손님 서명을 붙인다(계약서 앱 loadDS와 같이, 지금 내용의 확인코드가 서명한 링크의 코드와 같을 때만)
+    let x = await orgRpc("oa_doc_contract_extra", { p_actor: actorArg(a), p_id: id }).catch(() => ({ error: "x" }) as Record<string, unknown>);
+    const pend = Array.isArray(x.pendingApply) ? (x.pendingApply as { token: string; hash: string }[]) : [];
+    if (pend.length && r.data && typeof r.data === "object") {
+      const h = doneHash(r.data as Record<string, unknown>);
+      const hit = pend.find((p) => p.hash === h);
+      if (hit) {
+        const ap = await orgRpc("oa_doc_contract_dsign_apply", { p_actor: actorArg(a), p_id: id, p_token: hit.token, p_hash: h }).catch(() => null);
+        if (ap && ap.applied === true) {
+          const r2 = await orgRpc("oa_doc_contract", { p_actor: actorArg(a), p_id: id });
+          if (!r2.error) r = r2;
+          x = await orgRpc("oa_doc_contract_extra", { p_actor: actorArg(a), p_id: id }).catch(() => ({ error: "x" }) as Record<string, unknown>);
+        }
+      }
+    }
+    // 서명 그림·토큰은 보내지 않고 있는지만
+    const extra = x.error ? null : { doneSig: x.doneSig === true, doneSsig: x.doneSsig === true, supSig: x.supSig === true, files: Number(x.files ?? 0), wages: Array.isArray(x.wages) ? x.wages : [],
+      // 링크로 서명했지만 그 뒤 완료확인서 내용이 바뀐 것(계약서 앱: '링크를 다시 보내 주세요')
+      unmatched: Array.isArray(x.pendingApply) && x.pendingApply.length > 0 };
     // 이 계약서로 만든 현장 일지(같은 계약 번호)와, 없으면 만들 수 있는지
     const no = String(((r.data ?? {}) as { no?: unknown }).no ?? "");
     const site = no ? await listFieldLogs().then((all) => all.find((l) => l.contractNo === no)).catch(() => undefined) : undefined;
-    return NextResponse.json({ ...r, site: site && canSeeSite(a, site) ? { id: site.id, title: site.title, status: site.status } : null,
+    return NextResponse.json({ ...r, extra, site: site && canSeeSite(a, site) ? { id: site.id, title: site.title, status: site.status } : null,
       canMakeSite: canAt(a, "site.edit", { company: DEFAULT_COMPANY, branch: DEFAULT_BRANCH, team: null }) });
   }
   return NextResponse.json(r);
@@ -67,4 +87,21 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
     if (pt?.name) return NextResponse.json({ ...r, partnerLinked: { id: pt.id, name: pt.name } });
   }
   return NextResponse.json(r);
+}
+
+// 견적서 지우기(견적서 도구 견적 목록의 '삭제'). 지운 견적서는 DB 보관함(doc_trash)에 통째로 남는다(docs_v7)
+export async function DELETE(req: NextRequest, { params }: Ctx) {
+  const a = await needActor(req);
+  if (a instanceof NextResponse) return a;
+  const { kind, id } = await params;
+  if (badKind(kind, id)) return notFound();
+  // 계약서는 서명 전·사진 없는 것만(docs_v8). 지운 문서는 DB 보관함(doc_trash)에 남는다
+  const r = await orgRpc(kind === "q" ? "oa_doc_quote_delete" : "oa_doc_contract_delete", { p_actor: actorArg(a), p_id: id });
+  if (r.error === "SIGNED") return NextResponse.json({ error: "서명이 끝난 계약서는 지우지 않아요. 계약을 없던 일로 하려면 계약서 앱에서 해 주세요.", code: r.error }, { status: 409 });
+  if (r.error === "HAS_FILES") return NextResponse.json({ error: "사진·서류가 붙어 있어 지우지 않았어요. 지우면 사진도 함께 사라져요. 꼭 지워야 하면 계약서 앱에서 해 주세요.", code: r.error }, { status: 409 });
+  if (r.error) {
+    const [text, status] = SAVE_ERR[String(r.error)] ?? ["지우지 못했어요. 잠시 뒤 다시 눌러 주세요.", 503];
+    return NextResponse.json({ error: text, code: r.error }, { status });
+  }
+  return NextResponse.json({ ok: true });
 }

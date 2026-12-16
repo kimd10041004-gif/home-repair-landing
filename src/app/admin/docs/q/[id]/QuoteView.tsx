@@ -76,6 +76,20 @@ export default function QuoteView({ id }: { id: string }) {
     } finally { setBusy(false); }
   }
 
+  // 견적서 도구 견적 목록의 '복제'·'삭제'
+  function duplicate() { window.location.href = withAs(`/admin/docs/q/new?copy=${id}${lead ? `&lead=${lead}` : ""}`); }
+  async function remove() {
+    if (!(await ask({ title: "이 견적서를 지울까요?", text: `${customer || "손님"} · ${won(d.total)}${q.contractAt ? " · 이 견적으로 만든 계약서는 그대로 남아요." : ""} 지운 견적서는 보관함에 남아 필요하면 되살릴 수 있어요.`, ok: "지우기", danger: true }))) return;
+    setBusy(true);
+    try {
+      const x = await fetch(`/api/admin/docs/q/${id}`, { method: "DELETE" });
+      const j = await x.json().catch(() => ({}));
+      if (!x.ok) { toast(j.error ?? "지우지 못했어요.", "danger"); return; }
+      toast("견적서를 지웠어요.");
+      window.location.href = withAs(lead ? `/admin/leads/${lead}` : "/admin/docs?tab=q");
+    } finally { setBusy(false); }
+  }
+
   async function copySummary() {
     const text = [`견적서 ${q.no || d.no || ""}`.trim(), `손님: ${customer}`, `현장: ${q.site || d.site || ""}${q.siteType ? ` (${q.siteType})` : ""}`, `견적 금액: ${won(d.total)} ${vat ?? ""}`.trim()].join("\n");
     try { await navigator.clipboard.writeText(text); say.ok("견적 요약을 복사했어요."); } catch { say.info(text); }
@@ -84,15 +98,17 @@ export default function QuoteView({ id }: { id: string }) {
   return (
     <Page wide>
       <PageHead section="contract" back={back}
-        eyebrow={<span className="flex items-center gap-1.5"><Chip tone={approved ? "success" : "neutral"}>{approved ? "대표 승인" : "승인 전"}</Chip>{q.sample ? <Chip>예시 견적</Chip> : null}{(q.no || d.no) ? <span className="text-[13px] text-[#8b95a1]">No. {q.no || d.no}</span> : null}</span>}
+        eyebrow={<span className="flex items-center gap-1.5"><Chip tone={approved ? "success" : "neutral"}>{approved ? "대표 승인" : "승인 전"}</Chip>{q.sample ? <Chip>예시 견적</Chip> : null}{(q.no || d.no) ? <span className="text-[13px] text-[#8b95a1]">No. {q.no || d.no}</span> : null}{q.contractAt ? <Chip tone="success">계약서 만듦</Chip> : null}</span>}
         title={q.title || d.title || q.site || "견적서"}
         sub={[customer, q.date || d.date ? `견적일 ${dayShort(q.date || d.date)}` : "", r.updated ? `저장 ${msText(r.updated)}` : ""].filter(Boolean).join(" · ")}
         right={<span className="flex items-center gap-2">{meta?.canEditQuote && <a href={editHref} className={smallGhost}>고치기</a>}<MoreMenu items={[
           meta?.canEditContract && { label: "이 견적으로 계약서 만들기", sub: "손님·현장·항목·대금 비율을 채워 둬요", onClick: () => { window.location.href = toContract; } },
           meta?.canApprove && approved && { label: "대표 승인 풀기", onClick: () => void approve(false), danger: true },
           { label: "손님께 보내는 견적서", sub: "견적서 도구와 같은 그림, 카톡 보내기·저장", onClick: () => setPaper(true) },
+          meta?.canEditQuote && { label: "복제해서 새 견적서", sub: "승인은 빼고 오늘 날짜·새 번호로", onClick: duplicate },
           { label: "견적서 도구에서 열기", sub: "예전 화면", onClick: () => window.open(CONTRACT_APP.quote, "_blank", "noopener") },
           { label: "견적 요약 복사", sub: "손님·현장·금액", onClick: () => void copySummary() },
+          meta?.canEditQuote && { label: "견적서 지우기", sub: "보관함에 남아요", onClick: () => void remove(), danger: true },
         ]} /></span>}
       />
       <NoticeLine n={say.notice} />

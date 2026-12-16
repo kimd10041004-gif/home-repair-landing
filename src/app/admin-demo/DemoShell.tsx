@@ -26,6 +26,8 @@ import { defaultChecklist, demoApprovals, demoContracts, demoKinds, demoLeads, d
 import { contractCalc, payOfSum, quoteSum, ymdKst, type ContractData, type ContractSum, type DocMeta, type QuoteBody, type QuoteData } from "@/lib/docsShared";
 import DocsList from "../admin/docs/DocsList";
 import QuoteEditor from "../admin/docs/q/QuoteEditor";
+/** 예시 서류 그림(회색 1점) */
+const DEMO_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mO8+x8AAuUB8bkcDccAAAAASUVORK5CYII=";
 import ContractEditor from "../admin/docs/c/ContractEditor";
 import ContractView from "../admin/docs/c/[id]/ContractView";
 import QuoteView from "../admin/docs/q/[id]/QuoteView";
@@ -47,7 +49,7 @@ const demoRoster: { name: string; role: string; linked: { id: string; name: stri
   { name: "박기사", role: "leader", linked: null },
   { name: "김반장", role: "", linked: null },
 ];
-type Db = { doclinks: Record<string, { partnerId: string; quoteId?: string; by: string; at: string }>; qrules: Record<string, { rule: PartnerQuoteRule; updatedAt: string; updatedBy: string }>; leads: Lead[]; sites: FieldLog[]; ptn: PtnList; log: Record<string, { at: string; ev: string }[]>; org: OrgData; sales: SalesTarget[]; contracts: DemoContract[]; quotes: { id: string; updated: number; data: QuoteData }[] };
+type Db = { doclinks: Record<string, { partnerId: string; quoteId?: string; by: string; at: string }>; qrules: Record<string, { rule: PartnerQuoteRule; updatedAt: string; updatedBy: string }>; leads: Lead[]; sites: FieldLog[]; ptn: PtnList; log: Record<string, { at: string; ev: string }[]>; org: OrgData; sales: SalesTarget[]; contracts: DemoContract[]; quotes: { id: string; updated: number; data: QuoteData }[]; biz: Record<string, string> };
 let db: Db | null = null;
 
 // 보는 사람 바꾸기(?as=): 역할마다 아래 탭·더보기·오늘 화면이 어떻게 달라지는지 보여 준다
@@ -427,6 +429,8 @@ function docs(parts: string[], method: string, b: Record<string, unknown>): Resp
   if (parts[1] === "q" && parts[2] && !parts[3] && method === "PUT") {
     if (!qe && !qo) return json({ error: "고칠 권한이 없어요." }, 403);
     const inp = { ...((b.quote ?? {}) as QuoteBody) };
+    // 견적 번호는 직접 고칠 수 있음(docs_v7: 견적서 도구처럼). 이상한 글자면 무시
+    const typedNo = typeof inp.no === "string" && /^[0-9A-Za-z가-힣_.() -]{1,30}$/.test(inp.no.trim()) ? inp.no.trim() : "";
     delete inp.approval; delete (inp as Record<string, unknown>).id; delete inp.no;
     if (!pii) { delete inp.phone; delete inp.custEmail; delete inp.custRegno; }
     const isNew = parts[2] === "new";
@@ -435,14 +439,14 @@ function docs(parts: string[], method: string, b: Record<string, unknown>): Resp
     const id = old?.id ?? `QDemoN${Date.now().toString(36)}`;
     const oq = old?.data.quote ?? {};
     const { approval: oa, ...oqRest } = oq;
-    const no = oq.no || old?.data.no || `DD-${ymdNow.slice(2).replace(/-/g, "")}-${String(d.quotes.length + 1).padStart(2, "0")}`;
+    const no = typedNo || oq.no || old?.data.no || `DD-${ymdNow.slice(2).replace(/-/g, "")}-${String(d.quotes.length + 1).padStart(2, "0")}`;
     const nq: QuoteBody = { ...oqRest, ...inp, no, date: inp.date || oq.date || ymdNow };
     const kept = Boolean(oa) && same(oqRest, nq);
     if (kept) nq.approval = oa;
     const qc = quoteSum(nq), total = qc.total;
     const data: QuoteData = { ...(old?.data ?? { by: ac.id }), id, no, title: nq.title ?? "", customer: nq.customer ?? "", site: nq.site ?? "", siteType: nq.siteType ?? "", date: nq.date, total, vatLabel: qc.label, updatedAt: Date.now(), device: "admin", quote: nq };
     if (old) { old.data = data; old.updated = Date.now(); } else d.quotes.unshift({ id, updated: Date.now(), data });
-    return json({ ok: true, id, no, total, approvalCleared: Boolean(oa) && !kept });
+    return json({ ok: true, id, no, total, updated: (old ?? d.quotes[0]).updated, approvalCleared: Boolean(oa) && !kept });
   }
   if (parts[1] === "q" && parts[2] && parts[3] === "approve" && method === "POST") {
     if (!ac.root) return json({ error: "대표 승인은 사장님만 할 수 있어요." }, 403);
@@ -450,6 +454,24 @@ function docs(parts: string[], method: string, b: Record<string, unknown>): Resp
     if (!q?.data.quote) return json({ error: "찾을 수 없어요." }, 404);
     if (b.on) q.data.quote.approval = { at: Date.now() }; else delete q.data.quote.approval;
     q.updated = Date.now();
+    return json({ ok: true });
+  }
+  // 견적서 지우기(실제 DB oa_doc_quote_delete: 보관함에 남기고 지움)
+  if (parts[1] === "q" && parts[2] && !parts[3] && method === "DELETE") {
+    if (!qe && !qo) return json({ error: "고칠 권한이 없어요." }, 403);
+    const i = d.quotes.findIndex((x) => x.id === parts[2] && (qe || x.data.by === ac.id));
+    if (i < 0) return json({ error: "찾을 수 없어요." }, 404);
+    d.quotes.splice(i, 1);
+    return json({ ok: true });
+  }
+  // 공급자 정보(실제 DB oa_doc_biz·oa_doc_biz_save: 읽기는 견적 쓰는 사람, 고치기는 대표만)
+  if (parts[1] === "biz" && method === "GET") {
+    if (!qe && !qo) return json({ error: "권한이 없어요." }, 403);
+    return json({ ok: true, biz: d.biz, canEdit: ac.root });
+  }
+  if (parts[1] === "biz" && method === "PUT") {
+    if (!ac.root) return json({ error: "공급자 정보는 대표만 고칠 수 있어요." }, 403);
+    for (const k of ["name", "rep", "bizno", "phone", "addr", "kakao", "stamp"]) if (typeof b[k] === "string") (d.biz as Record<string, string>)[k] = b[k] as string;
     return json({ ok: true });
   }
   // 추가 공사(실제: oa_doc_co_save·oa_doc_co_void, 계약서 앱 op_co_save와 같은 계산)
@@ -570,6 +592,102 @@ function docs(parts: string[], method: string, b: Record<string, unknown>): Resp
     if (pt) { d.doclinks[id] = { partnerId: pt.id, quoteId: qq!.id, by: ac.root ? "사장님" : ac.name, at: new Date().toISOString() }; return json({ ok: true, id, no: data.no, voided: 0, partnerLinked: { id: pt.id, name: pt.name } }); }
     return json({ ok: true, id, no: data.no, voided: 0 });
   }
+  // 서류·사진(실제 DB oa_doc_file, docs_v9). 예시는 이 화면 메모리에만 담아요
+  if (parts[1] === "c" && parts[2] && parts[3] === "files") {
+    const c = d.contracts.find((x) => x.id === parts[2]);
+    if (!w || !c || !mine(c) || !(w.role === "owner" || w.role === "manager")) return json({ error: "서류·사진은 사장님·실장만 다뤄요." }, 403);
+    const ex = c.extra as typeof c.extra & { demoFiles?: { id: string; kind: string; name: string; mime: string; size: number; n: number; created: string; chunks: string[]; done: boolean }[] };
+    if (!ex.demoFiles) ex.demoFiles = c.extra.files.map((f, i) => ({ id: `fDemo${i}`, kind: f.kind, name: f.name ?? `${f.kind}.jpg`, mime: "image/png", size: f.size ?? 1000, n: 1, created: ymdNow, chunks: [DEMO_PNG], done: true }));
+    const fs = ex.demoFiles;
+    if (method === "GET") return json({ ok: true, data: fs.filter((f) => f.done).map(({ chunks: _c, ...f }) => { void _c; return f; }) });
+    const a = (b.arg ?? {}) as Record<string, unknown>;
+    if (b.op === "begin") { const id = `fDemoN${Date.now().toString(36)}`; fs.push({ id, kind: String(a.kind), name: String(a.name), mime: String(a.mime), size: Number(a.size), n: Number(a.n), created: ymdNow, chunks: [], done: false }); return json({ ok: true, id }); }
+    const f = fs.find((x) => x.id === a.id);
+    if (!f) return json({ error: "찾을 수 없어요." }, 404);
+    if (b.op === "chunk") { f.chunks[Number(a.idx)] = String(a.b64 ?? ""); return json({ ok: true }); }
+    if (b.op === "finish") { f.done = true; return json({ ok: true }); }
+    if (b.op === "get") return json({ ok: true, data: f.chunks[Number(a.idx)] ?? DEMO_PNG, mime: f.mime, n: f.n });
+    if (b.op === "delete") { ex.demoFiles = fs.filter((x) => x !== f); return json({ ok: true }); }
+    return json({ error: "입력한 내용을 확인해 주세요." }, 400);
+  }
+  // 현장 진입 정보·고객 진행 상황(실제 DB oa_doc_acc·oa_doc_prog, docs_v9). 예시라 링크는 가짜 주소
+  if (parts[1] === "c" && parts[2] && (parts[3] === "acc" || parts[3] === "prog")) {
+    const c = d.contracts.find((x) => x.id === parts[2]);
+    if (!w || !c || !mine(c)) return json({ error: "계약서를 찾을 수 없어요." }, 404);
+    const ex = c.extra as typeof c.extra & { demoAcc?: Record<string, unknown> | null; demoProg?: { link: { url: string; views: number } | null; posts: { id: string; day: string; body: string; photos: number; by: string }[] } };
+    if (parts[3] === "acc") {
+      if (ex.demoAcc === undefined) ex.demoAcc = c.extra.access ? { ...c.extra.access, views: [] } : null;
+      if (method === "GET") return json({ ok: true, data: ex.demoAcc });
+      if (b.op === "new") { ex.demoAcc = { status: "pending", created: Date.now(), purge: Date.now() + 5 * 864e5, views: [], link: "https://example.invalid/a/?t=demo" }; return json({ ok: true, link: "https://example.invalid/a/?t=demo" }); }
+      if (b.op === "view") { if (ex.demoAcc?.status !== "filled") return json({ error: "손님이 아직 입력하지 않았어요." }, 409); (ex.demoAcc.views as unknown[]).push({ by: "사장님", at: Date.now() }); return json({ ok: true, data: { gate: "예시 1234#", door: "예시 0000", memo: "예시 메모" } }); }
+      if (b.op === "delete") { if (ex.demoAcc) ex.demoAcc = { ...ex.demoAcc, status: "deleted", deleted: Date.now(), reason: "manual" }; return json({ ok: true }); }
+      return json({ error: "입력한 내용을 확인해 주세요." }, 400);
+    }
+    if (!ex.demoProg) ex.demoProg = { link: c.extra.progress.link ? { url: "https://example.invalid/p/?t=demo", views: c.extra.progress.link.views } : null, posts: c.extra.progress.posts ? [{ id: "pDemo1", day: ymdNow, body: "예시 소식: 오늘 주방 철거를 마쳤어요.", photos: 2, by: "예시팀장 팀장" }] : [] };
+    const pg = ex.demoProg;
+    if (method === "GET") return json({ ok: true, data: pg });
+    const a = (b.arg ?? {}) as Record<string, unknown>;
+    if (c.status !== "signed") return json({ error: "서명이 끝난 계약만 보낼 수 있어요." }, 409);
+    if (b.op === "link") { pg.link = pg.link ?? { url: "https://example.invalid/p/?t=demo", views: 0 }; return json({ ok: true, url: pg.link.url }); }
+    if (b.op === "revoke") { pg.link = null; return json({ ok: true }); }
+    if (b.op === "post") {
+      const old = pg.posts.find((x) => x.id === a.id);
+      if (old) { old.day = String(a.day); old.body = String(a.body ?? ""); return json({ ok: true, id: old.id }); }
+      const id = `pDemo${Date.now().toString(36)}`; pg.posts.unshift({ id, day: String(a.day), body: String(a.body ?? ""), photos: 0, by: "대표" }); return json({ ok: true, id });
+    }
+    if (b.op === "delete") { pg.posts = pg.posts.filter((x) => x.id !== a.id); return json({ ok: true }); }
+    return json({ error: "입력한 내용을 확인해 주세요." }, 400);
+  }
+  // 받은 돈·비용·인건비·완료확인서(실제 DB oa_doc_contract_act와 같은 규칙, docs_v8)
+  if (parts[1] === "c" && parts[2] && parts[3] === "act" && method === "POST") {
+    const c = d.contracts.find((x) => x.id === parts[2]);
+    if (!w || !c || !mine(c)) return json({ error: "찾을 수 없어요." }, 404);
+    const op = String(b.op ?? ""), a = (b.arg ?? {}) as Record<string, unknown>, cd = c.data as ContractData & Record<string, unknown>;
+    const nowMs = Date.now(), n = (v: unknown) => Number(String(v ?? "").replace(/[^0-9.\-]/g, "")) || 0;
+    if (op.startsWith("pay.") && !(w.role === "owner" || w.role === "manager")) return json({ error: "이 기록은 권한이 있는 사람만 할 수 있어요." }, 403);
+    if ((op.startsWith("cost.") || op === "wage.set") && w.role !== "owner") return json({ error: "이 기록은 권한이 있는 사람만 할 수 있어요." }, 403);
+    if (op === "pay.add") {
+      if (!(n(a.amount) > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(String(a.date ?? ""))) return json({ error: "입력한 내용을 확인해 주세요." }, 400);
+      cd.payments = [...(cd.payments ?? []), { id: `p${nowMs.toString(36)}`, at: nowMs, amount: n(a.amount), kind: String(a.kind), date: String(a.date), method: String(a.method ?? ""), payer: String(a.payer ?? ""), memo: String(a.memo ?? "") }];
+    } else if (op === "pay.del") cd.payments = (cd.payments ?? []).filter((x) => x.id !== a.id);
+    else if (op === "cost.add") cd.costs = [...(cd.costs ?? []), { id: `k${nowMs.toString(36)}`, label: String(a.label), amount: n(a.amount), proof: String(a.proof ?? ""), memo: String(a.memo ?? "") }];
+    else if (op === "cost.del") cd.costs = (cd.costs ?? []).filter((x) => x.id !== a.id);
+    else if (op === "wage.set") {
+      const nm = String(a.name ?? "");
+      if ("wage" in a) { const o = { ...(cd.crewWage ?? {}) }; if (a.wage === null) delete o[nm]; else o[nm] = n(a.wage); cd.crewWage = o; }
+      if ("days" in a) { const o = { ...(cd.crewDays ?? {}) }; if (a.days === null) delete o[nm]; else o[nm] = n(a.days); cd.crewDays = o; }
+    } else if (op === "done.save") {
+      if (c.status !== "signed") return json({ error: "완료확인서는 서명이 끝난 계약서에만 써요." }, 409);
+      const nd = { date: String(a.date), ck: (a.ck ?? {}) as Record<string, unknown>, fix: (Array.isArray(a.fix) ? a.fix : []) as { t?: string; amt?: string; due?: string; doneAt?: string }[], memo: String(a.memo ?? ""), who: String(a.who ?? "") };
+      const od = cd.done as Record<string, unknown> | undefined;
+      const same = od && JSON.stringify({ date: od.date, ck: od.ck, fix: od.fix, memo: od.memo, who: od.who }) === JSON.stringify(nd);
+      cd.done = (same ? { ...od, ...nd } : { ...nd, sig: null, ssig: true }) as ContractData["done"];
+      for (const r of c.extra.doneSigns) if (!same && r.status === "pending") r.status = "void";
+      c.updated = nowMs;
+      return json({ ok: true, updated: nowMs, reset: !same });
+    } else if (op === "done.fix") {
+      const f = (cd.done?.fix ?? [])[Number(a.i)];
+      if (!f) return json({ error: "찾을 수 없어요." }, 404);
+      f.doneAt = f.doneAt ? "" : ymdNow;
+    } else return json({ error: "입력한 내용을 확인해 주세요." }, 400);
+    c.updated = nowMs;
+    return json({ ok: true, updated: nowMs });
+  }
+  if (parts[1] === "c" && parts[2] && parts[3] === "done-sign" && method === "POST") {
+    const c = d.contracts.find((x) => x.id === parts[2]);
+    if (!w || !c || !mine(c) || !c.data.done) return json({ error: "완료확인서를 먼저 작성해 주세요." }, 409);
+    for (const r of c.extra.doneSigns) if (r.status === "pending") r.status = "void";
+    c.extra.doneSigns.unshift({ status: "pending", created: Date.now(), expires: Date.now() + 14 * 864e5 });
+    return json({ ok: true, link: "https://example.invalid/d/?t=demo", hash: "DEMO-DEMO-DEMO", text: `[다다철거] ${c.data.client?.name || "고객"}님, ${c.data.site?.addr ?? ""} 공사를 마쳤습니다.\n완료확인서를 확인하시고 맞으면 서명해 주세요.` });
+  }
+  if (parts[1] === "c" && parts[2] && !parts[3] && method === "DELETE") {
+    const i = d.contracts.findIndex((x) => x.id === parts[2]);
+    if (!w || i < 0 || !mine(d.contracts[i]) || !(w.role === "owner" || w.role === "manager")) return json({ error: "찾을 수 없어요." }, 404);
+    if (d.contracts[i].status === "signed") return json({ error: "서명이 끝난 계약서는 지우지 않아요.", code: "SIGNED" }, 409);
+    if (d.contracts[i].extra.files.length) return json({ error: "사진·서류가 붙어 있어 지우지 않았어요.", code: "HAS_FILES" }, 409);
+    d.contracts.splice(i, 1);
+    return json({ ok: true });
+  }
   if (method !== "GET") return json({ error: "예시 화면이라 저장되지 않아요." }, 400);
   if (!parts[1]) {
     const contracts: ContractSum[] = !w ? [] : d.contracts.filter(mine).map((c) => {
@@ -586,7 +704,7 @@ function docs(parts: string[], method: string, b: Record<string, unknown>): Resp
   if (parts[1] === "q" && parts[3] === "paper") {
     const q = d.quotes.find((x) => x.id === parts[2]);
     if (!q?.data.quote || !seeQ(q)) return json({ error: "견적서를 찾을 수 없어요." }, 404);
-    return json({ ok: true, quote: q.data.quote, biz: { name: "다다철거", rep: "예시대표", bizno: "000-00-00000", phone: "010-0000-0000", addr: "예시시 예시로 1", kakao: "예시카톡" } });
+    return json({ ok: true, quote: q.data.quote, biz: d.biz });
   }
   if (parts[1] === "c" && parts[3] === "body") {
     if (!w || w.role === "leader") return json({ error: "계약서 본문은 사장님·실장만 볼 수 있어요." }, 403);
@@ -602,7 +720,10 @@ function docs(parts: string[], method: string, b: Record<string, unknown>): Resp
     if (!w || !c || !mine(c)) return json({ error: "찾을 수 없어요. 지워졌거나 볼 권한이 없을 수 있어요." }, 404);
     const lead = w.role === "leader";
     const site = c.data.no ? d.sites.find((x) => x.contractNo === c.data.no) : undefined;
-    return json({ ok: true, role: w.role, status: c.status, updated: c.updated, data: cFor(w, c.data), ...c.extra,
+    const dn = c.data.done as Record<string, unknown> | undefined;
+    const extra = { doneSig: Boolean(dn && (dn.sig || (dn.sig === undefined && c.extra.doneSigns.some((x) => x.status === "signed")))), doneSsig: Boolean(dn && dn.ssig !== false), supSig: true, files: c.extra.files.length,
+      wages: w.role === "owner" ? (c.data.staff ?? []).map((name) => ({ name, wage: 200000 })) : [], unmatched: false };
+    return json({ ok: true, role: w.role, status: c.status, updated: c.updated, data: cFor(w, c.data), ...c.extra, extra,
       site: site ? { id: site.id, title: site.title, status: site.status } : null, canMakeSite: canAt(ac, "site.edit", { company: "dada", branch: "dada-main", team: null, owner: null }),
       requests: lead ? c.extra.requests.map((r) => ({ ...r, signer: null })) : c.extra.requests,
       idvLog: lead ? [] : c.extra.idvLog, changes: lead ? [] : c.extra.changes, papers: w.role === "owner" ? c.extra.papers : [] });
@@ -757,7 +878,7 @@ function partners(parts: string[], method: string, b: Record<string, unknown>, u
 function install() {
   if (db || typeof window === "undefined") return;
   // 예시 업체 견적 기준: 일감 주는 업체(평당 단가 낮춤, 진입비 없음), 고객사(할인 10%)
-  db = { doclinks: { CDemo0003: { partnerId: "pDemoJob01", by: "사장님", at: new Date(Date.now() - 86400000 * 12).toISOString() } }, qrules: {
+  db = { biz: { name: "다다철거", rep: "예시대표", bizno: "000-00-00000", phone: "010-0000-0000", addr: "예시시 예시로 1", kakao: "예시카톡", stamp: "" }, doclinks: { CDemo0003: { partnerId: "pDemoJob01", by: "사장님", at: new Date(Date.now() - 86400000 * 12).toISOString() } }, qrules: {
     pDemoJob01: { rule: { prices: { aptFull: 65000, waste25: 580000 }, entry: "waive", note: "협력 업체 단가 적용" }, updatedAt: new Date(Date.now() - 86400000 * 3).toISOString(), updatedBy: "사장님" },
     pDemoCli01: { rule: { discountPct: 10, roundDown: true, note: "고객사 할인 10% 적용" }, updatedAt: new Date(Date.now() - 86400000 * 9).toISOString(), updatedBy: "김예시" },
   }, leads: demoLeads(), sites: demoSites(), ptn: demoPartners(), log: {}, org: demoOrg(), sales: demoSales(), contracts: demoContracts(), quotes: demoQuotes() };

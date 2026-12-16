@@ -28,7 +28,7 @@ do $$ declare r jsonb; d jsonb; begin
   r := public.oa_doc_quote_save(pg_temp.k(), null, '', '{"title":"시험 견적","customer":"시험손님","phone":"010-1234-5678","site":"시험구 1","siteType":"apt","vat":"excl",
     "discount":"200000","roundDown":true,"items":[{"name":"보양","price":"5000","qty":"10","unit":"EA"},{"name":"철거","price":"1800","qty":"16","unit":"평"},
     {"name":"싱크대","price":"2154300","qty":"1","unit":"식"}],"stages":[{"name":"계약금","pct":"30","when":"계약 시"},{"name":"잔금","pct":"70","when":"작업 완료 후"}],
-    "approval":{"at":1},"no":"가짜번호"}');
+    "approval":{"at":1},"no":"<가짜>"}');
   assert r ->> 'ok' = 'true', 'create ' || r::text;
   insert into t2 values ('q1', r ->> 'id');
   select data into d from public.quotes where id = r ->> 'id';
